@@ -62,7 +62,16 @@ cd agent/windows
 dotnet publish GdOs.Agent/GdOs.Agent.csproj -c Release -r win-x64 --self-contained -o /tmp/gdos-agent-win
 ```
 
-That writes `gdos-agent.exe`. It belongs in the player session, started at Windows sign-in after CCBoot. After the first successful heartbeat it is the play client: a fullscreen GD window, not a web browser. A Windows service cannot cover the desktop the player sees. The published program was built on this Mac. It has not been run on a diskless PC, so the cover is not claimed to work yet.
+That writes `gdos-agent.exe`. Copy the publish folder onto the café PC (or into the CCBoot image). Next to the exe, copy `gdos-agent.example.json` to `gdos-agent.json` and set `base_url` to `http://<server-lan-ip>:8000`. On Windows, MAC and hardware id are read from the machine.
+
+From that folder, in the player account (not a service):
+
+```powershell
+.\install-startup.ps1
+.\gdos-agent.exe
+```
+
+After CCBoot, that account should start the GD client at sign-in. Pair the PC from Office. The published program was built on this Mac. It has not been run on a diskless PC, so the cover is not claimed to work yet.
 
 ## Not verified from this Mac
 

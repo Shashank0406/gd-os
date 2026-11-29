@@ -1,15 +1,10 @@
 using GdOs.Agent;
 
 var once = args.Contains("--once");
-var intervalSeconds = 5;
-if (int.TryParse(Environment.GetEnvironmentVariable("GD_OS_AGENT_INTERVAL_SECONDS"), out var configured) && configured >= 1)
-{
-    intervalSeconds = configured;
-}
-var baseUrl = Environment.GetEnvironmentVariable("GD_OS_AGENT_BASE") ?? "http://127.0.0.1:8000";
-var (mac, hardware) = MachineIdentity.Resolve(
-    Environment.GetEnvironmentVariable("GD_OS_AGENT_MAC"),
-    Environment.GetEnvironmentVariable("GD_OS_AGENT_HARDWARE"));
+var settings = AgentSettings.Load(AppContext.BaseDirectory);
+var intervalSeconds = settings.IntervalSeconds;
+var baseUrl = settings.BaseUrl;
+var (mac, hardware) = MachineIdentity.Resolve(settings.MacAddress, settings.HardwareUuid);
 
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
 var loop = new AgentLoop(new HttpHeartbeatClient(http, baseUrl), Guard(), PlayScreen(), baseUrl, AppLauncher());

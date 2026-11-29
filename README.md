@@ -37,7 +37,7 @@ Working now:
 - An office screen for staff, prices, and the audit log
 - Billing increment and minimum duration, changed from Office for new sessions only
 - Staff accounts can be turned off from Office so they cannot sign in
-- After CCBoot, `gdos-agent.exe` is the fullscreen GD play client on that PC: sign-in, then Home / Games / Apps
+- After CCBoot, `gdos-agent.exe` is the fullscreen GD play client on that PC: sign-in, then Home / Games / Apps. It reads `gdos-agent.json` and can start from the Windows Startup folder.
 - A paired PC play view follows the cashier session, including guests
 - A manager pairs a gaming PC from Office and gets the play link for that station
 - The Windows agent is that play client after the first successful heartbeat. It does not open a web browser.

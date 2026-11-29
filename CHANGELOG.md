@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.55.0 — Agent starts after Windows sign-in
+
+- The Windows agent reads `gdos-agent.json` next to the exe for the café server URL. Environment variables still override that file.
+- `install-startup.ps1` puts the client in the player account Startup folder so it opens after CCBoot sign-in. It is not a Windows service.
+
 ## 0.54.0 — Basic café after CCBoot
 
 - The café product is CCBoot boot, then the GD client (sign-in, games, apps), plus desk recharge in cash, UPI, or card.

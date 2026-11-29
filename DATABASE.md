@@ -19,6 +19,7 @@ Migrations:
 - `0011_session_stays` records each station a session occupied. A move closes the old stay and opens a new one.
 - `0012_memberships` stores membership plans and sold memberships. Seed `MEMBER` is 30 days, ₹999.00, PC ₹120.00 / hour.
 - `0013_wallets` stores `customers.wallet_balance_rupees` and `wallet_entries`. A top-up is takings. A spend is not.
+- `0014_member_device_rates` adds PS5 and sim hourly rates on the plan and on each sold membership. Seed is ₹200.00 / hour PS5 and ₹640.00 / hour sim.
 
 Tables in this migration:
 

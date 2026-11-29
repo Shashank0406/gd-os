@@ -1,4 +1,4 @@
-"""Sell a membership to a customer. New PC sessions can use the saved member rate."""
+"""Sell a membership to a customer. New sessions can use the saved member rates."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.customer import Customer
-from app.models.enums import PaymentMethod
+from app.models.enums import DeviceType, PaymentMethod
 from app.models.identity import User
 from app.models.membership import CustomerMembership, MembershipPlan
 from app.models.pricing import PriceChangeLog
@@ -44,6 +44,16 @@ def coverage_end(db: Session, customer_id, now: datetime | None = None) -> Custo
         .where(CustomerMembership.customer_id == customer_id, CustomerMembership.ends_at > moment)
         .order_by(CustomerMembership.ends_at.desc())
     )
+
+
+def member_hourly_rate(membership: CustomerMembership, device_type: DeviceType):
+    if device_type == DeviceType.PC:
+        return membership.pc_hourly_rate_rupees
+    if device_type == DeviceType.PS5:
+        return membership.ps5_hourly_rate_rupees
+    if device_type == DeviceType.RACING_SIMULATOR:
+        return membership.sim_hourly_rate_rupees
+    return None
 
 
 def latest_membership(db: Session, customer_id) -> CustomerMembership | None:
@@ -87,6 +97,8 @@ def sell_membership(
         plan_name=plan.name,
         price_rupees=rupees(plan.price_rupees),
         pc_hourly_rate_rupees=rupees(plan.pc_hourly_rate_rupees),
+        ps5_hourly_rate_rupees=rupees(plan.ps5_hourly_rate_rupees),
+        sim_hourly_rate_rupees=rupees(plan.sim_hourly_rate_rupees),
         payment_method=payment_method,
         staff_user_id=staff.id,
         starts_at=starts_at,
@@ -114,42 +126,40 @@ def update_plan(
     staff: User,
     price_rupees=None,
     pc_hourly_rate_rupees=None,
+    ps5_hourly_rate_rupees=None,
+    sim_hourly_rate_rupees=None,
     duration_days: int | None = None,
 ) -> MembershipPlan:
     plan = db.get(MembershipPlan, plan_id)
     if plan is None:
         raise MembershipError(404, "Membership plan not found")
     changed = []
-    if price_rupees is not None and rupees(plan.price_rupees) != rupees(price_rupees):
-        old = rupees_text(plan.price_rupees)
-        plan.price_rupees = rupees(price_rupees)
-        changed.append(f"price {old} -> {rupees_text(plan.price_rupees)}")
+
+    def _money(field_name: str, value, label: str) -> None:
+        if value is None:
+            return
+        current = getattr(plan, field_name)
+        if rupees(current) == rupees(value):
+            return
+        old = rupees_text(current)
+        setattr(plan, field_name, rupees(value))
+        changed.append(f"{label} {old} -> {rupees_text(getattr(plan, field_name))}")
         db.add(
             PriceChangeLog(
                 entity_type="membership_plan",
                 entity_id=plan.id,
-                field_name="price_rupees",
+                field_name=field_name,
                 old_value=old,
-                new_value=rupees_text(plan.price_rupees),
+                new_value=rupees_text(getattr(plan, field_name)),
                 actor_label=staff.username,
                 note="price updated",
             )
         )
-    if pc_hourly_rate_rupees is not None and rupees(plan.pc_hourly_rate_rupees) != rupees(pc_hourly_rate_rupees):
-        old = rupees_text(plan.pc_hourly_rate_rupees)
-        plan.pc_hourly_rate_rupees = rupees(pc_hourly_rate_rupees)
-        changed.append(f"pc_hourly {old} -> {rupees_text(plan.pc_hourly_rate_rupees)}")
-        db.add(
-            PriceChangeLog(
-                entity_type="membership_plan",
-                entity_id=plan.id,
-                field_name="pc_hourly_rate_rupees",
-                old_value=old,
-                new_value=rupees_text(plan.pc_hourly_rate_rupees),
-                actor_label=staff.username,
-                note="price updated",
-            )
-        )
+
+    _money("price_rupees", price_rupees, "price")
+    _money("pc_hourly_rate_rupees", pc_hourly_rate_rupees, "pc_hourly")
+    _money("ps5_hourly_rate_rupees", ps5_hourly_rate_rupees, "ps5_hourly")
+    _money("sim_hourly_rate_rupees", sim_hourly_rate_rupees, "sim_hourly")
     if duration_days is not None:
         if duration_days <= 0:
             raise MembershipError(422, "Membership days must be greater than zero")

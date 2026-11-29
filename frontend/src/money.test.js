@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { chargeRupees, prepaidDue, sessionChargeRupees, unpaidRupees } from "./money.js"
+import { chargeRupees, memberHourly, prepaidDue, sessionChargeRupees, unpaidRupees } from "./money.js"
 
 test("a full hour stays the hourly rate", () => {
   assert.equal(chargeRupees("150.00", 3600), "150.00")
@@ -13,6 +13,21 @@ test("one minute rounds half up", () => {
   assert.equal(chargeRupees("150.00", 60), "2.50")
   assert.equal(chargeRupees("250.00", 60), "4.17")
   assert.equal(chargeRupees("800.00", 60), "13.33")
+  assert.equal(chargeRupees("120.00", 60), "2.00")
+  assert.equal(chargeRupees("200.00", 60), "3.33")
+  assert.equal(chargeRupees("640.00", 60), "10.67")
+})
+
+test("member hourly follows the station kind", () => {
+  const member = {
+    membership_pc_hourly_rate_rupees: "120.00",
+    membership_ps5_hourly_rate_rupees: "200.00",
+    membership_sim_hourly_rate_rupees: "640.00",
+  }
+  assert.equal(memberHourly(member, "PC"), "120.00")
+  assert.equal(memberHourly(member, "PS5"), "200.00")
+  assert.equal(memberHourly(member, "RACING_SIMULATOR"), "640.00")
+  assert.equal(memberHourly(member, "ADMIN_WORKSTATION"), "")
 })
 
 test("ninety minutes of simulator time is 1200 rupees", () => {

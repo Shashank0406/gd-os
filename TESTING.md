@@ -96,6 +96,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Office saves Member then restores ₹999.00 | Passed on the Mac, 29 Nov 2026. Saved ₹888.00, then ₹999.00. Audit showed price 999.00 -> 888.00 and 888.00 -> 999.00. Days 30, PC ₹120.00, increment 60, PC-01 pairing unchanged. | `http://localhost:8000` |
 | Wallet top-up is takings and session spend is not | Passed on the Mac, 29 Nov 2026. `pytest`: 86 passed. `npm test`: 23 passed. Top-up ₹100.00 cash. Prepaid minute from wallet ₹2.50. Takings count the top-up, not the spend. Guest cannot use wallet. | `backend/tests/test_wallet.py` |
 | Floor tops up Wallet live and closes PC-15 from the wallet | Passed on the Mac, 29 Nov 2026. Top-up ₹100.00 cash. Close ₹2.50 from wallet. Balance ₹97.50. Today ₹2152.50 cash. WALLET takings line ₹100.00. No WALLET session line. PC-15 free. Pairing unchanged. | `http://localhost:8000` |
+| Member PS5 and sim sessions use the saved member rates | Passed on the Mac, 29 Nov 2026. `pytest`: 87 passed. `npm test`: 24 passed. Member PS5 minute ₹3.33. Member sim minute ₹10.67. Guest PS5 ₹4.17. Guest sim ₹13.33. | `backend/tests/test_memberships.py` |
+| Floor shows member PS5 rate and live Member play bills it | Passed on the Mac, 29 Nov 2026. Start panel showed ₹200.00 / hour · Member. Closed PS5-01 ₹3.33, SIM-01 ₹10.67, guest PS5-02 ₹4.17. Office Member 30 / ₹999.00 / PC ₹120 / PS5 ₹200 / sim ₹640. Saved 180/720 then restored. Today ₹2170.67 cash. Pairing unchanged. | `http://localhost:8000` |
 
 ## Not run
 

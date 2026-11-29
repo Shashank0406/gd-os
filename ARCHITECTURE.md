@@ -44,7 +44,7 @@ Money is stored in rupees with two decimal places (`numeric(12,2)`). ₹150 is `
 
 ## Boundaries for later modules
 
-A sold membership is a customer record with a start and end. Selling again while it is still in force starts the new days at the current end. An expired membership starts from now. Super admin can change the plan from Office; that change applies to new sales only. New PC sessions for that customer snapshot the member hourly rate from the membership that covers the start. Guests and sessions that already started keep the café rate. Membership sales are takings on the Asia/Kolkata day. A customer wallet holds rupees from a cashier top-up. That top-up is takings. Paying a session from the wallet reduces the balance and is not counted again.
+A sold membership is a customer record with a start and end. Selling again while it is still in force starts the new days at the current end. An expired membership starts from now. Super admin can change the plan from Office; that change applies to new sales only. New sessions for that customer snapshot the member hourly rate for that station kind from the membership that covers the start. Guests and sessions that already started keep the café rate. Membership sales are takings on the Asia/Kolkata day. A customer wallet holds rupees from a cashier top-up. That top-up is takings. Paying a session from the wallet reduces the balance and is not counted again.
 
 Food and beverage, and loyalty, are later. Do not build them until they are asked for. A future food order can still attach to a session id without changing the billing formula.
 

@@ -67,12 +67,13 @@ def start_session(
     except PricingError as exc:
         raise SessionError(exc.status_code, exc.detail) from exc
     membership_code = None
-    if customer is not None and station.device_type == DeviceType.PC:
-        from app.services.memberships import active_membership
+    if customer is not None:
+        from app.services.memberships import active_membership, member_hourly_rate
 
         membership = active_membership(db, customer.id, started_at)
-        if membership is not None:
-            hourly_rate = rupees(membership.pc_hourly_rate_rupees)
+        member_rate = None if membership is None else member_hourly_rate(membership, station.device_type)
+        if member_rate is not None:
+            hourly_rate = rupees(member_rate)
             schedule_label = membership.plan_name
             membership_code = membership.plan_code
     package = _package_for(db, station, package_code) if package_code else None

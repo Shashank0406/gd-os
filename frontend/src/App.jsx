@@ -17,7 +17,7 @@ import {
   tileStripe,
   uniqueMatch,
 } from "./floorTile.js"
-import { prepaidDue } from "./money.js"
+import { memberHourly, prepaidDue } from "./money.js"
 import { Office } from "./Office.jsx"
 
 const TOKEN_KEY = "gd-os-staff-token"
@@ -409,12 +409,8 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
   const packages = pricing.packages.filter((item) => item.device_type === station.device_type && item.is_active)
   const usesPackage = mode === "PACKAGE_NOW" || mode === "PACKAGE_LATER"
   const memberPlan = (memberships || []).find((item) => item.code === "MEMBER")
-  const hourlyShown =
-    who === "customer" && customer?.membership_pc_hourly_rate_rupees && station.device_type === "PC"
-      ? customer.membership_pc_hourly_rate_rupees
-      : plan
-        ? shownRate(plan)
-        : ""
+  const memberRate = who === "customer" ? memberHourly(customer, station.device_type) : ""
+  const hourlyShown = memberRate || (plan ? shownRate(plan) : "")
   const dueNow =
     mode === "PREPAID" && plan
       ? prepaidDue(hourlyShown, duration, plan.billing_increment_seconds, plan.minimum_duration_seconds)
@@ -490,6 +486,8 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
         membership_name: sold.plan_name,
         membership_ends_at_utc: sold.ends_at_utc,
         membership_pc_hourly_rate_rupees: customer.membership_pc_hourly_rate_rupees || sold.pc_hourly_rate_rupees,
+        membership_ps5_hourly_rate_rupees: customer.membership_ps5_hourly_rate_rupees || sold.ps5_hourly_rate_rupees,
+        membership_sim_hourly_rate_rupees: customer.membership_sim_hourly_rate_rupees || sold.sim_hourly_rate_rupees,
       })
       onNotice(
         `${customer.membership_name ? "Renewed" : "Sold"} ${sold.plan_name} to ${customer.display_name} for ₹${sold.price_rupees}.`,
@@ -624,7 +622,7 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
         <h2>Start session</h2>
         <p>
           {hourlyShown ? `₹${hourlyShown} / hour` : "No hourly price"}
-          {customer?.membership_name && station.device_type === "PC" ? ` · ${customer.membership_name}` : ""}
+          {customer?.membership_name && memberRate ? ` · ${customer.membership_name}` : ""}
           {plan?.effective_label && !customer?.membership_name ? ` · ${plan.effective_label}` : ""}
         </p>
         <p>Used today {formatUse(usedSeconds(utilisation, station.code))}</p>
@@ -697,7 +695,7 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
               </button>
             </>
           ) : null}
-          {customer && memberPlan && station.device_type === "PC" ? (
+          {customer && memberPlan ? (
             <button className="secondary" type="button" onClick={sellMembership} disabled={busy}>
               {customer.membership_name ? "Renew" : "Sell"} {memberPlan.name} · ₹{memberPlan.price_rupees}
             </button>
@@ -768,7 +766,7 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
       ) : (
         <p>Collected at the end, from the price saved when this session starts.</p>
       )}
-      {customer && (memberPlan && station.device_type === "PC" || Number(topUpAmount) > 0) && Number(dueNow) <= 0 ? (
+      {customer && (memberPlan || Number(topUpAmount) > 0) && Number(dueNow) <= 0 ? (
         <MethodPicker method={method} onChange={setMethod} wallet={Number(customer.wallet_balance_rupees) > 0} />
       ) : null}
       {error ? <p className="error">{error}</p> : null}

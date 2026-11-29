@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.49.0 — Member PS5 and sim rates
+
+- A membership saves PC, PS5, and racing simulator hourly rates. New sessions on those stations use the saved member rate.
+- Super admin sets those rates from Office. Guests and already open sessions keep the café rate. Seed Member is ₹200.00 / hour PS5 and ₹640.00 / hour sim.
+
 ## 0.48.0 — Customer wallet
 
 - A cashier tops up a customer wallet with cash, UPI, or card. That money is in today's takings.

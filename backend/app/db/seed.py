@@ -145,11 +145,16 @@ def _seed_memberships(session: Session) -> int:
         duration_days=30,
         price_rupees=rupees("999"),
         pc_hourly_rate_rupees=rupees("120"),
+        ps5_hourly_rate_rupees=rupees("200"),
+        sim_hourly_rate_rupees=rupees("640"),
         is_active=True,
     )
     session.add(plan)
     session.flush()
     _log_initial_price(session, "membership_plan", plan.id, "price_rupees", rupees("999"))
+    _log_initial_price(session, "membership_plan", plan.id, "pc_hourly_rate_rupees", rupees("120"))
+    _log_initial_price(session, "membership_plan", plan.id, "ps5_hourly_rate_rupees", rupees("200"))
+    _log_initial_price(session, "membership_plan", plan.id, "sim_hourly_rate_rupees", rupees("640"))
     return 1
 
 

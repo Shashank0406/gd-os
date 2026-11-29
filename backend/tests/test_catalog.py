@@ -58,7 +58,7 @@ def test_seed_creates_the_cafe_catalog(db) -> None:
         "PS5-3H": Decimal("600.00"),
     }
     assert db.scalar(select(func.count()).select_from(PricingSchedule)) == 0
-    assert db.scalar(select(func.count()).select_from(PriceChangeLog)) == 7
+    assert db.scalar(select(func.count()).select_from(PriceChangeLog)) == 10
 
 
 def test_seed_again_does_not_change_an_edited_price(db) -> None:

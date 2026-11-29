@@ -1,5 +1,21 @@
 /** Preview of a server charge. The API amount is the one that is stored. */
 
+export function memberHourly(customer, deviceType) {
+  if (!customer) {
+    return ""
+  }
+  if (deviceType === "PC") {
+    return customer.membership_pc_hourly_rate_rupees || ""
+  }
+  if (deviceType === "PS5") {
+    return customer.membership_ps5_hourly_rate_rupees || ""
+  }
+  if (deviceType === "RACING_SIMULATOR") {
+    return customer.membership_sim_hourly_rate_rupees || ""
+  }
+  return ""
+}
+
 export function chargeRupees(hourlyRate, seconds) {
   if (seconds < 0) {
     throw new Error("Seconds cannot be negative")

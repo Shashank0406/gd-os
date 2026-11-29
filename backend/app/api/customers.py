@@ -26,6 +26,8 @@ class CustomerOut(BaseModel):
     membership_name: str | None = None
     membership_ends_at_utc: str | None = None
     membership_pc_hourly_rate_rupees: str | None = None
+    membership_ps5_hourly_rate_rupees: str | None = None
+    membership_sim_hourly_rate_rupees: str | None = None
     wallet_balance_rupees: str = "0.00"
 
 
@@ -71,6 +73,8 @@ def _out(db: Session, customer: Customer) -> CustomerOut:
         membership_name=None if membership is None else membership.plan_name,
         membership_ends_at_utc=None if ends is None else ends.isoformat(),
         membership_pc_hourly_rate_rupees=None if membership is None else rupees_text(membership.pc_hourly_rate_rupees),
+        membership_ps5_hourly_rate_rupees=None if membership is None else rupees_text(membership.ps5_hourly_rate_rupees),
+        membership_sim_hourly_rate_rupees=None if membership is None else rupees_text(membership.sim_hourly_rate_rupees),
         wallet_balance_rupees=rupees_text(customer.wallet_balance_rupees),
     )
 

@@ -51,15 +51,15 @@ Requires `customers.write`. A cashier registers a walk-in with `display_name` an
 
 ## GET /customers/search
 
-Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404. Each row includes an active membership name and member PC rate when one is in force. The end date is the last queued day when the cashier has already renewed. Each row includes the wallet balance.
+Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404. Each row includes an active membership name and member PC, PS5, and sim rates when one is in force. The end date is the last queued day when the cashier has already renewed. Each row includes the wallet balance.
 
 ## GET /memberships
 
-Requires `pricing.read`. Lists active membership plans, including the monthly price and the member PC hourly rate.
+Requires `pricing.read`. Lists active membership plans, including the monthly price and the member PC, PS5, and sim hourly rates.
 
 ## PATCH /memberships/{id}
 
-Requires `pricing.write`. Body may include `price_rupees`, `pc_hourly_rate_rupees`, and `duration_days`. Super admin can save this from Office. A cashier or manager is refused. Already sold memberships and open sessions keep the rates they saved.
+Requires `pricing.write`. Body may include `price_rupees`, `pc_hourly_rate_rupees`, `ps5_hourly_rate_rupees`, `sim_hourly_rate_rupees`, and `duration_days`. Super admin can save this from Office. A cashier or manager is refused. Already sold memberships and open sessions keep the rates they saved.
 
 ## POST /customers/{id}/memberships
 

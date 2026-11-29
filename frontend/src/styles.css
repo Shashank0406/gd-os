@@ -159,6 +159,14 @@ label {
   margin-top: 0.8rem;
 }
 
+.membership-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) repeat(5, minmax(5.2rem, 1fr)) auto;
+  gap: 0.6rem;
+  align-items: end;
+  margin-top: 0.8rem;
+}
+
 .floor,
 .panel {
   margin: 1rem;

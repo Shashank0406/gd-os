@@ -57,6 +57,7 @@ Working now:
 - The play screen updates time left and due from the same session clock
 - A cashier can rename a walk-in or assign a customer on an open session
 - A unique Find on floor match selects that station
+- A paused floor tile uses a distinct stripe from a running or overtime session
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

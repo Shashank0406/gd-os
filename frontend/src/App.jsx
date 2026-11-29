@@ -12,6 +12,7 @@ import {
   tileLabel,
   tileMatches,
   tileShown,
+  tileStripe,
   uniqueMatch,
 } from "./floorTile.js"
 import { prepaidDue } from "./money.js"
@@ -287,14 +288,11 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
                   <button
                     key={station.code}
                     type="button"
-                    className={`tile ${station.status} ${station.code === selectedCode ? "selected" : ""} ${
-                      isOvertime(
-                        sessions.find((item) => item.station_code === station.code),
-                        nowMs,
-                      )
-                        ? "overtime"
-                        : ""
-                    } ${tileMatches(station, sessions, floorQuery) ? "" : "dim"}`}
+                    className={`tile ${station.status} ${station.code === selectedCode ? "selected" : ""} ${tileStripe(
+                      station,
+                      sessions,
+                      nowMs,
+                    )} ${tileMatches(station, sessions, floorQuery) ? "" : "dim"}`}
                     disabled={!station.is_billable}
                     onClick={() => {
                       setSelectedCode(station.code)

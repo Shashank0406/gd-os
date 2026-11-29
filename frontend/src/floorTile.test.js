@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { endButtonLabel, floorOccupancy, playClockLine, runningDue, tileLabel, tileMatches, tileShown, uniqueMatch } from "./floorTile.js"
+import { endButtonLabel, floorOccupancy, playClockLine, runningDue, tileLabel, tileMatches, tileShown, tileStripe, uniqueMatch } from "./floorTile.js"
 
 const start = "2026-11-29T11:00:00.000Z"
 const now = Date.parse("2026-11-29T11:05:00.000Z")
@@ -187,4 +187,26 @@ test("the floor can show occupancy and filter by play", () => {
   assert.equal(tileShown(pc15, [paused], "free"), false)
   assert.equal(tileShown(pc15, [paused], "attention"), true)
   assert.equal(tileShown(pc02, [paused], "attention"), false)
+})
+
+test("a paused tile uses the pause stripe instead of overtime", () => {
+  const pc15 = { code: "PC-15", status: "IN_SESSION", is_billable: true }
+  const ps5 = { code: "PS5-01", status: "IN_SESSION", is_billable: true }
+  const free = { code: "PC-02", status: "AVAILABLE", is_billable: true }
+  const later = Date.parse("2026-11-29T12:05:00.000Z")
+  const paused = {
+    station_code: "PC-15",
+    purchased_seconds: 3600,
+    paused: true,
+    started_at_utc: start,
+  }
+  const overtime = {
+    station_code: "PS5-01",
+    purchased_seconds: 3600,
+    paused: false,
+    started_at_utc: start,
+  }
+  assert.equal(tileStripe(pc15, [paused], later), "paused")
+  assert.equal(tileStripe(ps5, [overtime], later), "overtime")
+  assert.equal(tileStripe(free, [], later), "")
 })

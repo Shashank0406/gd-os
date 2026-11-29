@@ -119,6 +119,20 @@ export function uniqueMatch(stations, sessions, query) {
   return hits.length === 1 ? hits[0].code : null
 }
 
+export function tileStripe(station, sessions, nowMs = Date.now()) {
+  const play = sessions.find((item) => item.station_code === station.code)
+  if (!play) {
+    return ""
+  }
+  if (play.paused) {
+    return "paused"
+  }
+  if (isOvertime(play, nowMs)) {
+    return "overtime"
+  }
+  return ""
+}
+
 export function isOvertime(play, nowMs = Date.now()) {
   return Boolean(play && play.purchased_seconds > 0 && playedSeconds(play, nowMs) >= play.purchased_seconds)
 }

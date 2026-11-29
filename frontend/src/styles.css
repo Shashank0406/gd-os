@@ -8,6 +8,7 @@
   --accent: #e2a13a;
   --ok: #8fbf7a;
   --busy: #e2a13a;
+  --paused: #6cb4d4;
   --danger: #e07a68;
   font-family: "Avenir Next", "Segoe UI", sans-serif;
 }
@@ -248,6 +249,10 @@ p {
 
 .tile.overtime {
   box-shadow: inset 3px 0 var(--danger);
+}
+
+.tile.paused {
+  box-shadow: inset 3px 0 var(--paused);
 }
 
 .tile.MAINTENANCE,

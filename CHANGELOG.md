@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.41.0 — Paused tiles use a distinct stripe
+
+- A paused floor tile uses a blue stripe, separate from in-session gold and overtime red.
+- Pause still wins if a prepaid session is also in overtime. Ending still uses the server amount.
+
 ## 0.40.0 — Unique floor search selects the station
 
 - When Find on floor matches one billable station, that tile is selected and the panel opens.

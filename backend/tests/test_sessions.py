@@ -340,6 +340,34 @@ def test_prepaid_overtime_has_no_time_left(db) -> None:
     assert row["purchased_seconds"] == 3600
 
 
+def test_active_sessions_include_the_amount_due(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "desk-tile-due") as client:
+        postpaid = client.post(
+            "/sessions",
+            json={"station_code": "PC-06", "billing_mode": "POSTPAID", "guest_label": "Due tile"},
+        )
+        prepaid = client.post(
+            "/sessions",
+            json={
+                "station_code": "PS5-01",
+                "billing_mode": "PREPAID",
+                "guest_label": "Paid tile",
+                "package_code": "PS5-1H",
+                "payment_method": "CASH",
+            },
+        )
+        assert postpaid.status_code == 201, postpaid.text
+        assert prepaid.status_code == 201, prepaid.text
+        listed = client.get("/sessions/active")
+        client.post(f"/sessions/{postpaid.json()['id']}/end", json={"payment_method": "CASH"})
+        client.post(f"/sessions/{prepaid.json()['id']}/end", json={})
+    assert listed.status_code == 200, listed.text
+    by_station = {row["station_code"]: row for row in listed.json()}
+    assert by_station["PC-06"]["balance_rupees"] == "2.50"
+    assert by_station["PS5-01"]["balance_rupees"] == "0.00"
+
+
 def test_a_pause_is_not_billed(db) -> None:
     seed(db)
     staff = _cashier(db)

@@ -115,6 +115,7 @@ class SessionOut(BaseModel):
     player_message: str | None
     final_amount_rupees: str | None
     amount_paid_rupees: str
+    balance_rupees: str
     started_at_utc: str
     started_at_local: str
     ended_at_utc: str | None
@@ -138,6 +139,17 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
     moment = datetime.now(timezone.utc)
     elapsed = played_seconds(play, moment)
     remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
+    if play.status == SessionStatus.ACTIVE:
+        quote = _due_amounts(db, play, moment)
+        paid_text = quote.amount_paid_rupees
+        balance_text = quote.balance_rupees
+    else:
+        paid_text = rupees_text(paid_total)
+        stored = play.final_amount_rupees
+        leftover = rupees(0) if stored is None else rupees(stored - paid_total)
+        if leftover < 0:
+            leftover = rupees(0)
+        balance_text = rupees_text(leftover)
     return SessionOut(
         id=str(play.id),
         station_code="" if station is None else station.code,
@@ -153,7 +165,8 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         paused_at_utc=None if play.paused_at is None else play.paused_at.isoformat(),
         player_message=play.player_message,
         final_amount_rupees=None if play.final_amount_rupees is None else rupees_text(play.final_amount_rupees),
-        amount_paid_rupees=rupees_text(paid_total),
+        amount_paid_rupees=paid_text,
+        balance_rupees=balance_text,
         started_at_utc=play.started_at.isoformat(),
         started_at_local=_local(play.started_at),
         ended_at_utc=None if play.ended_at is None else play.ended_at.isoformat(),

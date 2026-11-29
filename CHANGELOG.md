@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.0 — Due on the floor tile
+
+- An open session includes the amount still due.
+- The floor tile shows that rupee amount, so the cashier can see the bill without opening the panel.
+- A prepaid package that is still inside purchased time shows ₹0.00. Postpaid shows the running bill, including the minimum.
+
 ## 0.32.0 — Overtime on the floor
 
 - When prepaid time is used up, the floor tile and play screen show Overtime instead of zero time left.

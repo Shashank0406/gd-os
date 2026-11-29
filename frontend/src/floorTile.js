@@ -43,6 +43,9 @@ export function tileLabel(station, sessions, nowMs = Date.now()) {
   } else {
     parts.push(formatPlayClock(elapsed))
   }
+  if (play.balance_rupees != null && play.balance_rupees !== "") {
+    parts.push(`₹${play.balance_rupees}`)
+  }
   return parts.join(" · ")
 }
 

@@ -139,7 +139,7 @@ Requires `stations.manage`. A manager pairs a gaming PC from Office. PS5s, simul
 
 ## POST /agent/heartbeat
 
-No staff token. The body is the PC's MAC address and hardware id. The response is `LOCK` or `UNLOCK`. `UNLOCK` means that station has an active session that is not paused and not locked from the floor. When the player has started an app on play, `launch` and `launch_seq` name that pick so the agent can start it. A PC cannot send the amount to charge or the action it wants. After this succeeds, the Windows agent opens `/play` with the same identity.
+No staff token. The body is the PC's MAC address and hardware id. The response is `LOCK` or `UNLOCK`. `UNLOCK` means that station has an active session that is not paused and not locked from the floor. When the player has started an app on play, `launch` and `launch_seq` name that pick so the agent can start it. A PC cannot send the amount to charge or the action it wants. After this succeeds, the Windows agent opens `/play` as a fullscreen client with the same identity.
 
 ## POST /agent/play
 

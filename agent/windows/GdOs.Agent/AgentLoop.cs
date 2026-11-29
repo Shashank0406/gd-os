@@ -38,7 +38,9 @@ public sealed class AgentLoop
             var tick = await _client.SendAsync(macAddress, hardwareUuid, cancellationToken);
             var desired = RequireKnown(tick.Desired);
             OpenPlay(macAddress, hardwareUuid);
-            _guard.Apply(desired);
+            // The play client is the lock screen (sign-in). Cover the desktop only when
+            // play is not open. A failed heartbeat still covers.
+            _guard.Apply(desired == "UNLOCK" || _playOpened ? "UNLOCK" : "LOCK");
             if (desired == "UNLOCK")
             {
                 StartApp(tick);

@@ -75,7 +75,6 @@ internal sealed class WindowsSessionGuard : ISessionGuard
             if (_locked)
             {
                 Native.ShowWindow(hwnd, Native.SW_SHOW);
-                Native.SetForegroundWindow(hwnd);
             }
             else
             {
@@ -147,9 +146,6 @@ internal sealed class WindowsSessionGuard : ISessionGuard
 
         [DllImport("user32.dll")]
         public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-        [DllImport("user32.dll")]
-        public static extern bool SetForegroundWindow(IntPtr hWnd);
 
         [DllImport("user32.dll")]
         public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);

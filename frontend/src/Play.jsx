@@ -1,22 +1,12 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
+import { formatRemain, headingFor, tilesFor, WARNINGS } from "./playCatalog.js"
 import { pairFromLocation } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
 const NAME_KEY = "gd-os-play-name"
 const PAIR_KEY = "gd-os-play-pair"
-const WARNINGS = [15 * 60, 10 * 60, 5 * 60, 60]
-const APPS = [
-  { id: "steam", name: "Steam", group: "apps" },
-  { id: "discord", name: "Discord", group: "apps" },
-  { id: "riot", name: "Riot", group: "apps" },
-]
-const GAMES = [
-  { id: "valorant", name: "Valorant", group: "games" },
-  { id: "gta", name: "GTA", group: "games" },
-  { id: "games", name: "All games", group: "games" },
-]
 
 function readPair() {
   const fromUrl = pairFromLocation(window.location.search)
@@ -35,22 +25,17 @@ function readPair() {
   return null
 }
 
-function formatRemain(seconds) {
-  const value = Math.max(0, seconds || 0)
-  const hours = Math.floor(value / 3600)
-  const minutes = Math.floor((value % 3600) / 60)
-  const secs = value % 60
-  if (hours > 0) {
-    return `${hours}h ${String(minutes).padStart(2, "0")}m`
-  }
-  return `${minutes}m ${String(secs).padStart(2, "0")}s`
-}
-
 export function Play() {
   const [pair, setPair] = useState(() => readPair())
 
   useEffect(() => {
     document.title = "Gamers District"
+    document.documentElement.classList.add("play-kiosk")
+    document.body.classList.add("play-kiosk")
+    return () => {
+      document.documentElement.classList.remove("play-kiosk")
+      document.body.classList.remove("play-kiosk")
+    }
   }, [])
 
   function savePair(next) {
@@ -87,8 +72,8 @@ function PairGate({ onPair }) {
   return (
     <main className="client-shell">
       <form className="client-login" onSubmit={submit}>
-        <p className="eyebrow">Gamers District</p>
-        <h1>This PC</h1>
+        <BrandMark />
+        <h1>This PC is not paired</h1>
         <label>
           MAC address
           <input value={mac} onChange={(event) => setMac(event.target.value)} autoComplete="off" />
@@ -133,6 +118,20 @@ function StationPlay({ pair, kiosk }) {
     const timer = setInterval(reload, 3000)
     return () => clearInterval(timer)
   }, [pair.mac_address, pair.hardware_uuid])
+
+  useEffect(() => {
+    if (!kiosk) {
+      return
+    }
+    const enter = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {})
+      }
+    }
+    enter()
+    window.addEventListener("click", enter)
+    return () => window.removeEventListener("click", enter)
+  }, [kiosk])
 
   useEffect(() => {
     const left = view?.remaining_seconds
@@ -195,26 +194,27 @@ function StationPlay({ pair, kiosk }) {
   const loggedIn = Boolean(token) && Boolean(view?.player_logged_in)
   const needsRecharge = loggedIn && remaining <= 0
   const canPlay = loggedIn && remaining > 0
-  const tiles = nav === "apps" ? APPS : GAMES
+  const tiles = tilesFor(nav)
 
   return (
     <main className="client-shell">
       {!loggedIn ? (
-        <ClientLogin station={view?.station_code} kiosk={kiosk} onSuccess={onSignedIn} error={error} />
+        <ClientLogin station={view?.station_code} onSuccess={onSignedIn} error={error} />
       ) : needsRecharge ? (
         <section className="client-login">
-          <p className="eyebrow">{view?.station_code || "PC"}</p>
+          <BrandMark />
           <h1>Recharge</h1>
           <p>{name}, this GD account has no PC time.</p>
           <p>Pay at the desk. This screen unlocks when time is added.</p>
           <button className="secondary" type="button" onClick={signOut}>
             Sign out
           </button>
+          <p className="client-station">{view?.station_code || "PC"}</p>
         </section>
       ) : (
         <div className="client-home">
           <aside className="client-nav">
-            <p className="eyebrow">Gamers District</p>
+            <BrandMark compact />
             <button type="button" className={nav === "home" ? "selected" : "secondary"} onClick={() => setNav("home")}>
               Home
             </button>
@@ -229,7 +229,7 @@ function StationPlay({ pair, kiosk }) {
             <header className="client-top">
               <div>
                 <p className="eyebrow">{view?.station_code}</p>
-                <h1>{nav === "apps" ? "Apps" : "Games"}</h1>
+                <h1>{headingFor(nav)}</h1>
               </div>
               <div className="client-user">
                 <p className="money">{formatRemain(remaining)}</p>
@@ -244,7 +244,8 @@ function StationPlay({ pair, kiosk }) {
               <div className="client-grid">
                 {tiles.map((item) => (
                   <button key={item.id} type="button" className="client-tile" onClick={() => launch(item.id)}>
-                    {item.name}
+                    <span>{item.name}</span>
+                    {item.blurb ? <small>{item.blurb}</small> : null}
                   </button>
                 ))}
               </div>
@@ -255,6 +256,14 @@ function StationPlay({ pair, kiosk }) {
         </div>
       )}
     </main>
+  )
+}
+
+function BrandMark({ compact = false }) {
+  return (
+    <div className={compact ? "client-brand compact" : "client-brand"} aria-hidden="true">
+      GD
+    </div>
   )
 }
 
@@ -280,8 +289,9 @@ function ClientLogin({ station, onSuccess, error }) {
 
   return (
     <form className="client-login" onSubmit={submit}>
-      <p className="eyebrow">Gamers District{station ? ` · ${station}` : ""}</p>
-      <h1>Sign in</h1>
+      <BrandMark />
+      <p className="client-product">Gamers District</p>
+      <h1>Sign in with your GD account</h1>
       <label>
         Username
         <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
@@ -294,8 +304,9 @@ function ClientLogin({ station, onSuccess, error }) {
       <button type="submit" disabled={busy || !username || !password}>
         Sign in
       </button>
+      <p className="client-station">{station || "PC"}</p>
     </form>
   )
 }
 
-export const playCatalog = { APPS, GAMES, formatRemain, WARNINGS }
+export { formatRemain, tilesFor, WARNINGS }

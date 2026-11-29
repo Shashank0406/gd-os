@@ -24,6 +24,30 @@ public sealed class AgentLoopTests
     }
 
     [Fact]
+    public async Task A_lock_opens_play_and_hides_the_cover_so_the_player_can_sign_in()
+    {
+        var guard = new RecordingGuard();
+        var play = new RecordingPlay();
+        var loop = new AgentLoop(new FakeHeartbeat("PC-01", "LOCK"), guard, play, "http://127.0.0.1:8000");
+
+        var tick = await loop.TickAsync("aa:bb:cc:dd:ee:11", "hardware", CancellationToken.None);
+
+        Assert.Equal("LOCK", tick.Desired);
+        Assert.Equal(new[] { "UNLOCK" }, guard.Actions);
+        Assert.Equal(new[] { "http://127.0.0.1:8000/play?mac=aa%3Abb%3Acc%3Add%3Aee%3A11&hardware=hardware" }, play.Urls);
+    }
+
+    [Fact]
+    public void Play_opens_as_a_fullscreen_app_window()
+    {
+        var info = KioskBrowser.StartInfo("http://127.0.0.1:8000/play?mac=aa&hardware=bb", "msedge.exe");
+
+        Assert.Equal("msedge.exe", info.FileName);
+        Assert.Contains("--app=http://127.0.0.1:8000/play?mac=aa&hardware=bb", info.ArgumentList);
+        Assert.Contains("--start-fullscreen", info.ArgumentList);
+    }
+
+    [Fact]
     public async Task A_failed_heartbeat_covers_the_desktop()
     {
         var guard = new RecordingGuard();

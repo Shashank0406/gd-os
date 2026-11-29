@@ -37,7 +37,7 @@ Working now:
 - An office screen for staff, prices, and the audit log
 - Billing increment and minimum duration, changed from Office for new sessions only
 - Staff accounts can be turned off from Office so they cannot sign in
-- A customer play screen at `/play` shows the open session and the amount due
+- After CCBoot, `/play` is the fullscreen GD client on that PC: sign-in, then Home / Games / Apps
 - A paired PC play view follows the cashier session, including guests
 - A manager pairs a gaming PC from Office and gets the play link for that station
 - The Windows agent opens that play screen after the first successful heartbeat
@@ -89,7 +89,7 @@ docker compose up -d --build
 curl http://localhost:8000/health
 ```
 
-The cashier screen is `http://localhost:8000` after the containers are up. Sign in with the staff username from `.env`. The player screen is `http://localhost:8000/play`.
+The cashier screen is `http://localhost:8000` after the containers are up. Sign in with the staff username from `.env`. The player client is `http://localhost:8000/play`.
 
 Windows production steps are in [DEPLOYMENT.md](DEPLOYMENT.md).
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.52.0 — Fullscreen play client after boot
+
+- After CCBoot, the Windows agent opens `/play` as a fullscreen app window. The player signs in on that client, then uses Home / Games / Apps tiles. It is branded Gamers District, not a cashier form.
+- The desktop cover stays down while play is open so login is usable. A failed heartbeat still covers the desktop.
+
 ## 0.51.0 — Agent starts the chosen app
 
 - After a player picks Steam, Discord, Riot, or a game on play, the next heartbeat names that launch.

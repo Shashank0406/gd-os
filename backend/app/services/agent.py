@@ -115,7 +115,7 @@ def list_play_apps(db: Session) -> list[PlayApp]:
 def _launch_uri(db: Session, code: str | None) -> str | None:
     if not code:
         return None
-    return db.scalar(select(PlayApp.launch_uri).where(PlayApp.code == code, PlayApp.is_active.is_(True)))
+    return db.scalar(select(PlayApp.launch_uri).where(PlayApp.code == code))
 
 
 def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None) -> dict:

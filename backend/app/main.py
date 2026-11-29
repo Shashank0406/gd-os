@@ -18,6 +18,7 @@ from app.api.reports import router as reports_router
 from app.api.sessions import router as sessions_router
 from app.api.staff import router as staff_router
 from app.api.stations import router as stations_router
+from app.api.play_apps import router as play_apps_router
 from app.api.time_products import router as time_products_router
 from app.core.config import get_settings
 from app.db.session import get_db
@@ -27,7 +28,7 @@ settings = get_settings()
 app = FastAPI(
     title="GD OS",
     summary="Gamers District Operating System",
-    version="0.57.0",
+    version="0.58.0",
 )
 app.include_router(auth_router)
 app.include_router(customers_router)
@@ -41,6 +42,7 @@ app.include_router(pricing_router)
 app.include_router(reports_router)
 app.include_router(reservations_router)
 app.include_router(time_products_router)
+app.include_router(play_apps_router)
 
 
 @app.get("/health")

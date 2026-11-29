@@ -58,3 +58,45 @@ def test_play_home_lists_cafe_apps_and_can_launch_cs2(db) -> None:
     assert cs2.json()["launched_app"] == "cs2"
     assert beat.json()["launch"] == "cs2"
     assert beat.json()["launch_uri"] == "steam://rungameid/730"
+
+
+def test_office_adds_and_hides_a_play_tile(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "apps-cashier") as till:
+        blocked = till.post(
+            "/play-apps",
+            json={
+                "code": "pubg",
+                "name": "PUBG",
+                "group": "games",
+                "blurb": "Battle royale",
+                "launch_uri": "steam://rungameid/578080",
+            },
+        )
+    assert blocked.status_code == 403
+
+    with staff_client(db, "SUPER_ADMIN", "apps-office") as office:
+        listed = office.get("/play-apps")
+        created = office.post(
+            "/play-apps",
+            json={
+                "code": "pubg",
+                "name": "PUBG",
+                "group": "games",
+                "blurb": "Battle royale",
+                "launch_uri": "steam://rungameid/578080",
+            },
+        )
+        hidden = office.patch(f"/play-apps/{created.json()['id']}", json={"is_active": False})
+        public = office.get("/agent/apps")
+        staff = office.get("/play-apps")
+    assert listed.status_code == 200, listed.text
+    assert created.status_code == 201, created.text
+    assert created.json()["code"] == "pubg"
+    assert hidden.status_code == 200, hidden.text
+    assert hidden.json()["is_active"] is False
+    public_codes = {item["code"] for item in public.json()}
+    staff_codes = {item["code"] for item in staff.json()}
+    assert "pubg" not in public_codes
+    assert "pubg" in staff_codes
+    assert "steam" in public_codes

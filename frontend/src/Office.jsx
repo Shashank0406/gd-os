@@ -50,6 +50,13 @@ export function Office({ token, role, staffName, pricing, stations, onReload, on
         onNotice={setNotice}
         onError={setError}
       />
+      <PlayHome
+        token={token}
+        canWrite={canWritePrice}
+        onUnauthorized={onUnauthorized}
+        onNotice={setNotice}
+        onError={setError}
+      />
       <PcPairing
         token={token}
         stations={stations}
@@ -170,6 +177,181 @@ function Prices({ token, pricing, stations, canWrite, onReload, onUnauthorized, 
         />
       ))}
     </div>
+  )
+}
+
+function PlayHome({ token, canWrite, onUnauthorized, onNotice, onError }) {
+  const [rows, setRows] = useState([])
+  const [code, setCode] = useState("")
+  const [name, setName] = useState("")
+  const [group, setGroup] = useState("games")
+  const [blurb, setBlurb] = useState("")
+  const [launchUri, setLaunchUri] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  async function reload() {
+    try {
+      setRows(await api("/play-apps", { token }))
+      onError("")
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      onError(err.message)
+    }
+  }
+
+  useEffect(() => {
+    reload()
+  }, [token])
+
+  async function add(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await api("/play-apps", {
+        token,
+        method: "POST",
+        body: { code, name, group, blurb, launch_uri: launchUri },
+      })
+      setCode("")
+      setName("")
+      setBlurb("")
+      setLaunchUri("")
+      onNotice(`${name} is on the play home.`)
+      await reload()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      onError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="group">
+      <h2>Play home</h2>
+      <p className="takings">Tiles on the PC home. Hide a title instead of deleting it so old launches still resolve.</p>
+      {rows.map((item) => (
+        <PlayAppRow
+          key={item.id}
+          item={item}
+          canWrite={canWrite}
+          onSave={async (body) => {
+            await savePlayApp(`/play-apps/${item.id}`, body, token, reload, onUnauthorized, onNotice, onError)
+          }}
+        />
+      ))}
+      {canWrite ? (
+        <form className="play-app-row" onSubmit={add}>
+          <label>
+            Code
+            <input value={code} onChange={(event) => setCode(event.target.value)} required />
+          </label>
+          <label>
+            Name
+            <input value={name} onChange={(event) => setName(event.target.value)} required />
+          </label>
+          <label>
+            Group
+            <select value={group} onChange={(event) => setGroup(event.target.value)}>
+              <option value="games">games</option>
+              <option value="apps">apps</option>
+            </select>
+          </label>
+          <label>
+            Blurb
+            <input value={blurb} onChange={(event) => setBlurb(event.target.value)} required />
+          </label>
+          <label>
+            Launch URI
+            <input value={launchUri} onChange={(event) => setLaunchUri(event.target.value)} required />
+          </label>
+          <button type="submit" disabled={busy}>
+            Add
+          </button>
+        </form>
+      ) : null}
+    </div>
+  )
+}
+
+function PlayAppRow({ item, canWrite, onSave }) {
+  const [name, setName] = useState(item.name)
+  const [group, setGroup] = useState(item.group)
+  const [blurb, setBlurb] = useState(item.blurb)
+  const [launchUri, setLaunchUri] = useState(item.launch_uri)
+  const [busy, setBusy] = useState(false)
+  const unchanged =
+    name === item.name && group === item.group && blurb === item.blurb && launchUri === item.launch_uri
+
+  useEffect(() => {
+    setName(item.name)
+    setGroup(item.group)
+    setBlurb(item.blurb)
+    setLaunchUri(item.launch_uri)
+  }, [item.id, item.name, item.group, item.blurb, item.launch_uri])
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await onSave({ name, group, blurb, launch_uri: launchUri })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="play-app-row" onSubmit={submit}>
+      <p className="takings">{item.code}</p>
+      <label>
+        Name
+        <input value={name} onChange={(event) => setName(event.target.value)} disabled={!canWrite} />
+      </label>
+      <label>
+        Group
+        <select value={group} onChange={(event) => setGroup(event.target.value)} disabled={!canWrite}>
+          <option value="games">games</option>
+          <option value="apps">apps</option>
+        </select>
+      </label>
+      <label>
+        Blurb
+        <input value={blurb} onChange={(event) => setBlurb(event.target.value)} disabled={!canWrite} />
+      </label>
+      <label>
+        Launch URI
+        <input value={launchUri} onChange={(event) => setLaunchUri(event.target.value)} disabled={!canWrite} />
+      </label>
+      {canWrite ? (
+        <>
+          <button type="submit" disabled={busy || unchanged}>
+            Save
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                await onSave({ is_active: !item.is_active })
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            {item.is_active ? "Hide" : "Show"}
+          </button>
+        </>
+      ) : (
+        <p className="takings">{item.is_active ? "On home" : "Hidden"}</p>
+      )}
+    </form>
   )
 }
 
@@ -421,6 +603,20 @@ async function saveOverride(path, body, token, onReload, onUnauthorized, onNotic
   try {
     await api(path, { method: "POST", token, body })
     onNotice(notice || "Price saved. New sessions use it.")
+    await onReload()
+  } catch (err) {
+    if (err.status === 401) {
+      onUnauthorized()
+      return
+    }
+    onError(err.message)
+  }
+}
+
+async function savePlayApp(path, body, token, onReload, onUnauthorized, onNotice, onError) {
+  try {
+    const saved = await api(path, { method: "PATCH", token, body })
+    onNotice(saved.is_active ? `${saved.name} is on the play home.` : `${saved.name} is hidden from the play home.`)
     await onReload()
   } catch (err) {
     if (err.status === 401) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.58.0 — Office manages play-home tiles
+
+- Super admin can add, edit, or hide Home / Games / Apps tiles in Office. A new Steam title does not need a code deploy. Hidden tiles stay in the catalog so old launches still resolve.
+
 ## 0.57.0 — Windows play client uses the café catalog
 
 - After login, `gdos-agent.exe` loads Home / Games / Apps from `GET /agent/apps`. A game added on the server appears on the PC without rebuilding the agent.

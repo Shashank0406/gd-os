@@ -19,6 +19,7 @@ def test_seed_creates_the_cafe_catalog(db) -> None:
     assert result.packages_inserted == 5
     assert result.memberships_inserted == 1
     assert result.time_products_inserted == 6
+    assert result.play_apps_inserted == 9
     assert db.scalar(select(func.count()).select_from(Station)) == 21
 
     codes = set(db.scalars(select(Station.code)))

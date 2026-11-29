@@ -232,6 +232,7 @@ def test_heartbeat_names_the_app_the_player_started(db) -> None:
     assert steam.json()["launched_app"] == "steam"
     assert beat.json()["desired"] == "UNLOCK"
     assert beat.json()["launch"] == "steam"
+    assert beat.json()["launch_uri"] == "steam://open/games"
     assert beat.json()["launch_seq"] == 1
     assert again.status_code == 200, again.text
     assert next_beat.json()["launch"] == "discord"

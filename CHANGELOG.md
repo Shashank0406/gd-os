@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.0 — Play home comes from the café catalog
+
+- Home / Games / Apps tiles are stored on the server. Seed includes Steam, Discord, Riot, Epic, Valorant, GTA, CS2, Dota 2, and the Steam library.
+- A launch heartbeat includes the protocol URI so the Windows agent can start that app.
+
 ## 0.55.0 — Agent starts after Windows sign-in
 
 - The Windows agent reads `gdos-agent.json` next to the exe for the café server URL. Environment variables still override that file.

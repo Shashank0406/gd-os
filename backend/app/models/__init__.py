@@ -1,4 +1,5 @@
 from app.models.agent import StationAgent
+from app.models.play_app import PlayApp
 from app.models.customer import Customer
 from app.models.membership import CustomerMembership, MembershipPlan
 from app.models.identity import AuditLog, Permission, Role, RolePermission, User
@@ -16,6 +17,7 @@ __all__ = [
     "CustomerMembership",
     "MembershipPlan",
     "Package",
+    "PlayApp",
     "Payment",
     "Permission",
     "PlaySession",

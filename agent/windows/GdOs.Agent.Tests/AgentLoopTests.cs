@@ -223,7 +223,7 @@ public sealed class AgentLoopTests
     {
         public List<string> Apps { get; } = new();
 
-        public void Launch(string app)
+        public void Launch(string app, string? uri)
         {
             Apps.Add(app);
         }

@@ -10,7 +10,10 @@ public static class AppCatalog
             "discord" => "discord://",
             "riot" => "riotclient://",
             "valorant" => "riotclient://",
+            "epic" => "com.epicgames.launcher://",
             "gta" => "steam://rungameid/271590",
+            "cs2" => "steam://rungameid/730",
+            "dota2" => "steam://rungameid/570",
             "games" => "steam://open/games",
             _ => null,
         };

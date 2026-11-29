@@ -4,9 +4,9 @@ namespace GdOs.Agent;
 
 internal sealed class WindowsAppLauncher : IAppLauncher
 {
-    public void Launch(string app)
+    public void Launch(string app, string? uri)
     {
-        var uri = AppCatalog.UriFor(app);
+        uri = string.IsNullOrWhiteSpace(uri) ? AppCatalog.UriFor(app) : uri;
         if (string.IsNullOrWhiteSpace(uri))
         {
             Console.WriteLine($"LAUNCH {app}");

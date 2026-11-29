@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
-import { formatRemain, headingFor, tilesFor, WARNINGS } from "./playCatalog.js"
+import { formatRemain, fromApi, headingFor, tilesFor, WARNINGS } from "./playCatalog.js"
 import { pairFromLocation } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
@@ -99,6 +99,7 @@ function StationPlay({ pair, kiosk }) {
   const [warning, setWarning] = useState("")
   const [seen, setSeen] = useState(() => new Set())
   const [error, setError] = useState("")
+  const [catalog, setCatalog] = useState([])
 
   async function reload() {
     try {
@@ -118,6 +119,12 @@ function StationPlay({ pair, kiosk }) {
     const timer = setInterval(reload, 3000)
     return () => clearInterval(timer)
   }, [pair.mac_address, pair.hardware_uuid])
+
+  useEffect(() => {
+    api("/agent/apps")
+      .then((rows) => setCatalog(fromApi(rows)))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (!kiosk) {
@@ -194,7 +201,7 @@ function StationPlay({ pair, kiosk }) {
   const loggedIn = Boolean(token) && Boolean(view?.player_logged_in)
   const needsRecharge = loggedIn && remaining <= 0
   const canPlay = loggedIn && remaining > 0
-  const tiles = tilesFor(nav)
+  const tiles = tilesFor(nav, catalog)
 
   return (
     <main className="client-shell">

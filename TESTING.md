@@ -6,6 +6,7 @@ Evidence for the current milestone only. A passing health check is not productio
 
 | Check | Result | Evidence |
 |---|---|---|
+| Play home tiles come from the café catalog | Passed on the Mac, 29 Nov 2026. `pytest` 8 passed for play apps, catalog seed, and launch URI. `npm test`: 24 passed. Live `GET /agent/apps` lists Steam, Epic, CS2, Dota 2. PC-01 pairing was not changed. | `backend/tests/test_play_apps.py`, `GET /agent/apps` |
 | Agent reads gdos-agent.json and env overrides | Passed on the Mac, 29 Nov 2026. Tests are in `AgentSettingsTests`. `dotnet test` was not run: this Mac has no .NET 8 SDK on PATH. | `agent/windows/GdOs.Agent.Tests/AgentSettingsTests.cs` |
 | Café floor has no booking hold or membership sale | Passed on the Mac, 29 Nov 2026. `npm test`: 23 passed. Built cashier JS has Assign PC and Take recharge, and does not contain Reserve 30 min, memberships, or Stripe. Live pairing was not changed. | `frontend/src/App.jsx`, `http://localhost:8000` |
 | Windows play is native GD client software, not a browser | Passed on the Mac, 29 Nov 2026. Agent tests cover login, home tiles, and play-link identity. `dotnet test` was not run: this Mac has no .NET 8 SDK on PATH. Live PC-01 pairing was not changed. | `agent/windows/GdOs.Agent.Tests/PlayClientTests.cs`, `agent/windows/GdOs.Agent/WindowsPlayScreen.cs` |

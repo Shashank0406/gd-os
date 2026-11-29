@@ -1,6 +1,6 @@
 namespace GdOs.Agent;
 
-public sealed record AgentTick(string StationCode, string Desired, string? Launch = null, int LaunchSeq = 0);
+public sealed record AgentTick(string StationCode, string Desired, string? Launch = null, int LaunchSeq = 0, string? LaunchUri = null);
 
 public interface IHeartbeatClient
 {
@@ -83,7 +83,7 @@ public sealed class AgentLoop
         {
             return;
         }
-        _launcher.Launch(tick.Launch);
+        _launcher.Launch(tick.Launch, tick.LaunchUri);
         _launchSeq = tick.LaunchSeq;
     }
 }

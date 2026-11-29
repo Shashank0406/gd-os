@@ -139,7 +139,7 @@ Requires `stations.manage`. A manager pairs a gaming PC from Office. PS5s, simul
 
 ## POST /agent/heartbeat
 
-No staff token. The body is the PC's MAC address and hardware id. The response is `LOCK` or `UNLOCK`. `UNLOCK` means that station has an active session that is not paused and not locked from the floor. When the player has started an app on play, `launch` and `launch_seq` name that pick so the agent can start it. A PC cannot send the amount to charge or the action it wants. After this succeeds, the Windows agent opens the native play client with the same identity. It does not start a web browser.
+No staff token. The body is the PC's MAC address and hardware id. The response is `LOCK` or `UNLOCK`. `UNLOCK` means that station has an active session that is not paused and not locked from the floor. When the player has started an app on play, `launch`, `launch_seq`, and `launch_uri` name that pick so the agent can start it. A PC cannot send the amount to charge or the action it wants. After this succeeds, the Windows agent opens the native play client with the same identity. It does not start a web browser.
 
 ## POST /agent/play
 
@@ -147,7 +147,11 @@ No staff token. Same body as the heartbeat. Returns `LOCK` with no session, or `
 
 ## POST /agent/play/launch
 
-Customer token. Body is the paired MAC, hardware id, and `app` (`steam`, `discord`, `riot`, `games`, `valorant`, or `gta`). The next heartbeat includes that launch. Without remaining PC time this returns 409.
+Customer token. Body is the paired MAC, hardware id, and `app` from `GET /agent/apps`. The next heartbeat includes that launch and its URI. Without remaining PC time this returns 409.
+
+## GET /agent/apps
+
+No staff token. The active Home / Games / Apps tiles for the PC client.
 
 ## POST /reservations
 

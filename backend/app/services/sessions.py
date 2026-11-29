@@ -197,8 +197,11 @@ def player_login(
 
 
 def launch_app(db: Session, play: PlaySession, app_code: str) -> PlaySession:
+    from app.models.play_app import PlayApp
+
     code = app_code.strip().lower()
-    if code not in {"steam", "discord", "riot", "games", "valorant", "gta"}:
+    app = db.scalar(select(PlayApp).where(PlayApp.code == code, PlayApp.is_active.is_(True)))
+    if app is None:
         raise SessionError(422, "Unknown app")
     if play.clock_started_at is None:
         raise SessionError(409, "Recharge the GD account to play")

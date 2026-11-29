@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_customer
 from app.db.session import get_db
 from app.models.customer import Customer
-from app.services.agent import AgentError, heartbeat, identify_station, play_view
+from app.services.agent import AgentError, heartbeat, identify_station, list_play_apps, play_view
 from app.services.sessions import SessionError, launch_app, player_login
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -25,6 +25,7 @@ class HeartbeatOut(BaseModel):
     server_time_utc: str
     launch: str | None = None
     launch_seq: int = 0
+    launch_uri: str | None = None
 
 
 class PlayViewOut(BaseModel):
@@ -62,7 +63,7 @@ def _call(action):
 
 @router.post("/heartbeat", response_model=HeartbeatOut)
 def agent_heartbeat(body: HeartbeatIn, db: Session = Depends(get_db)) -> HeartbeatOut:
-    station, desired, session_id, launch, launch_seq = _call(
+    station, desired, session_id, launch, launch_seq, launch_uri = _call(
         lambda: heartbeat(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
     )
     return HeartbeatOut(
@@ -72,7 +73,23 @@ def agent_heartbeat(body: HeartbeatIn, db: Session = Depends(get_db)) -> Heartbe
         server_time_utc=datetime.now(timezone.utc).isoformat(),
         launch=launch,
         launch_seq=launch_seq,
+        launch_uri=launch_uri,
     )
+
+
+class PlayAppOut(BaseModel):
+    code: str
+    name: str
+    group: str
+    blurb: str
+
+
+@router.get("/apps", response_model=list[PlayAppOut])
+def agent_apps(db: Session = Depends(get_db)) -> list[PlayAppOut]:
+    return [
+        PlayAppOut(code=item.code, name=item.name, group=item.group_name, blurb=item.blurb)
+        for item in list_play_apps(db)
+    ]
 
 
 @router.post("/play", response_model=PlayViewOut)

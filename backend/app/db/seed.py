@@ -17,6 +17,7 @@ from app.services.access import ensure_access
 from app.models.enums import TimeValidity
 from app.models.membership import MembershipPlan
 from app.models.pricing import Package, PriceChangeLog, PricingPlan
+from app.models.play_app import PlayApp
 from app.models.time_ledger import TimeProduct
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
@@ -51,6 +52,18 @@ PACKAGES: tuple[tuple[str, str, DeviceType, int, Decimal, int], ...] = (
     ("SIM-30-HH", "Sim happy hour 30 min", DeviceType.RACING_SIMULATOR, 1800, rupees("400"), 4),
 )
 
+PLAY_APPS: tuple[tuple[str, str, str, str, str, int], ...] = (
+    ("steam", "Steam", "apps", "Library", "steam://open/games", 1),
+    ("discord", "Discord", "apps", "Chat", "discord://", 2),
+    ("riot", "Riot", "apps", "Riot Client", "riotclient://", 3),
+    ("epic", "Epic", "apps", "Epic Games", "com.epicgames.launcher://", 4),
+    ("valorant", "Valorant", "games", "Riot", "riotclient://", 10),
+    ("gta", "GTA", "games", "Steam", "steam://rungameid/271590", 11),
+    ("cs2", "CS2", "games", "Steam", "steam://rungameid/730", 12),
+    ("dota2", "Dota 2", "games", "Steam", "steam://rungameid/570", 13),
+    ("games", "All games", "games", "Steam library", "steam://open/games", 99),
+)
+
 
 @dataclass(frozen=True)
 class SeedResult:
@@ -59,6 +72,7 @@ class SeedResult:
     packages_inserted: int
     memberships_inserted: int
     time_products_inserted: int
+    play_apps_inserted: int
 
 
 def seed(session: Session) -> SeedResult:
@@ -67,9 +81,17 @@ def seed(session: Session) -> SeedResult:
     packages_inserted = _seed_packages(session)
     memberships_inserted = _seed_memberships(session)
     time_products_inserted = _seed_time_products(session)
+    play_apps_inserted = _seed_play_apps(session)
     ensure_access(session)
     session.commit()
-    return SeedResult(stations_inserted, plans_inserted, packages_inserted, memberships_inserted, time_products_inserted)
+    return SeedResult(
+        stations_inserted,
+        plans_inserted,
+        packages_inserted,
+        memberships_inserted,
+        time_products_inserted,
+        play_apps_inserted,
+    )
 
 
 def _seed_stations(session: Session) -> int:
@@ -200,6 +222,27 @@ def _seed_memberships(session: Session) -> int:
     return 1
 
 
+def _seed_play_apps(session: Session) -> int:
+    inserted = 0
+    for code, name, group_name, blurb, launch_uri, sort_order in PLAY_APPS:
+        exists = session.scalar(select(PlayApp.id).where(PlayApp.code == code))
+        if exists is not None:
+            continue
+        session.add(
+            PlayApp(
+                code=code,
+                name=name,
+                group_name=group_name,
+                blurb=blurb,
+                launch_uri=launch_uri,
+                sort_order=sort_order,
+                is_active=True,
+            )
+        )
+        inserted += 1
+    return inserted
+
+
 def _log_initial_price(session: Session, entity_type: str, entity_id, field_name: str, value: Decimal) -> None:
     session.add(
         PriceChangeLog(
@@ -225,7 +268,8 @@ def main() -> None:
         f"plans={result.plans_inserted} "
         f"packages={result.packages_inserted} "
         f"memberships={result.memberships_inserted} "
-        f"time_products={result.time_products_inserted}"
+        f"time_products={result.time_products_inserted} "
+        f"play_apps={result.play_apps_inserted}"
     )
 
 

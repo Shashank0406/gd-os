@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.agent import StationAgent
+from app.models.play_app import PlayApp
 from app.models.customer import Customer
 from app.models.enums import DeviceType, SessionStatus
 from app.models.identity import User
@@ -88,7 +89,7 @@ def identify_station(db: Session, *, mac_address: str, hardware_uuid: str) -> St
 
 def heartbeat(
     db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None
-) -> tuple[Station, str, str | None, str | None, int]:
+) -> tuple[Station, str, str | None, str | None, int, str | None]:
     station = identify_station(db, mac_address=mac_address, hardware_uuid=hardware_uuid)
     moment = now or datetime.now(timezone.utc)
     if moment.tzinfo is None:
@@ -101,9 +102,20 @@ def heartbeat(
     if play is not None and desired == "UNLOCK":
         launch = play.launched_app
         launch_seq = play.launch_seq or 0
+    launch_uri = _launch_uri(db, launch) if desired == "UNLOCK" else None
     db.commit()
     db.refresh(station)
-    return station, desired, None if play is None else str(play.id), launch, launch_seq
+    return station, desired, None if play is None else str(play.id), launch, launch_seq, launch_uri
+
+
+def list_play_apps(db: Session) -> list[PlayApp]:
+    return list(db.scalars(select(PlayApp).where(PlayApp.is_active.is_(True)).order_by(PlayApp.sort_order, PlayApp.name)))
+
+
+def _launch_uri(db: Session, code: str | None) -> str | None:
+    if not code:
+        return None
+    return db.scalar(select(PlayApp.launch_uri).where(PlayApp.code == code, PlayApp.is_active.is_(True)))
 
 
 def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None) -> dict:

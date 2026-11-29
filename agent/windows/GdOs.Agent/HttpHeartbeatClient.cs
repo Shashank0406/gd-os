@@ -23,7 +23,7 @@ public sealed class HttpHeartbeatClient : IHeartbeatClient
         {
             throw new InvalidOperationException("The server returned an empty heartbeat.");
         }
-        return new AgentTick(parsed.station_code, parsed.desired, parsed.launch, parsed.launch_seq);
+        return new AgentTick(parsed.station_code, parsed.desired, parsed.launch, parsed.launch_seq, parsed.launch_uri);
     }
 
     private sealed record HeartbeatRequest(string mac_address, string hardware_uuid);
@@ -34,5 +34,6 @@ public sealed class HttpHeartbeatClient : IHeartbeatClient
         public string desired { get; set; } = "";
         public string? launch { get; set; }
         public int launch_seq { get; set; }
+        public string? launch_uri { get; set; }
     }
 }

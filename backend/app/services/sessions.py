@@ -39,7 +39,7 @@ def start_session(
     db: Session,
     *,
     station_code: str,
-    staff: User,
+    staff: User | None,
     billing_mode: BillingMode,
     customer_id: str | None = None,
     guest_label: str | None = None,
@@ -48,8 +48,10 @@ def start_session(
     payment_method: PaymentMethod | None = None,
     reservation_id: str | None = None,
     now: datetime | None = None,
+    player_logged_in: bool = False,
 ) -> PlaySession:
     from app.services.reservations import ReservationError, claim_for_start, mark_started
+    from app.services.time_ledger import remaining_seconds
 
     started_at = _utc(now)
     station = _available_station(db, station_code)
@@ -57,34 +59,34 @@ def start_session(
         reservation = claim_for_start(db, station=station, reservation_id=reservation_id, started_at=started_at)
     except ReservationError as exc:
         raise SessionError(exc.status_code, exc.detail) from exc
+    if billing_mode == BillingMode.POSTPAID:
+        raise SessionError(422, "Pay upfront. Postpaid play is not used")
+    if guest_label:
+        raise SessionError(422, "Play needs a GD account")
     customer = _customer(db, customer_id) if customer_id else None
-    label = guest_label.strip() if guest_label else None
-    if customer is None and not label:
-        raise SessionError(422, "Choose a customer or enter a guest name")
+    if customer is None:
+        raise SessionError(422, "Choose a GD account")
+    if billing_mode == BillingMode.ACCOUNT_TIME and station.device_type != DeviceType.PC:
+        raise SessionError(422, "Account time is for PCs")
+    if station.device_type == DeviceType.PC and billing_mode not in {BillingMode.ACCOUNT_TIME, BillingMode.FREE_PLAY}:
+        billing_mode = BillingMode.ACCOUNT_TIME
     plan = _plan_for(db, station)
     try:
         hourly_rate, schedule_label = hourly_rate_at(db, plan, started_at)
     except PricingError as exc:
         raise SessionError(exc.status_code, exc.detail) from exc
-    membership_code = None
-    if customer is not None:
-        from app.services.memberships import active_membership, member_hourly_rate
-
-        membership = active_membership(db, customer.id, started_at)
-        member_rate = None if membership is None else member_hourly_rate(membership, station.device_type)
-        if member_rate is not None:
-            hourly_rate = rupees(member_rate)
-            schedule_label = membership.plan_name
-            membership_code = membership.plan_code
     package = _package_for(db, station, package_code) if package_code else None
-    purchased, due_now = _opening_quote(billing_mode, plan, package, duration_seconds, hourly_rate)
-    if due_now > 0 and payment_method not in CASH_IN and payment_method != PaymentMethod.WALLET:
-        raise SessionError(422, "Choose cash, UPI, card, or wallet for the amount due now")
-    if due_now > 0 and payment_method == PaymentMethod.WALLET:
-        if customer is None:
-            raise SessionError(422, "Wallet is only for a customer account")
-        if rupees(customer.wallet_balance_rupees) < due_now:
-            raise SessionError(409, "Wallet does not cover this amount")
+    if station.device_type in {DeviceType.PS5, DeviceType.RACING_SIMULATOR} and billing_mode != BillingMode.FREE_PLAY:
+        if package is None:
+            raise SessionError(422, "Choose a package")
+        billing_mode = BillingMode.PREPAID
+    if billing_mode == BillingMode.ACCOUNT_TIME:
+        purchased = remaining_seconds(db, customer.id, started_at)
+        due_now = ZERO
+    else:
+        purchased, due_now = _opening_quote(billing_mode, plan, package, duration_seconds, hourly_rate)
+    if due_now > 0 and payment_method not in CASH_IN:
+        raise SessionError(422, "Choose cash, UPI, or card for the amount due now")
 
     claimed = db.execute(
         update(Station)
@@ -103,17 +105,27 @@ def start_session(
         "package_price_rupees": None if package is None else rupees_text(package.price_rupees),
         "purchased_seconds": purchased,
         "billing_mode": billing_mode.value,
-        "membership_code": membership_code,
     }
+    clock_start = None
+    logged_in = None
+    if billing_mode == BillingMode.PREPAID or billing_mode == BillingMode.FREE_PLAY:
+        clock_start = started_at
+        logged_in = started_at
+    elif player_logged_in:
+        logged_in = started_at
+        if purchased > 0:
+            clock_start = started_at
     play = PlaySession(
         station_id=station.id,
-        customer_id=None if customer is None else customer.id,
-        guest_label=label,
-        staff_user_id=staff.id,
+        customer_id=customer.id,
+        guest_label=None,
+        staff_user_id=None if staff is None else staff.id,
+        player_logged_in_at=logged_in,
+        clock_started_at=clock_start,
         status=SessionStatus.ACTIVE,
         billing_mode=billing_mode,
         started_at=started_at,
-        scheduled_end_at=None if purchased == 0 else started_at + timedelta(seconds=purchased),
+        scheduled_end_at=None if purchased == 0 or clock_start is None else clock_start + timedelta(seconds=purchased),
         hourly_rate_rupees=hourly_rate,
         billing_increment_seconds=plan.billing_increment_seconds,
         minimum_duration_seconds=plan.minimum_duration_seconds,
@@ -144,6 +156,54 @@ def start_session(
     except IntegrityError as exc:
         db.rollback()
         raise SessionError(409, "That station or customer already has an active session") from exc
+    db.refresh(play)
+    return play
+
+
+def player_login(
+    db: Session,
+    *,
+    customer: Customer,
+    station: Station,
+    now: datetime | None = None,
+) -> PlaySession:
+    moment = _utc(now)
+    play = db.scalar(
+        select(PlaySession).where(PlaySession.station_id == station.id, PlaySession.status == SessionStatus.ACTIVE)
+    )
+    if play is None:
+        return start_session(
+            db,
+            station_code=station.code,
+            staff=None,
+            billing_mode=BillingMode.ACCOUNT_TIME,
+            customer_id=str(customer.id),
+            now=moment,
+            player_logged_in=True,
+        )
+    if play.customer_id != customer.id:
+        raise SessionError(409, "This PC is held for another account")
+    play.player_logged_in_at = play.player_logged_in_at or moment
+    from app.services.time_ledger import remaining_seconds
+
+    bank = remaining_seconds(db, customer.id, moment)
+    if bank > 0 and play.clock_started_at is None:
+        play.clock_started_at = moment
+        play.purchased_seconds = bank
+        play.scheduled_end_at = moment + timedelta(seconds=bank)
+    db.commit()
+    db.refresh(play)
+    return play
+
+
+def launch_app(db: Session, play: PlaySession, app_code: str) -> PlaySession:
+    code = app_code.strip().lower()
+    if code not in {"steam", "discord", "riot", "games", "valorant", "gta"}:
+        raise SessionError(422, "Unknown app")
+    if play.clock_started_at is None:
+        raise SessionError(409, "Recharge the GD account to play")
+    play.launched_app = code
+    db.commit()
     db.refresh(play)
     return play
 
@@ -384,19 +444,14 @@ def set_session_player(
     label = guest_label.strip() if guest_label else None
     has_customer = bool(customer_id)
     has_guest = bool(label)
-    if has_customer == has_guest:
-        raise SessionError(422, "Choose a customer or enter a guest name")
-    if label is not None and len(label) > 80:
-        raise SessionError(422, "Keep the guest name under 80 characters")
     if has_guest:
-        play.guest_label = label
-        play.customer_id = None
-        detail = f"guest={label}"
-    else:
-        customer = _customer(db, customer_id)
-        play.customer_id = customer.id
-        play.guest_label = None
-        detail = f"customer={customer.username}"
+        raise SessionError(422, "Play needs a GD account")
+    if not has_customer:
+        raise SessionError(422, "Choose a GD account")
+    customer = _customer(db, customer_id)
+    play.customer_id = customer.id
+    play.guest_label = None
+    detail = f"customer={customer.username}"
     record_audit(
         db,
         actor=staff,
@@ -418,7 +473,7 @@ def end_session(
     db: Session,
     *,
     session_id: str,
-    staff: User,
+    staff: User | None,
     payment_method: PaymentMethod | None = None,
     now: datetime | None = None,
 ) -> PlaySession:
@@ -427,13 +482,17 @@ def end_session(
     if ended_at < play.started_at:
         raise SessionError(422, "End time is before the session start")
     _fold_pause(play, ended_at)
+    if play.billing_mode == BillingMode.ACCOUNT_TIME and play.customer_id is not None:
+        from app.services.time_ledger import deduct_played
+
+        deduct_played(db, play.customer_id, played_seconds(play, ended_at), ended_at)
     final_amount = amount_due_at(play, ended_at)
     paid = _paid(db, play.id)
     balance = rupees(final_amount - paid)
     if balance < 0:
         balance = ZERO
-    if balance > 0 and payment_method not in CASH_IN and payment_method != PaymentMethod.WALLET:
-        raise SessionError(422, "Choose cash, UPI, card, or wallet for the remaining amount")
+    if balance > 0 and (staff is None or payment_method not in CASH_IN):
+        raise SessionError(422, "Choose cash, UPI, or card for the remaining amount")
     play.status = SessionStatus.ENDED
     play.ended_at = ended_at
     play.final_amount_rupees = final_amount
@@ -460,8 +519,10 @@ def end_session(
 
 def played_seconds(play: PlaySession, moment: datetime) -> int:
     now = _utc(moment)
-    started = _aware(play.started_at)
-    wall = max(0, int((now - started).total_seconds()))
+    started = play.clock_started_at
+    if started is None:
+        return 0
+    wall = max(0, int((now - _aware(started)).total_seconds()))
     paused = play.pause_seconds or 0
     if play.paused_at is not None:
         paused += max(0, int((now - _aware(play.paused_at)).total_seconds()))
@@ -469,15 +530,15 @@ def played_seconds(play: PlaySession, moment: datetime) -> int:
 
 
 def amount_due_at(play: PlaySession, ended_at: datetime) -> Decimal:
-    elapsed = played_seconds(play, ended_at)
-    if play.billing_mode == BillingMode.FREE_PLAY:
+    if play.billing_mode in {BillingMode.FREE_PLAY, BillingMode.ACCOUNT_TIME}:
         return ZERO
-    if play.billing_mode == BillingMode.POSTPAID and play.package_price_rupees is None:
+    if play.package_price_rupees is not None:
+        return rupees(play.package_price_rupees)
+    elapsed = played_seconds(play, ended_at)
+    if play.billing_mode == BillingMode.POSTPAID:
         seconds = postpaid_billable_seconds(elapsed, play.billing_increment_seconds, play.minimum_duration_seconds)
         return charge_rupees(play.hourly_rate_rupees, seconds)
-    base = play.package_price_rupees if play.package_price_rupees is not None else charge_rupees(play.hourly_rate_rupees, play.purchased_seconds)
-    extra = overtime_seconds(elapsed, play.purchased_seconds, play.billing_increment_seconds)
-    return rupees(base + charge_rupees(play.hourly_rate_rupees, extra))
+    return charge_rupees(play.hourly_rate_rupees, play.purchased_seconds)
 
 
 def _opening_quote(

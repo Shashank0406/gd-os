@@ -4,8 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_customer
 from app.db.session import get_db
-from app.services.agent import AgentError, heartbeat, play_view
+from app.models.customer import Customer
+from app.services.agent import AgentError, heartbeat, identify_station, play_view
+from app.services.sessions import SessionError, launch_app, player_login
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -39,6 +42,9 @@ class PlayViewOut(BaseModel):
     pause_seconds: int | None
     paused_at_utc: str | None
     started_at_utc: str | None
+    player_logged_in: bool = False
+    clock_started: bool = False
+    launched_app: str | None = None
     player_message: str | None
     final_amount_rupees: str | None
     amount_paid_rupees: str | None
@@ -68,3 +74,40 @@ def agent_heartbeat(body: HeartbeatIn, db: Session = Depends(get_db)) -> Heartbe
 @router.post("/play", response_model=PlayViewOut)
 def agent_play(body: HeartbeatIn, db: Session = Depends(get_db)) -> PlayViewOut:
     return PlayViewOut.model_validate(_call(lambda: play_view(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)))
+
+
+class LaunchIn(HeartbeatIn):
+    app: str
+
+
+@router.post("/play/login", response_model=PlayViewOut)
+def play_login(
+    body: HeartbeatIn,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+) -> PlayViewOut:
+    try:
+        station = identify_station(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
+        player_login(db, customer=customer, station=station)
+    except AgentError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except SessionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return PlayViewOut.model_validate(play_view(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid))
+
+
+@router.post("/play/launch", response_model=PlayViewOut)
+def play_launch(
+    body: LaunchIn,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+) -> PlayViewOut:
+    try:
+        station = identify_station(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
+        play = player_login(db, customer=customer, station=station)
+        launch_app(db, play, body.app)
+    except AgentError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except SessionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return PlayViewOut.model_validate(play_view(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid))

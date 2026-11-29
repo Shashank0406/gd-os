@@ -10,6 +10,7 @@ from app.models.enums import BillingMode, PaymentMethod
 from app.services.access import create_user
 from app.services.reports import utilisation_for
 from app.services.sessions import end_session, move_session, start_session
+from tests.players import make_player
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 IST_MIDNIGHT_UTC = datetime(2026, 11, 21, 18, 30, tzinfo=timezone.utc)
@@ -27,22 +28,31 @@ def test_takings_follow_the_kolkata_day(db) -> None:
         role_name="CASHIER",
         actor=None,
     )
+    from app.services.time_ledger import recharge
+
+    midnight_player = make_player(db)
+    recharge(
+        db,
+        customer_id=str(midnight_player.id),
+        staff=cashier,
+        product_code="PC-1H",
+        payment_method=PaymentMethod.UPI,
+        now=IST_MIDNIGHT_UTC,
+    )
     start_session(
         db,
         station_code="PC-10",
         staff=cashier,
-        billing_mode=BillingMode.PREPAID,
-        guest_label="Midnight",
-        duration_seconds=3600,
-        payment_method=PaymentMethod.UPI,
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(midnight_player.id),
         now=IST_MIDNIGHT_UTC,
     )
     morning = start_session(
         db,
         station_code="PC-09",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Morning",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=MORNING_UTC,
     )
     end_session(
@@ -56,8 +66,8 @@ def test_takings_follow_the_kolkata_day(db) -> None:
         db,
         station_code="PC-11",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Next day",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=NEXT_MIDNIGHT_UTC,
     )
     end_session(
@@ -76,13 +86,13 @@ def test_takings_follow_the_kolkata_day(db) -> None:
     assert today.status_code == 200, today.text
     body = today.json()
     assert body["timezone"] == "Asia/Kolkata"
-    assert body["total_rupees"] == "152.50"
+    assert body["total_rupees"] == "200.00"
     amounts = {item["method"]: item["amount_rupees"] for item in body["by_method"]}
-    assert amounts == {"CASH": "2.50", "UPI": "150.00", "CARD": "0.00", "FREE": "0.00"}
-    assert [item["station_code"] for item in body["payments"]] == ["PC-10", "PC-09"]
+    assert amounts == {"CASH": "0.00", "UPI": "200.00", "CARD": "0.00", "FREE": "0.00"}
+    assert [item["station_code"] for item in body["payments"]] == ["TIME"]
     assert body["payments"][0]["recorded_at_local"].endswith("+05:30")
-    assert tomorrow.json()["total_rupees"] == "2.50"
-    assert tomorrow.json()["payments"][0]["station_code"] == "PC-11"
+    assert tomorrow.json()["total_rupees"] == "0.00"
+    assert tomorrow.json()["payments"] == []
     assert empty.json()["total_rupees"] == "0.00"
     assert empty.json()["payments"] == []
 
@@ -101,8 +111,8 @@ def test_utilisation_is_time_in_use_and_splits_at_kolkata_midnight(db) -> None:
         db,
         station_code="PC-07",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Short",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=MORNING_UTC,
     )
     ended = end_session(
@@ -112,13 +122,13 @@ def test_utilisation_is_time_in_use_and_splits_at_kolkata_midnight(db) -> None:
         payment_method=PaymentMethod.CASH,
         now=MORNING_UTC + timedelta(seconds=30),
     )
-    assert ended.final_amount_rupees == Decimal("2.50")
+    assert ended.final_amount_rupees == Decimal("0.00")
     crossing = start_session(
         db,
         station_code="PC-12",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Across midnight",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=NEXT_MIDNIGHT_UTC - timedelta(minutes=10),
     )
     end_session(
@@ -162,8 +172,8 @@ def test_utilisation_splits_when_a_session_moves(db) -> None:
         db,
         station_code="PC-05",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Split use",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=MORNING_UTC,
     )
     move_session(db, session_id=str(play.id), staff=cashier, station_code="PC-06", now=MORNING_UTC + timedelta(seconds=40))

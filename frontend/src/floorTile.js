@@ -42,20 +42,42 @@ export function tileLabel(station, sessions, nowMs = Date.now()) {
   if (play.screen_locked) {
     parts.push("Locked")
   }
-  if (play.purchased_seconds > 0) {
-    const left = play.purchased_seconds - elapsed
-    parts.push(left <= 0 ? "Overtime" : `${formatPlayClock(left)} left`)
+  if (!play.player_logged_in && play.billing_mode === "ACCOUNT_TIME") {
+    parts.push("Waiting for login")
+  } else if (play.clock_started && remainingSeconds(play, nowMs) <= 0) {
+    parts.push("Time up")
+  } else if (!play.clock_started && play.billing_mode === "ACCOUNT_TIME") {
+    parts.push("Recharge")
+  } else if (play.purchased_seconds > 0 || play.remaining_seconds != null) {
+    const left = remainingSeconds(play, nowMs)
+    parts.push(left <= 0 ? "Time up" : `${formatPlayClock(left)} left`)
   } else {
     parts.push(formatPlayClock(elapsed))
   }
   const due = runningDue(play, nowMs)
-  if (due != null && due !== "") {
+  if (due != null && due !== "" && Number(due) > 0) {
     parts.push(`₹${due}`)
   }
   return parts.join(" · ")
 }
 
+export function remainingSeconds(play, nowMs = Date.now()) {
+  if (play.remaining_seconds != null && !play.clock_started) {
+    return play.remaining_seconds
+  }
+  if (play.purchased_seconds > 0) {
+    return play.purchased_seconds - playedSeconds(play, nowMs)
+  }
+  if (play.remaining_seconds != null) {
+    return play.remaining_seconds
+  }
+  return 0
+}
+
 export function runningDue(play, nowMs = Date.now()) {
+  if (play.billing_mode === "ACCOUNT_TIME" || play.billing_mode === "FREE_PLAY") {
+    return "0.00"
+  }
   if (play.billing_increment_seconds && play.hourly_rate_rupees) {
     return unpaidRupees(sessionChargeRupees(play, playedSeconds(play, nowMs)), play.amount_paid_rupees)
   }
@@ -137,7 +159,7 @@ export function tileStripe(station, sessions, nowMs = Date.now()) {
 }
 
 export function isOvertime(play, nowMs = Date.now()) {
-  return Boolean(play && play.purchased_seconds > 0 && playedSeconds(play, nowMs) >= play.purchased_seconds)
+  return Boolean(play && play.clock_started && remainingSeconds(play, nowMs) <= 0)
 }
 
 export function overtimeCue(sessions, nowMs, seenIds) {
@@ -180,6 +202,9 @@ export function playOvertimeChime(audioWindow = globalThis) {
 }
 
 export function playedSeconds(play, nowMs) {
+  if (play.clock_started === false) {
+    return 0
+  }
   const started = Date.parse(play.started_at_utc)
   if (!Number.isFinite(started)) {
     return 0
@@ -193,12 +218,9 @@ export function playedSeconds(play, nowMs) {
 }
 
 export function playClockLine(session, nowMs = Date.now()) {
-  if (session.started_at_utc && session.purchased_seconds > 0) {
-    const left = session.purchased_seconds - playedSeconds(session, nowMs)
-    return left <= 0 ? "Overtime" : `Time left ${formatPlayClock(left)}`
+  if (!session.clock_started) {
+    return session.player_logged_in ? "Recharge at the desk" : "Waiting for login"
   }
-  if (session.remaining_seconds != null) {
-    return session.remaining_seconds <= 0 ? "Overtime" : `Time left ${formatPlayClock(session.remaining_seconds)}`
-  }
-  return "Pay at the end"
+  const left = remainingSeconds(session, nowMs)
+  return left <= 0 ? "Time up" : `Time left ${formatPlayClock(left)}`
 }

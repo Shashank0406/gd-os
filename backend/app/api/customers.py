@@ -29,6 +29,7 @@ class CustomerOut(BaseModel):
     membership_ps5_hourly_rate_rupees: str | None = None
     membership_sim_hourly_rate_rupees: str | None = None
     wallet_balance_rupees: str = "0.00"
+    pc_time_remaining_seconds: int = 0
 
 
 class CustomerAuthOut(BaseModel):
@@ -57,6 +58,12 @@ class WalkInIn(BaseModel):
     password: str | None = None
 
 
+def _pc_time(db: Session, customer_id) -> int:
+    from app.services.time_ledger import remaining_seconds
+
+    return remaining_seconds(db, customer_id)
+
+
 def _out(db: Session, customer: Customer) -> CustomerOut:
     from app.schemas.money import rupees_text
     from app.services.memberships import active_membership, coverage_end
@@ -76,6 +83,7 @@ def _out(db: Session, customer: Customer) -> CustomerOut:
         membership_ps5_hourly_rate_rupees=None if membership is None else rupees_text(membership.ps5_hourly_rate_rupees),
         membership_sim_hourly_rate_rupees=None if membership is None else rupees_text(membership.sim_hourly_rate_rupees),
         wallet_balance_rupees=rupees_text(customer.wallet_balance_rupees),
+        pc_time_remaining_seconds=_pc_time(db, customer.id),
     )
 
 

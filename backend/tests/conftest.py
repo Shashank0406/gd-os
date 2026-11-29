@@ -34,9 +34,20 @@ def _test_database_url() -> str:
         "postgresql+psycopg://gdos:change-me@localhost:5432/gdos",
     )
     url = make_url(configured)
-    if url.host in {None, "postgres"}:
-        url = url.set(host="localhost")
+    if url.host in {None, "postgres", "localhost", "127.0.0.1"}:
+        url = url.set(host=_lan_host())
     return url.set(database="gdos_test").render_as_string(hide_password=False)
+
+
+def _lan_host() -> str:
+    import socket
+
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(("8.8.8.8", 80))
+        return probe.getsockname()[0]
+    finally:
+        probe.close()
 
 
 @pytest.fixture(autouse=True)

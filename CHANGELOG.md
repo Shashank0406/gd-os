@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.50.0 — Prepaid GD account time
+
+- Play is paid when a GD account is recharged. Close amount on PC time-bank play is ₹0.00. Guests and postpaid starts are refused.
+- A player sits at a free PC and signs in, or the cashier assigns the account. The countdown starts only after login when remaining PC time is above zero.
+- Heartbeat stays LOCK until then. At zero remaining the session ends and the PC locks, unless they recharge.
+- Rate card: PC ₹200/h with happy-hour ₹150 Mon–Thu 11:00–16:00 IST on `PC-1H`; same-day 3/5/8 hour packs; 25h and 100h banks; PS5 ₹200/hour package; sim 15/30/60 min packages.
+- Play after login is a GD client home (Home / Games / Apps) with Steam, Discord, Riot, and games. Floor shows waiting, Recharge, or time left.
+
 ## 0.49.0 — Member PS5 and sim rates
 
 - A membership saves PC, PS5, and racing simulator hourly rates. New sessions on those stations use the saved member rate.

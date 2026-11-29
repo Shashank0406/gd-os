@@ -20,7 +20,7 @@ Working now:
 - `GET /health` and `GET /ready`
 - PostgreSQL catalog for stations, hourly rates, and packages
 - Seed data for the 15 PCs, 3 PS5s, 2 simulators, and the cashier workstation
-- Prices stored in rupees (`150.00`) and read back from the database
+- Prices stored in rupees (`200.00` PC/PS5) and read back from the database
 - Staff login with Argon2id passwords, roles, and an audit log
 - Customer registration and username login, plus cashier walk-in registration
 - Session start, extension, and end, with rupee charges calculated on the server
@@ -64,8 +64,9 @@ Working now:
 - A cashier can sell a membership. New PC, PS5, and sim sessions for that customer use the member hourly rate
 - A cashier can renew a membership. Extra days start when the current membership ends
 - Super admin sets the Member sale price and PC, PS5, and sim rates from Office. New sales use it
-- A cashier tops up a customer wallet. Play can be paid from that balance. Top-ups are takings; wallet spend is not
+- A cashier tops up a customer wallet. Wallet is not used to start PC time-bank play
 - One station can use its own hourly rate from Office, without changing the default
+- PC play uses prepaid GD account time. Cashier recharge or walk-up login. Countdown starts after sign-in when time remains. Play is a GD client home; heartbeat UNLOCK only while the clock is running
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`. Food and beverage, and loyalty, are later.
 

@@ -33,7 +33,7 @@ export function prepaidDue(hourlyRate, requestedSeconds, incrementSeconds, minim
 }
 
 export function sessionChargeRupees(play, elapsedSeconds) {
-  if (play.billing_mode === "FREE_PLAY") {
+  if (play.billing_mode === "FREE_PLAY" || play.billing_mode === "ACCOUNT_TIME") {
     return "0.00"
   }
   const increment = play.billing_increment_seconds || 60
@@ -47,11 +47,7 @@ export function sessionChargeRupees(play, elapsedSeconds) {
     play.package_price_rupees != null && play.package_price_rupees !== ""
       ? play.package_price_rupees
       : chargeRupees(play.hourly_rate_rupees, purchased)
-  const extra = elapsedSeconds <= purchased ? 0 : roundUp(elapsedSeconds - purchased, increment)
-  if (extra <= 0) {
-    return base
-  }
-  return addRupees(base, chargeRupees(play.hourly_rate_rupees, extra))
+  return base
 }
 
 export function unpaidRupees(due, paid) {

@@ -33,12 +33,12 @@ Amounts are `numeric(12,2)` rupees. Seeded once, and not overwritten if you run 
 
 | Code | Type | Billable | Default hourly rate |
 |---|---|---|---|
-| PC-01 … PC-15 | PC | yes | ₹150.00 |
-| PS5-01 … PS5-03 | PS5 | yes | ₹250.00 |
+| PC-01 … PC-15 | PC | yes | ₹200.00 |
+| PS5-01 … PS5-03 | PS5 | yes | ₹200.00 |
 | SIM-01, SIM-02 | Racing simulator | yes | ₹800.00 |
 | CASHIER-01 | Admin workstation | no | none |
 
-PS5 packages: 1 hour ₹250, 2 hours ₹450, 3 hours ₹600. The seeded billing increment and minimum duration are 60 seconds. Hourly rates, package prices, the increment, and the minimum can be changed from Office. A session copies those values at start.
+PC time is sold as `time_products` lots on the GD account (`PC-1H` through `PC-100H`). PS5 is `PS5-1H` ₹200. Sim packages are 15/30/60 minutes plus a happy-hour 30 minute SKU. Session close for PC lots is ₹0.00; money is the recharge line (`TIME` in takings).
 
 `CASHIER-01` fails a database check if it is marked billable or as a customer station. A pricing plan cannot use the admin workstation device type. Each device type has one active default plan. A station may have one override plan, set from Office. Clearing it sets `is_active` false so new sessions read the default again.
 

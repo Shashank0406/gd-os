@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.enums import PaymentMethod
 from app.models.membership import CustomerMembership
+from app.models.time_ledger import AccountTimeLot
 from app.models.wallet import WalletEntry
 from app.models.enums import WalletEntryKind
 from app.models.play_session import Payment, PlaySession, SessionStay
@@ -88,6 +89,23 @@ def takings_for(db: Session, day: date) -> dict:
                 "method": topup.payment_method.value,
                 "amount_rupees": rupees_text(amount),
                 "session_id": str(topup.id),
+            }
+        )
+    time_day = func.date(func.timezone("Asia/Kolkata", AccountTimeLot.sold_at))
+    lots = list(db.scalars(select(AccountTimeLot).where(time_day == day).order_by(AccountTimeLot.sold_at)))
+    for lot in lots:
+        amount = rupees(lot.amount_rupees)
+        totals[lot.payment_method] = rupees(totals[lot.payment_method] + amount)
+        recorded = lot.sold_at
+        if recorded.tzinfo is None:
+            recorded = recorded.replace(tzinfo=ZoneInfo("UTC"))
+        payments.append(
+            {
+                "recorded_at_local": recorded.astimezone(KOLKATA).isoformat(),
+                "station_code": "TIME",
+                "method": lot.payment_method.value,
+                "amount_rupees": rupees_text(amount),
+                "session_id": str(lot.id),
             }
         )
     payments.sort(key=lambda item: item["recorded_at_local"])

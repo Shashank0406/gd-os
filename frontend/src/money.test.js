@@ -39,23 +39,23 @@ test("prepaid preview uses the billing increment and minimum", () => {
   assert.equal(prepaidDue("150.00", 30, 60, 60), "2.50")
 })
 
-test("session charge follows postpaid minutes and prepaid overtime", () => {
-  const postpaid = {
-    billing_mode: "POSTPAID",
-    hourly_rate_rupees: "150.00",
+test("session charge is zero for account time and keeps the package price", () => {
+  const bank = {
+    billing_mode: "ACCOUNT_TIME",
+    hourly_rate_rupees: "200.00",
     billing_increment_seconds: 60,
     minimum_duration_seconds: 60,
   }
-  assert.equal(sessionChargeRupees(postpaid, 59), "2.50")
-  assert.equal(sessionChargeRupees(postpaid, 61), "5.00")
+  assert.equal(sessionChargeRupees(bank, 59), "0.00")
+  assert.equal(sessionChargeRupees(bank, 3600), "0.00")
   const prepaid = {
     billing_mode: "PREPAID",
-    hourly_rate_rupees: "250.00",
+    hourly_rate_rupees: "200.00",
     billing_increment_seconds: 60,
     purchased_seconds: 3600,
-    package_price_rupees: "250.00",
+    package_price_rupees: "200.00",
   }
-  assert.equal(sessionChargeRupees(prepaid, 3300), "250.00")
-  assert.equal(sessionChargeRupees(prepaid, 3900), "270.83")
-  assert.equal(unpaidRupees("270.83", "250.00"), "20.83")
+  assert.equal(sessionChargeRupees(prepaid, 3300), "200.00")
+  assert.equal(sessionChargeRupees(prepaid, 3900), "200.00")
+  assert.equal(unpaidRupees("200.00", "200.00"), "0.00")
 })

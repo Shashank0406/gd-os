@@ -80,8 +80,7 @@ export function Office({ token, role, staffName, pricing, memberships, stations,
 
 function Prices({ token, pricing, memberships, stations, canWrite, onReload, onUnauthorized, onNotice, onError }) {
   const plans = (pricing.plans || []).filter((plan) => !plan.station_id)
-  const packages = pricing.packages || []
-  const memberPlans = memberships || []
+  const packages = (pricing.packages || []).filter((item) => item.is_active)
   const billable = (stations || []).filter((station) => station.is_billable)
 
   return (
@@ -107,16 +106,21 @@ function Prices({ token, pricing, memberships, stations, canWrite, onReload, onU
           />
         </div>
       ))}
-      <h2>Membership</h2>
-      <p className="takings">A change applies to new sales. Memberships already sold keep the price and hourly rates they saved.</p>
-      {memberPlans.map((item) => (
-        <MembershipRow
+      <h2>PC time</h2>
+      <p className="takings">A recharge credits the GD account. Play is not billed by the minute.</p>
+      {(pricing.time_products || []).map((item) => (
+        <PriceRow
           key={item.id}
-          plan={item}
+          label={item.name}
+          amount={item.price_rupees}
+          suffix=""
           canWrite={canWrite}
-          onSave={(body) => savePrice(`/memberships/${item.id}`, body, token, onReload, onUnauthorized, onNotice, onError)}
+          onSave={(value) =>
+            savePrice(`/time-products/${item.id}`, { price_rupees: value }, token, onReload, onUnauthorized, onNotice, onError)
+          }
         />
       ))}
+      <h2>Packages</h2>
       {packages.map((item) => (
         <PriceRow
           key={item.id}

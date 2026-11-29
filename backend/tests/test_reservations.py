@@ -7,6 +7,7 @@ from app.db.session import get_db
 from app.main import app
 from app.models.enums import BillingMode, ReservationStatus
 from app.models.reservation import Reservation
+from tests.players import make_player
 from tests.staff_client import staff_client
 
 def _now() -> datetime:
@@ -55,7 +56,7 @@ def test_overlapping_reservation_is_rejected_and_a_start_uses_the_hold(db) -> No
 
         blocked = client.post(
             "/sessions",
-            json={"station_code": "PC-12", "billing_mode": "POSTPAID", "guest_label": "Walk in"},
+            json={"station_code": "PC-12", "billing_mode": "ACCOUNT_TIME", "customer_id": str(make_player(db).id)},
         )
         assert blocked.status_code == 409
 
@@ -63,8 +64,8 @@ def test_overlapping_reservation_is_rejected_and_a_start_uses_the_hold(db) -> No
             "/sessions",
             json={
                 "station_code": "PC-12",
-                "billing_mode": "POSTPAID",
-                "guest_label": "Ravi",
+                "billing_mode": "ACCOUNT_TIME",
+                "customer_id": str(make_player(db).id),
                 "reservation_id": reservation_id,
             },
         )
@@ -91,7 +92,7 @@ def test_future_reservation_does_not_block_play_now(db) -> None:
         assert booked.status_code == 201, booked.text
         started = client.post(
             "/sessions",
-            json={"station_code": "PS5-02", "billing_mode": "POSTPAID", "guest_label": "Now"},
+            json={"station_code": "PS5-02", "billing_mode": "PREPAID", "customer_id": str(make_player(db).id), "package_code": "PS5-1H", "payment_method": "CASH"},
         )
         assert started.status_code == 201, started.text
         listed = client.get("/reservations")

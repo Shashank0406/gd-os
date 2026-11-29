@@ -7,7 +7,10 @@ from app.db.session import get_db
 from app.main import app
 from app.models.enums import BillingMode, PaymentMethod
 from app.services.access import create_user
-from app.services.sessions import end_session, start_session
+from app.services.sessions import end_session, player_login, start_session
+from app.models.station import Station
+from sqlalchemy import select
+from tests.players import make_player
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 MAC = "aa:bb:cc:dd:ee:01"
@@ -44,20 +47,30 @@ def test_unpaired_pc_is_locked_out_and_a_session_unlocks_it(db) -> None:
             role_name="CASHIER",
             actor=None,
         )
+        player = make_player(db, "agent.guest", "9876500201")
+        moment = datetime.now(timezone.utc)
         play = start_session(
             db,
             station_code="PC-01",
             staff=cashier,
-            billing_mode=BillingMode.POSTPAID,
-            guest_label="Agent guest",
-            now=START,
+            billing_mode=BillingMode.ACCOUNT_TIME,
+            customer_id=str(player.id),
+            now=moment,
         )
+        waiting = client.post("/agent/heartbeat", json={"mac_address": MAC, "hardware_uuid": HARDWARE, "desired": "LOCK"})
+        assert waiting.status_code == 200, waiting.text
+        assert waiting.json()["desired"] == "LOCK"
+        from app.services.time_ledger import recharge
+
+        recharge(db, customer_id=str(player.id), staff=cashier, product_code="PC-1H", payment_method=PaymentMethod.CASH, now=moment)
+        station = db.scalar(select(Station).where(Station.code == "PC-01"))
+        player_login(db, customer=player, station=station, now=moment)
         unlocked = client.post("/agent/heartbeat", json={"mac_address": MAC, "hardware_uuid": HARDWARE, "desired": "LOCK"})
         assert unlocked.status_code == 200, unlocked.text
         assert unlocked.json()["desired"] == "UNLOCK"
         assert unlocked.json()["session_id"] == str(play.id)
 
-        end_session(db, session_id=str(play.id), staff=cashier, payment_method=PaymentMethod.CASH, now=START + timedelta(minutes=1))
+        end_session(db, session_id=str(play.id), staff=cashier, now=moment + timedelta(minutes=1))
         locked_again = client.post("/agent/heartbeat", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
         assert locked_again.json()["desired"] == "LOCK"
 
@@ -142,10 +155,14 @@ def test_floor_lock_covers_the_pc_without_pausing(db) -> None:
             "/stations/PC-08/agent",
             json={"mac_address": LOCK_MAC, "hardware_uuid": LOCK_HARDWARE},
         )
+        cover = make_player(db, "agent.cover", "9876500202", "Cover")
+        client.post(f"/customers/{cover.id}/time", json={"product_code": "PC-1H", "payment_method": "CASH"})
         started = client.post(
             "/sessions",
-            json={"station_code": "PC-08", "billing_mode": "POSTPAID", "guest_label": "Cover"},
+            json={"station_code": "PC-08", "billing_mode": "ACCOUNT_TIME", "customer_id": str(cover.id)},
         )
+        station = db.scalar(select(Station).where(Station.code == "PC-08"))
+        player_login(db, customer=cover, station=station)
         body = {"mac_address": LOCK_MAC, "hardware_uuid": LOCK_HARDWARE}
         open_beat = client.post("/agent/heartbeat", json=body)
         locked = client.post(f"/sessions/{started.json()['id']}/lock")
@@ -153,7 +170,7 @@ def test_floor_lock_covers_the_pc_without_pausing(db) -> None:
         play = client.post("/agent/play", json=body)
         client.post(f"/sessions/{started.json()['id']}/unlock")
         unlocked_beat = client.post("/agent/heartbeat", json=body)
-        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={})
     assert paired.status_code == 201, paired.text
     assert started.status_code == 201, started.text
     assert open_beat.json()["desired"] == "UNLOCK"

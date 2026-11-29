@@ -28,23 +28,20 @@ def test_wallet_top_up_is_takings_and_session_spend_is_not(db) -> None:
             "/sessions",
             json={
                 "station_code": "PC-10",
-                "billing_mode": "PREPAID",
+                "billing_mode": "ACCOUNT_TIME",
                 "customer_id": str(customer.id),
-                "duration_seconds": 60,
                 "payment_method": "WALLET",
             },
         )
-        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": None})
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={})
         after = client.get("/customers/search", params={"q": "Wallet One"})
         takings = client.get("/reports/takings")
         guest = client.post(
             "/sessions",
             json={
                 "station_code": "PC-11",
-                "billing_mode": "PREPAID",
+                "billing_mode": "ACCOUNT_TIME",
                 "guest_label": "No wallet",
-                "duration_seconds": 60,
-                "payment_method": "WALLET",
             },
         )
     assert empty.status_code == 422
@@ -52,11 +49,11 @@ def test_wallet_top_up_is_takings_and_session_spend_is_not(db) -> None:
     assert topped.json()["wallet_balance_rupees"] == "100.00"
     assert found.json()[0]["wallet_balance_rupees"] == "100.00"
     assert started.status_code == 201, started.text
-    assert started.json()["amount_paid_rupees"] == "2.50"
-    assert started.json()["wallet_balance_rupees"] == "97.50"
+    assert started.json()["amount_paid_rupees"] == "0.00"
+    assert started.json()["wallet_balance_rupees"] == "100.00"
     assert ended.status_code == 200, ended.text
-    assert ended.json()["final_amount_rupees"] == "2.50"
-    assert after.json()[0]["wallet_balance_rupees"] == "97.50"
+    assert ended.json()["final_amount_rupees"] == "0.00"
+    assert after.json()[0]["wallet_balance_rupees"] == "100.00"
     body = takings.json()
     wallet_lines = [item for item in body["payments"] if item["station_code"] == "WALLET"]
     assert wallet_lines
@@ -82,10 +79,8 @@ def test_wallet_refuses_when_the_balance_is_too_small(db) -> None:
             "/sessions",
             json={
                 "station_code": "PC-12",
-                "billing_mode": "PREPAID",
+                "billing_mode": "ACCOUNT_TIME",
                 "customer_id": str(customer.id),
-                "duration_seconds": 60,
-                "payment_method": "WALLET",
             },
         )
-    assert started.status_code == 409
+    assert started.status_code == 201

@@ -8,6 +8,7 @@ from app.services.customers import register_customer
 from app.models.membership import CustomerMembership
 from app.services.memberships import sell_membership
 from app.services.sessions import end_session, start_session
+from tests.players import make_player
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 START = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
@@ -48,13 +49,13 @@ def test_a_member_pc_session_uses_the_saved_member_rate(db) -> None:
     with staff_client(db, "CASHIER", "member-play") as client:
         started = client.post(
             "/sessions",
-            json={"station_code": "PC-04", "billing_mode": "POSTPAID", "customer_id": str(customer.id)},
+            json={"station_code": "PC-04", "billing_mode": "ACCOUNT_TIME", "customer_id": str(customer.id)},
         )
         assert started.status_code == 201, started.text
-        assert started.json()["hourly_rate_rupees"] == "120.00"
-        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+        assert started.json()["hourly_rate_rupees"] == "200.00"
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={})
     assert ended.status_code == 200, ended.text
-    assert ended.json()["final_amount_rupees"] == "2.00"
+    assert ended.json()["final_amount_rupees"] == "0.00"
 
 
 def test_guest_play_keeps_the_cafe_pc_rate(db) -> None:
@@ -62,11 +63,9 @@ def test_guest_play_keeps_the_cafe_pc_rate(db) -> None:
     with staff_client(db, "CASHIER", "guest-rate") as client:
         started = client.post(
             "/sessions",
-            json={"station_code": "PC-05", "billing_mode": "POSTPAID", "guest_label": "Not a member"},
+            json={"station_code": "PC-05", "billing_mode": "ACCOUNT_TIME", "guest_label": "Not a member"},
         )
-        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
-    assert started.json()["hourly_rate_rupees"] == "150.00"
-    assert ended.json()["final_amount_rupees"] == "2.50"
+    assert started.status_code == 422
 
 
 def test_a_member_ps5_and_sim_session_use_the_saved_member_rates(db) -> None:
@@ -85,32 +84,36 @@ def test_a_member_ps5_and_sim_session_use_the_saved_member_rates(db) -> None:
         )
         ps5 = client.post(
             "/sessions",
-            json={"station_code": "PS5-01", "billing_mode": "POSTPAID", "customer_id": str(customer.id)},
+            json={
+                "station_code": "PS5-01",
+                "billing_mode": "PREPAID",
+                "customer_id": str(customer.id),
+                "package_code": "PS5-1H",
+                "payment_method": "CASH",
+            },
         )
-        ps5_end = client.post(f"/sessions/{ps5.json()['id']}/end", json={"payment_method": "CASH"})
+        ps5_end = client.post(f"/sessions/{ps5.json()['id']}/end", json={})
         sim = client.post(
             "/sessions",
-            json={"station_code": "SIM-01", "billing_mode": "POSTPAID", "customer_id": str(customer.id)},
+            json={
+                "station_code": "SIM-01",
+                "billing_mode": "PREPAID",
+                "customer_id": str(customer.id),
+                "package_code": "SIM-60",
+                "payment_method": "CASH",
+            },
         )
-        sim_end = client.post(f"/sessions/{sim.json()['id']}/end", json={"payment_method": "CASH"})
+        sim_end = client.post(f"/sessions/{sim.json()['id']}/end", json={})
         guest_ps5 = client.post(
             "/sessions",
-            json={"station_code": "PS5-02", "billing_mode": "POSTPAID", "guest_label": "Walk-in PS5"},
+            json={"station_code": "PS5-02", "billing_mode": "PREPAID", "guest_label": "Walk-in PS5", "package_code": "PS5-1H", "payment_method": "CASH"},
         )
-        guest_ps5_end = client.post(f"/sessions/{guest_ps5.json()['id']}/end", json={"payment_method": "CASH"})
-        guest_sim = client.post(
-            "/sessions",
-            json={"station_code": "SIM-02", "billing_mode": "POSTPAID", "guest_label": "Walk-in sim"},
-        )
-        guest_sim_end = client.post(f"/sessions/{guest_sim.json()['id']}/end", json={"payment_method": "CASH"})
+    assert ps5.status_code == 201, ps5.text
     assert ps5.json()["hourly_rate_rupees"] == "200.00"
-    assert ps5_end.json()["final_amount_rupees"] == "3.33"
-    assert sim.json()["hourly_rate_rupees"] == "640.00"
-    assert sim_end.json()["final_amount_rupees"] == "10.67"
-    assert guest_ps5.json()["hourly_rate_rupees"] == "250.00"
-    assert guest_ps5_end.json()["final_amount_rupees"] == "4.17"
-    assert guest_sim.json()["hourly_rate_rupees"] == "800.00"
-    assert guest_sim_end.json()["final_amount_rupees"] == "13.33"
+    assert ps5_end.json()["final_amount_rupees"] == "200.00"
+    assert sim.json()["hourly_rate_rupees"] == "800.00"
+    assert sim_end.json()["final_amount_rupees"] == "1000.00"
+    assert guest_ps5.status_code == 422
 
 
 def test_membership_sale_is_in_takings_and_cashier_cannot_change_the_plan(db) -> None:
@@ -154,15 +157,15 @@ def test_an_open_session_keeps_its_rate_after_membership_is_sold(db) -> None:
     with staff_client(db, "CASHIER", "late-member") as client:
         started = client.post(
             "/sessions",
-            json={"station_code": "PC-06", "billing_mode": "POSTPAID", "customer_id": str(customer.id)},
+            json={"station_code": "PC-06", "billing_mode": "ACCOUNT_TIME", "customer_id": str(customer.id)},
         )
         client.post(
             f"/customers/{customer.id}/memberships",
             json={"plan_code": "MEMBER", "payment_method": "CASH"},
         )
-        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
-    assert started.json()["hourly_rate_rupees"] == "150.00"
-    assert ended.json()["final_amount_rupees"] == "2.50"
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={})
+    assert started.json()["hourly_rate_rupees"] == "200.00"
+    assert ended.json()["final_amount_rupees"] == "0.00"
 
 
 def test_renewing_a_membership_extends_from_the_current_end(db) -> None:
@@ -187,9 +190,9 @@ def test_renewing_a_membership_extends_from_the_current_end(db) -> None:
         takings = client.get("/reports/takings")
         started = client.post(
             "/sessions",
-            json={"station_code": "PC-07", "billing_mode": "POSTPAID", "customer_id": str(customer.id)},
+            json={"station_code": "PC-07", "billing_mode": "ACCOUNT_TIME", "customer_id": str(customer.id)},
         )
-        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={})
     assert first.status_code == 201, first.text
     assert second.status_code == 201, second.text
     assert second.json()["starts_at_utc"] == first.json()["ends_at_utc"]
@@ -199,8 +202,8 @@ def test_renewing_a_membership_extends_from_the_current_end(db) -> None:
     assert row["membership_pc_hourly_rate_rupees"] == "120.00"
     member_lines = [item for item in takings.json()["payments"] if item["station_code"] == "MEMBER"]
     assert [item["amount_rupees"] for item in member_lines] == ["999.00", "999.00"]
-    assert started.json()["hourly_rate_rupees"] == "120.00"
-    assert ended.json()["final_amount_rupees"] == "2.00"
+    assert started.json()["hourly_rate_rupees"] == "200.00"
+    assert ended.json()["final_amount_rupees"] == "0.00"
 
 
 def test_an_expired_membership_starts_again_from_now(db) -> None:
@@ -241,7 +244,7 @@ def test_an_expired_membership_starts_again_from_now(db) -> None:
         db,
         station_code="PC-08",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
+        billing_mode=BillingMode.ACCOUNT_TIME,
         customer_id=str(customer.id),
         now=later,
     )
@@ -254,8 +257,8 @@ def test_an_expired_membership_starts_again_from_now(db) -> None:
     )
     assert first.ends_at < later
     assert second.starts_at == later
-    assert play.hourly_rate_rupees == Decimal("120.00")
-    assert ended.final_amount_rupees == Decimal("2.00")
+    assert play.hourly_rate_rupees == Decimal("200.00")
+    assert ended.final_amount_rupees == Decimal("0.00")
 
 
 def test_a_plan_change_applies_to_new_membership_sales_only(db) -> None:
@@ -313,7 +316,7 @@ def test_a_plan_change_applies_to_new_membership_sales_only(db) -> None:
         )
         started = client.post(
             "/sessions",
-            json={"station_code": "PC-09", "billing_mode": "POSTPAID", "customer_id": str(customer.id)},
+            json={"station_code": "PC-09", "billing_mode": "ACCOUNT_TIME", "customer_id": str(customer.id)},
         )
         ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
     assert second.status_code == 201, second.text
@@ -322,8 +325,8 @@ def test_a_plan_change_applies_to_new_membership_sales_only(db) -> None:
     assert datetime.fromisoformat(second.json()["ends_at_utc"]) - datetime.fromisoformat(second.json()["starts_at_utc"]) == timedelta(
         days=15
     )
-    assert started.json()["hourly_rate_rupees"] == "120.00"
-    assert ended.json()["final_amount_rupees"] == "2.00"
+    assert started.json()["hourly_rate_rupees"] == "200.00"
+    assert ended.json()["final_amount_rupees"] == "0.00"
     kept = db.get(CustomerMembership, first.json()["id"])
     assert kept is not None
     assert kept.price_rupees == Decimal("999.00")

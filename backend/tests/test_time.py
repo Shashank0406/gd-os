@@ -1,0 +1,170 @@
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+import pytest
+
+from app.db.seed import seed
+from app.models.enums import BillingMode, PaymentMethod
+from app.services.access import create_user
+from app.services.customers import register_customer
+from app.services.sessions import SessionError, end_session, player_login, start_session
+from app.services.time_ledger import recharge, remaining_seconds
+from app.models.station import Station
+from sqlalchemy import select
+from tests.staff_client import TEST_PASSWORD, staff_client
+
+START = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
+
+
+def _player(db, username="time.one", mobile="9000088888"):
+    return register_customer(
+        db,
+        username=username,
+        password=TEST_PASSWORD,
+        display_name="Time One",
+        mobile=mobile,
+    )
+
+
+def test_recharge_adds_pc_time_and_session_close_is_free(db) -> None:
+    seed(db)
+    customer = _player(db)
+    with staff_client(db, "CASHIER", "time-desk") as client:
+        products = client.get("/time-products")
+        sold = client.post(
+            f"/customers/{customer.id}/time",
+            json={"product_code": "PC-1H", "payment_method": "CASH"},
+        )
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-04", "billing_mode": "ACCOUNT_TIME", "customer_id": str(customer.id)},
+        )
+        assert started.status_code == 201, started.text
+        assert started.json()["clock_started"] is False
+        login = player_login(db, customer=customer, station=db.scalar(select(Station).where(Station.code == "PC-04")), now=START)
+        assert login.clock_started_at == START
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={})
+        takings = client.get("/reports/takings")
+    assert products.status_code == 200
+    assert {item["code"] for item in products.json()} >= {"PC-1H", "PC-3H", "PC-25H"}
+    assert sold.status_code == 201, sold.text
+    assert sold.json()["amount_rupees"] == "200.00"
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["final_amount_rupees"] == "0.00"
+    time_lines = [item for item in takings.json()["payments"] if item["station_code"] == "TIME"]
+    assert time_lines[0]["amount_rupees"] == "200.00"
+    assert remaining_seconds(db, customer.id) < 3600
+
+
+def test_postpaid_and_guest_are_refused(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "time-block") as client:
+        guest = client.post(
+            "/sessions",
+            json={"station_code": "PC-05", "billing_mode": "POSTPAID", "guest_label": "Walk-in"},
+        )
+        postpaid = client.post(
+            "/sessions",
+            json={"station_code": "PC-05", "billing_mode": "POSTPAID", "customer_id": "00000000-0000-4000-8000-000000000001"},
+        )
+    assert guest.status_code == 422
+    assert postpaid.status_code in {404, 422}
+
+
+def test_ps5_package_has_no_overtime_rupees(db) -> None:
+    seed(db)
+    customer = _player(db, username="time.ps5", mobile="9000088889")
+    with staff_client(db, "CASHIER", "time-ps5") as client:
+        started = client.post(
+            "/sessions",
+            json={
+                "station_code": "PS5-01",
+                "billing_mode": "PREPAID",
+                "customer_id": str(customer.id),
+                "package_code": "PS5-1H",
+                "payment_method": "UPI",
+            },
+        )
+        assert started.status_code == 201, started.text
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={})
+    assert started.json()["hourly_rate_rupees"] == "200.00"
+    assert ended.json()["final_amount_rupees"] == "200.00"
+
+
+def test_same_day_pack_expires_at_kolkata_midnight(db) -> None:
+    seed(db)
+    customer = _player(db, username="time.pack", mobile="9000088890")
+    with staff_client(db, "CASHIER", "time-pack") as client:
+        sold = client.post(
+            f"/customers/{customer.id}/time",
+            json={"product_code": "PC-3H", "payment_method": "CASH"},
+        )
+    assert sold.status_code == 201, sold.text
+    assert remaining_seconds(db, customer.id, START) == 10800
+    later = datetime(2026, 11, 30, 18, 31, tzinfo=timezone.utc)
+    assert remaining_seconds(db, customer.id, later) == 0
+
+
+def test_walk_up_login_with_no_time_claims_the_pc(db) -> None:
+    seed(db)
+    customer = _player(db, username="time.walk", mobile="9000088891")
+    station = db.scalar(select(Station).where(Station.code == "PC-06"))
+    play = player_login(db, customer=customer, station=station, now=START)
+    assert play.player_logged_in_at == START
+    assert play.clock_started_at is None
+    assert play.station_id == station.id
+    other = _player(db, username="time.wrong", mobile="9000088892")
+    with pytest.raises(SessionError) as raised:
+        player_login(db, customer=other, station=station, now=START)
+    assert raised.value.status_code == 409
+
+
+def test_assign_does_not_deduct_and_sixty_seconds_leave_3540(db) -> None:
+    seed(db)
+    customer = _player(db, username="time.clock", mobile="9000088893")
+    staff = create_user(db, username="time-clock", password=TEST_PASSWORD, display_name="Desk", role_name="CASHIER", actor=None)
+    recharge(db, customer_id=str(customer.id), staff=staff, product_code="PC-1H", payment_method=PaymentMethod.CASH, now=START)
+    assigned = start_session(
+        db,
+        station_code="PC-07",
+        staff=staff,
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(customer.id),
+        now=START,
+    )
+    assert assigned.clock_started_at is None
+    assert remaining_seconds(db, customer.id, START) == 3600
+    station = db.scalar(select(Station).where(Station.code == "PC-07"))
+    play = player_login(db, customer=customer, station=station, now=START)
+    assert play.clock_started_at == START
+    ended = end_session(db, session_id=str(play.id), staff=staff, now=START + timedelta(seconds=60))
+    assert ended.final_amount_rupees == Decimal("0.00")
+    assert remaining_seconds(db, customer.id, START + timedelta(seconds=60)) == 3540
+
+
+def test_recharge_while_waiting_starts_the_clock(db) -> None:
+    seed(db)
+    customer = _player(db, username="time.wait", mobile="9000088894")
+    station = db.scalar(select(Station).where(Station.code == "PC-08"))
+    play = player_login(db, customer=customer, station=station, now=START)
+    assert play.clock_started_at is None
+    with staff_client(db, "CASHIER", "time-wait") as client:
+        client.post(f"/customers/{customer.id}/time", json={"product_code": "PC-1H", "payment_method": "UPI"})
+    db.refresh(play)
+    assert play.clock_started_at is not None
+
+
+def test_wrong_account_on_an_assigned_pc_is_refused(db) -> None:
+    seed(db)
+    holder = _player(db, username="time.hold", mobile="9000088895")
+    other = _player(db, username="time.other", mobile="9000088896")
+    with staff_client(db, "CASHIER", "time-hold") as client:
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-09", "billing_mode": "ACCOUNT_TIME", "customer_id": str(holder.id)},
+        )
+    assert started.status_code == 201
+    station = db.scalar(select(Station).where(Station.code == "PC-09"))
+    with pytest.raises(SessionError) as raised:
+        player_login(db, customer=other, station=station, now=START)
+    assert raised.value.status_code == 409

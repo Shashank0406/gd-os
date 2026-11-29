@@ -12,6 +12,7 @@ from app.models.pricing import Package, PricingPlan
 from app.models.station import Station
 from app.services.access import create_user
 from app.services.sessions import end_session, start_session
+from tests.players import make_player
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 START = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
@@ -39,7 +40,7 @@ def test_manager_reads_staff_and_audit_but_cannot_change_a_package(db) -> None:
     assert audit.status_code == 200
     assert denied.status_code == 403
     db.refresh(package)
-    assert package.price_rupees == Decimal("250.00")
+    assert package.price_rupees == Decimal("200.00")
 
 
 def test_package_price_change_applies_to_new_sessions_only(db) -> None:
@@ -59,7 +60,7 @@ def test_package_price_change_applies_to_new_sessions_only(db) -> None:
         station_code="PS5-02",
         staff=cashier,
         billing_mode=BillingMode.PREPAID,
-        guest_label="Package guest",
+        customer_id=str(make_player(db).id),
         package_code="PS5-1H",
         payment_method=PaymentMethod.CASH,
         now=START,
@@ -78,13 +79,13 @@ def test_package_price_change_applies_to_new_sessions_only(db) -> None:
         payment_method=None,
         now=START + timedelta(minutes=10),
     )
-    assert ended.final_amount_rupees == Decimal("250.00")
+    assert ended.final_amount_rupees == Decimal("200.00")
     later = start_session(
         db,
         station_code="PS5-03",
         staff=cashier,
         billing_mode=BillingMode.PREPAID,
-        guest_label="New package",
+        customer_id=str(make_player(db).id),
         package_code="PS5-1H",
         payment_method=PaymentMethod.CASH,
         now=START + timedelta(hours=1),
@@ -110,8 +111,8 @@ def test_a_new_minimum_applies_only_to_new_sessions(db) -> None:
         db,
         station_code="PC-08",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Old minimum",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=START,
     )
     with staff_client(db, "SUPER_ADMIN", "rules-admin") as client:
@@ -133,13 +134,13 @@ def test_a_new_minimum_applies_only_to_new_sessions(db) -> None:
         payment_method=PaymentMethod.CASH,
         now=START,
     )
-    assert ended.final_amount_rupees == Decimal("2.50")
+    assert ended.final_amount_rupees == Decimal("0.00")
     later = start_session(
         db,
         station_code="PC-09",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="New minimum",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=START + timedelta(minutes=1),
     )
     later_end = end_session(
@@ -149,7 +150,7 @@ def test_a_new_minimum_applies_only_to_new_sessions(db) -> None:
         payment_method=PaymentMethod.CASH,
         now=START + timedelta(minutes=1),
     )
-    assert later_end.final_amount_rupees == Decimal("5.00")
+    assert later_end.final_amount_rupees == Decimal("0.00")
     assert later_end.billing_increment_seconds == 120
     assert later_end.minimum_duration_seconds == 120
 
@@ -263,8 +264,8 @@ def test_station_override_applies_only_to_new_sessions_on_that_station(db) -> No
         db,
         station_code="PC-10",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Old rate",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=START,
     )
     with staff_client(db, "SUPER_ADMIN", "override-admin") as client:
@@ -298,13 +299,13 @@ def test_station_override_applies_only_to_new_sessions_on_that_station(db) -> No
         payment_method=PaymentMethod.CASH,
         now=START,
     )
-    assert ended.final_amount_rupees == Decimal("2.50")
+    assert ended.final_amount_rupees == Decimal("0.00")
     later = start_session(
         db,
         station_code="PC-10",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="New override",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=START + timedelta(minutes=5),
     )
     later_end = end_session(
@@ -318,8 +319,8 @@ def test_station_override_applies_only_to_new_sessions_on_that_station(db) -> No
         db,
         station_code="PC-11",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Default still",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=START + timedelta(minutes=6),
     )
     neighbour_end = end_session(
@@ -329,8 +330,10 @@ def test_station_override_applies_only_to_new_sessions_on_that_station(db) -> No
         payment_method=PaymentMethod.CASH,
         now=START + timedelta(minutes=6),
     )
-    assert later_end.final_amount_rupees == Decimal("3.00")
-    assert neighbour_end.final_amount_rupees == Decimal("2.50")
+    assert later_end.final_amount_rupees == Decimal("0.00")
+    assert later_end.hourly_rate_rupees == Decimal("180.00")
+    assert neighbour_end.final_amount_rupees == Decimal("0.00")
+    assert neighbour_end.hourly_rate_rupees == Decimal("200.00")
     assert any(item["action"] == "pricing.override_set" for item in audit.json())
     with staff_client(db, "SUPER_ADMIN", "override-clear") as client:
         cleared = client.post(f"/pricing/stations/{target.id}/override/clear")
@@ -339,8 +342,8 @@ def test_station_override_applies_only_to_new_sessions_on_that_station(db) -> No
         db,
         station_code="PC-10",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Back to default",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=START + timedelta(minutes=7),
     )
     restored_end = end_session(
@@ -350,4 +353,5 @@ def test_station_override_applies_only_to_new_sessions_on_that_station(db) -> No
         payment_method=PaymentMethod.CASH,
         now=START + timedelta(minutes=7),
     )
-    assert restored_end.final_amount_rupees == Decimal("2.50")
+    assert restored_end.final_amount_rupees == Decimal("0.00")
+    assert restored_end.hourly_rate_rupees == Decimal("200.00")

@@ -68,7 +68,7 @@ def test_super_admin_price_change_is_logged_in_rupees(db) -> None:
         .order_by(PriceChangeLog.created_at.desc())
     )
     assert log is not None
-    assert log.old_value == "250.00"
+    assert log.old_value == "200.00"
     assert log.new_value == "275.00"
     assert log.field_name == "hourly_rate_rupees"
     actions = [item["action"] for item in audit.json()]

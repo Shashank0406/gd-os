@@ -16,8 +16,9 @@ def test_seed_creates_the_cafe_catalog(db) -> None:
 
     assert result.stations_inserted == 21
     assert result.plans_inserted == 3
-    assert result.packages_inserted == 3
+    assert result.packages_inserted == 5
     assert result.memberships_inserted == 1
+    assert result.time_products_inserted == 6
     assert db.scalar(select(func.count()).select_from(Station)) == 21
 
     codes = set(db.scalars(select(Station.code)))
@@ -42,23 +43,23 @@ def test_seed_creates_the_cafe_catalog(db) -> None:
         for plan in db.scalars(select(PricingPlan).where(PricingPlan.station_id.is_(None)))
     }
     assert rates == {
-        DeviceType.PC: Decimal("150.00"),
-        DeviceType.PS5: Decimal("250.00"),
+        DeviceType.PC: Decimal("200.00"),
+        DeviceType.PS5: Decimal("200.00"),
         DeviceType.RACING_SIMULATOR: Decimal("800.00"),
     }
     assert db.scalar(select(func.count()).select_from(PricingPlan).where(PricingPlan.device_type == DeviceType.ADMIN_WORKSTATION)) == 0
 
     packages = {
         package.code: package.price_rupees
-        for package in db.scalars(select(Package))
+        for package in db.scalars(select(Package).where(Package.is_active.is_(True)))
     }
-    assert packages == {
-        "PS5-1H": Decimal("250.00"),
-        "PS5-2H": Decimal("450.00"),
-        "PS5-3H": Decimal("600.00"),
-    }
+    assert packages["PS5-1H"] == Decimal("200.00")
+    assert packages["SIM-15"] == Decimal("350.00")
+    assert packages["SIM-30"] == Decimal("600.00")
+    assert packages["SIM-60"] == Decimal("1000.00")
+    assert packages["SIM-30-HH"] == Decimal("400.00")
     assert db.scalar(select(func.count()).select_from(PricingSchedule)) == 0
-    assert db.scalar(select(func.count()).select_from(PriceChangeLog)) == 10
+    assert db.scalar(select(func.count()).select_from(PriceChangeLog)) == 18
 
 
 def test_seed_again_does_not_change_an_edited_price(db) -> None:

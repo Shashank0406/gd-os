@@ -129,6 +129,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [utilisation, setUtilisation] = useState(null)
   const [reservations, setReservations] = useState([])
   const [memberships, setMemberships] = useState([])
+  const [timeProducts, setTimeProducts] = useState([])
   const [role, setRole] = useState("")
   const [screen, setScreen] = useState("floor")
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -138,22 +139,22 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
 
   async function reload() {
     try {
-      const [nextStations, nextSessions, nextPricing, nextTakings, nextReservations, nextUse, nextMemberships] = await Promise.all([
+      const [nextStations, nextSessions, nextPricing, nextTakings, nextReservations, nextUse, nextTime] = await Promise.all([
         api("/stations", { token }),
         api("/sessions/active", { token }),
         api("/pricing", { token }),
         api("/reports/takings", { token }),
         api("/reservations", { token }),
         api("/reports/utilisation", { token }),
-        api("/memberships", { token }),
+        api("/time-products", { token }),
       ])
       setStations(nextStations)
       setSessions(nextSessions)
-      setPricing(nextPricing)
+      setPricing({ ...nextPricing, time_products: nextTime })
       setTakings(nextTakings)
       setReservations(nextReservations)
       setUtilisation(nextUse)
-      setMemberships(nextMemberships)
+      setTimeProducts(nextTime)
       setError("")
     } catch (err) {
       if (err.status === 401) {
@@ -287,7 +288,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             role={role}
             staffName={staffName}
             pricing={pricing}
-            memberships={memberships}
+            memberships={[]}
             stations={stations}
             onReload={reload}
             onUnauthorized={onUnauthorized}
@@ -359,7 +360,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             token={token}
             station={selected}
             pricing={pricing}
-            memberships={memberships}
+            timeProducts={timeProducts}
             reservations={reservations.filter((item) => item.station_code === selected.code)}
             onStarted={reload}
             onUnauthorized={onUnauthorized}
@@ -389,14 +390,15 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   )
 }
 
-function StartPanel({ token, station, pricing, memberships, reservations, utilisation, onStarted, onUnauthorized, onNotice }) {
-  const [who, setWho] = useState("guest")
+function StartPanel({ token, station, pricing, timeProducts = [], reservations, utilisation, onStarted, onUnauthorized, onNotice }) {
+  const [who, setWho] = useState("customer")
   const [guestLabel, setGuestLabel] = useState("")
   const [lookup, setLookup] = useState("")
   const [matches, setMatches] = useState([])
   const [customer, setCustomer] = useState(null)
   const [walkInName, setWalkInName] = useState("")
-  const [mode, setMode] = useState("POSTPAID")
+  const [mode, setMode] = useState(station.device_type === "PC" ? "ACCOUNT_TIME" : "PACKAGE_NOW")
+  const [productCode, setProductCode] = useState("")
   const [packageCode, setPackageCode] = useState("")
   const [duration, setDuration] = useState(3600)
   const [method, setMethod] = useState("CASH")
@@ -408,9 +410,8 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
   const plan = useMemo(() => planFor(pricing.plans, station), [pricing.plans, station])
   const packages = pricing.packages.filter((item) => item.device_type === station.device_type && item.is_active)
   const usesPackage = mode === "PACKAGE_NOW" || mode === "PACKAGE_LATER"
-  const memberPlan = (memberships || []).find((item) => item.code === "MEMBER")
-  const memberRate = who === "customer" ? memberHourly(customer, station.device_type) : ""
-  const hourlyShown = memberRate || (plan ? shownRate(plan) : "")
+  const memberRate = ""
+  const hourlyShown = plan ? shownRate(plan) : ""
   const dueNow =
     mode === "PREPAID" && plan
       ? prepaidDue(hourlyShown, duration, plan.billing_increment_seconds, plan.minimum_duration_seconds)
@@ -424,7 +425,8 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
     setMatches([])
     setCustomer(null)
     setWalkInName("")
-    setMode("POSTPAID")
+    setMode(station.device_type === "PC" ? "ACCOUNT_TIME" : "PACKAGE_NOW")
+    setProductCode((timeProducts[0] && timeProducts[0].code) || "")
     setPackageCode(packages[0]?.code || "")
     setError("")
   }, [station.code])
@@ -504,6 +506,32 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
     }
   }
 
+  async function rechargeTime() {
+    setBusy(true)
+    setError("")
+    try {
+      const sold = await api(`/customers/${customer.id}/time`, {
+        method: "POST",
+        token,
+        body: { product_code: productCode, payment_method: method },
+      })
+      setCustomer({
+        ...customer,
+        pc_time_remaining_seconds: (customer.pc_time_remaining_seconds || 0) + sold.seconds_remaining,
+      })
+      onNotice(`Recharged ${sold.product_code} for ${customer.display_name} · ₹${sold.amount_rupees}.`)
+      await onStarted()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function topUpWallet() {
     setBusy(true)
     setError("")
@@ -531,15 +559,13 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
     event.preventDefault()
     setBusy(true)
     setError("")
-    const billingMode = mode === "PACKAGE_LATER" ? "POSTPAID" : mode === "PACKAGE_NOW" ? "PREPAID" : mode
+    const billingMode = station.device_type === "PC" ? "ACCOUNT_TIME" : mode === "PACKAGE_NOW" ? "PREPAID" : "PREPAID"
     const body = {
       station_code: station.code,
       billing_mode: billingMode,
       payment_method: Number(dueNow) > 0 ? method : null,
     }
-    if (who === "guest") {
-      body.guest_label = guestLabel
-    } else if (customer) {
+    if (customer) {
       body.customer_id = customer.id
     }
     if (usesPackage) {
@@ -643,110 +669,61 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
           </button>
         </p>
       ))}
-      <div className="choices">
-        <button type="button" className={who === "guest" ? "selected" : ""} onClick={() => setWho("guest")}>
-          Guest
+      <label>
+        Mobile, name, or username
+        <input value={lookup} onChange={(event) => setLookup(event.target.value)} />
+      </label>
+      <button className="secondary" type="button" onClick={findCustomer} disabled={lookup.trim().length < 2}>
+        Find GD account
+      </button>
+      {matches.map((row) => (
+        <button
+          key={row.id}
+          type="button"
+          className={customer && customer.id === row.id ? "selected" : "secondary"}
+          onClick={() => setCustomer(row)}
+        >
+          {row.display_name}
+          {row.username ? ` · ${row.username}` : ""}
+          {row.pc_time_remaining_seconds ? ` · ${Math.floor(row.pc_time_remaining_seconds / 60)} min` : ""}
         </button>
-        <button type="button" className={who === "customer" ? "selected" : ""} onClick={() => setWho("customer")}>
-          Customer
-        </button>
-      </div>
-      {who === "guest" ? (
-        <label>
-          Guest name
-          <input value={guestLabel} onChange={(event) => setGuestLabel(event.target.value)} />
-        </label>
-      ) : (
+      ))}
+      {customer ? (
+        <p>
+          {customer.display_name}
+          {` · ${Math.floor((customer.pc_time_remaining_seconds || 0) / 60)} min left`}
+        </p>
+      ) : null}
+      {customer && station.device_type === "PC" && timeProducts.length > 0 ? (
         <>
           <label>
-            Mobile, name, or username
-            <input value={lookup} onChange={(event) => setLookup(event.target.value)} />
+            Recharge
+            <select value={productCode} onChange={(event) => setProductCode(event.target.value)}>
+              {timeProducts.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.name} · ₹{item.price_rupees}
+                </option>
+              ))}
+            </select>
           </label>
-          <button className="secondary" type="button" onClick={findCustomer} disabled={lookup.trim().length < 2}>
-            Find customer
+          <MethodPicker method={method} onChange={setMethod} wallet={false} />
+          <button className="secondary" type="button" onClick={rechargeTime} disabled={busy || !productCode}>
+            Take recharge
           </button>
-          {matches.map((row) => (
-            <button
-              key={row.id}
-              type="button"
-              className={customer && customer.id === row.id ? "selected" : "secondary"}
-              onClick={() => setCustomer(row)}
-            >
-              {row.display_name}
-              {row.username ? ` · ${row.username}` : ""}
-              {row.membership_name ? " · Member" : ""}
-            </button>
-          ))}
-          {customer ? (
-            <p>
-              {customer.display_name}
-              {customer.membership_name ? ` · ${customer.membership_name}` : ""}
-              {` · Wallet ₹${customer.wallet_balance_rupees || "0.00"}`}
-            </p>
-          ) : null}
-          {customer ? (
-            <>
-              <label>
-                Top up
-                <input value={topUpAmount} onChange={(event) => setTopUpAmount(event.target.value)} />
-              </label>
-              <button className="secondary" type="button" onClick={topUpWallet} disabled={busy || !Number(topUpAmount)}>
-                Top up wallet
-              </button>
-            </>
-          ) : null}
-          {customer && memberPlan ? (
-            <button className="secondary" type="button" onClick={sellMembership} disabled={busy}>
-              {customer.membership_name ? "Renew" : "Sell"} {memberPlan.name} · ₹{memberPlan.price_rupees}
-            </button>
-          ) : null}
-          {!customer ? (
-            <>
-              <label>
-                Walk-in name
-                <input value={walkInName} onChange={(event) => setWalkInName(event.target.value)} />
-              </label>
-              <button className="secondary" type="button" onClick={createWalkIn} disabled={busy || !walkInName || lookup.replace(/\D/g, "").length < 10}>
-                Save walk-in
-              </button>
-            </>
-          ) : null}
         </>
-      )}
-      <div className="choices">
-        <button type="button" className={mode === "POSTPAID" ? "selected" : ""} onClick={() => setMode("POSTPAID")}>
-          Postpaid
-        </button>
-        <button type="button" className={mode === "PREPAID" ? "selected" : ""} onClick={() => setMode("PREPAID")}>
-          Prepaid
-        </button>
-        {packages.length > 0 ? (
-          <>
-            <button type="button" className={mode === "PACKAGE_NOW" ? "selected" : ""} onClick={() => setMode("PACKAGE_NOW")}>
-              Package now
-            </button>
-            <button type="button" className={mode === "PACKAGE_LATER" ? "selected" : ""} onClick={() => setMode("PACKAGE_LATER")}>
-              Package later
-            </button>
-          </>
-        ) : null}
-        <button type="button" className={mode === "FREE_PLAY" ? "selected" : ""} onClick={() => setMode("FREE_PLAY")}>
-          Free
-        </button>
-      </div>
-      {mode === "PREPAID" ? (
-        <label>
-          Time
-          <select value={duration} onChange={(event) => setDuration(Number(event.target.value))}>
-            {DURATIONS.map(([seconds, label]) => (
-              <option key={seconds} value={seconds}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
       ) : null}
-      {usesPackage ? (
+      {!customer ? (
+        <>
+          <label>
+            Walk-in name
+            <input value={walkInName} onChange={(event) => setWalkInName(event.target.value)} />
+          </label>
+          <button className="secondary" type="button" onClick={createWalkIn} disabled={busy || !walkInName || lookup.replace(/\D/g, "").length < 10}>
+            Save GD account
+          </button>
+        </>
+      ) : null}
+      {packages.length > 0 ? (
         <label>
           Package
           <select value={packageCode} onChange={(event) => setPackageCode(event.target.value)}>
@@ -758,20 +735,19 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
           </select>
         </label>
       ) : null}
-      {Number(dueNow) > 0 ? (
+      {station.device_type === "PC" ? (
+        <p>Assign this PC. The countdown starts when they sign in on play, if they have time.</p>
+      ) : Number(dueNow) > 0 ? (
         <>
           <p className="money">Due now ₹{dueNow}</p>
-          <MethodPicker method={method} onChange={setMethod} wallet={Number(customer?.wallet_balance_rupees) > 0} />
+          <MethodPicker method={method} onChange={setMethod} wallet={false} />
         </>
       ) : (
-        <p>Collected at the end, from the price saved when this session starts.</p>
+        <p>Choose a package.</p>
       )}
-      {customer && (memberPlan || Number(topUpAmount) > 0) && Number(dueNow) <= 0 ? (
-        <MethodPicker method={method} onChange={setMethod} wallet={Number(customer.wallet_balance_rupees) > 0} />
-      ) : null}
       {error ? <p className="error">{error}</p> : null}
-      <button type="submit" disabled={busy || (who === "guest" ? !guestLabel.trim() : !customer) || (usesPackage && !packageCode)}>
-        Start
+      <button type="submit" disabled={busy || !customer || (packages.length > 0 && !packageCode)}>
+        {station.device_type === "PC" ? "Assign PC" : "Start"}
       </button>
     </form>
   )

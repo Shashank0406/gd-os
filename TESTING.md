@@ -6,6 +6,8 @@ Evidence for the current milestone only. A passing health check is not productio
 
 | Check | Result | Evidence |
 |---|---|---|
+| Prepaid GD account time, refuse guest/postpaid, PS5 package no overtime, walk-up Recharge, 60s leaves 3540s | Passed on the Mac, 29 Nov 2026. `pytest`: 91 passed. `npm test`: 22 passed. | `backend/tests/test_time.py`, `backend/tests/test_sessions.py`, `frontend/src/floorTile.test.js` |
+| Live 0015 catalog and cashier UI | Passed on the Mac, 29 Nov 2026. Alembic `0015_prepaid_account_time`. Live PC/PS5 ₹200.00, six PC time products, `PC-01` still paired LOCK. Floor Assign PC at ₹200.00. Office PC time, no Membership heading. `/play` shows GD sign-in. | `docker compose up -d --build` without `down -v` |
 | `GET /health` returns GD OS identity and a UTC timestamp | Passed on the Mac, 19 Nov 2026. | `backend/tests/test_health.py` |
 | Docker Compose health on this Mac | Passed on 19 Nov 2026. | Local Docker Desktop 29.8. This does not prove a Windows reboot. |
 | Catalog seed, cashier exclusion, single default price, edited price kept, pricing API reads the database | Passed on the Mac, 22 Nov 2026. `pytest`: 7 passed. | `backend/tests/test_catalog.py` against database `gdos_test` |

@@ -1,12 +1,22 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
-import { playClockLine, runningCharge, runningDue } from "./floorTile.js"
-import { pairFromLocation, stationScreen } from "./playState.js"
+import { pairFromLocation } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
 const NAME_KEY = "gd-os-play-name"
 const PAIR_KEY = "gd-os-play-pair"
+const WARNINGS = [15 * 60, 10 * 60, 5 * 60, 60]
+const APPS = [
+  { id: "steam", name: "Steam", group: "apps" },
+  { id: "discord", name: "Discord", group: "apps" },
+  { id: "riot", name: "Riot", group: "apps" },
+]
+const GAMES = [
+  { id: "valorant", name: "Valorant", group: "games" },
+  { id: "gta", name: "GTA", group: "games" },
+  { id: "games", name: "All games", group: "games" },
+]
 
 function readPair() {
   const fromUrl = pairFromLocation(window.location.search)
@@ -25,54 +35,38 @@ function readPair() {
   return null
 }
 
+function formatRemain(seconds) {
+  const value = Math.max(0, seconds || 0)
+  const hours = Math.floor(value / 3600)
+  const minutes = Math.floor((value % 3600) / 60)
+  const secs = value % 60
+  if (hours > 0) {
+    return `${hours}h ${String(minutes).padStart(2, "0")}m`
+  }
+  return `${minutes}m ${String(secs).padStart(2, "0")}s`
+}
+
 export function Play() {
   const [pair, setPair] = useState(() => readPair())
-  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) || "")
-  const [name, setName] = useState(() => sessionStorage.getItem(NAME_KEY) || "")
 
   useEffect(() => {
-    document.title = "GD OS Play"
+    document.title = "Gamers District"
   }, [])
-
-  function signIn(nextToken, displayName) {
-    sessionStorage.setItem(TOKEN_KEY, nextToken)
-    sessionStorage.setItem(NAME_KEY, displayName)
-    setToken(nextToken)
-    setName(displayName)
-  }
-
-  function signOut() {
-    sessionStorage.removeItem(TOKEN_KEY)
-    sessionStorage.removeItem(NAME_KEY)
-    setToken("")
-    setName("")
-  }
 
   function savePair(next) {
     localStorage.setItem(PAIR_KEY, JSON.stringify(next))
     setPair(next)
   }
 
-  function clearPair() {
-    localStorage.removeItem(PAIR_KEY)
-    setPair(null)
+  if (!pair) {
+    return <PairGate onPair={savePair} />
   }
-
-  if (pair) {
-    return <StationPlay pair={pair} kiosk={Boolean(pair.kiosk)} onClear={clearPair} />
-  }
-  if (!token) {
-    return <PlayLogin onSuccess={signIn} onPair={savePair} />
-  }
-  return <AccountPlay token={token} name={name} onSignOut={signOut} onUnauthorized={signOut} />
+  return <StationPlay pair={pair} kiosk={Boolean(pair.kiosk)} />
 }
 
-function PlayLogin({ onSuccess, onPair }) {
-  const [username, setUsername] = useState("")
-  const [password, setPassword] = useState("")
+function PairGate({ onPair }) {
   const [mac, setMac] = useState("")
   const [hardware, setHardware] = useState("")
-  const [mode, setMode] = useState("pc")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
 
@@ -81,13 +75,8 @@ function PlayLogin({ onSuccess, onPair }) {
     setBusy(true)
     setError("")
     try {
-      if (mode === "pc") {
-        await api("/agent/play", { method: "POST", body: { mac_address: mac, hardware_uuid: hardware } })
-        onPair({ mac_address: mac, hardware_uuid: hardware })
-        return
-      }
-      const body = await api("/customers/login", { method: "POST", body: { username, password } })
-      onSuccess(body.access_token, body.customer.display_name)
+      await api("/agent/play", { method: "POST", body: { mac_address: mac, hardware_uuid: hardware } })
+      onPair({ mac_address: mac, hardware_uuid: hardware })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -96,61 +85,34 @@ function PlayLogin({ onSuccess, onPair }) {
   }
 
   return (
-    <main className="login">
-      <form onSubmit={submit}>
+    <main className="client-shell">
+      <form className="client-login" onSubmit={submit}>
         <p className="eyebrow">Gamers District</p>
-        <h1>Play</h1>
-        <div className="choices">
-          <button type="button" className={mode === "pc" ? "selected" : ""} onClick={() => setMode("pc")}>
-            This PC
-          </button>
-          <button type="button" className={mode === "account" ? "selected" : ""} onClick={() => setMode("account")}>
-            Account
-          </button>
-        </div>
-        {mode === "pc" ? (
-          <>
-            <label>
-              MAC address
-              <input value={mac} onChange={(event) => setMac(event.target.value)} autoComplete="off" />
-            </label>
-            <label>
-              Hardware id
-              <input value={hardware} onChange={(event) => setHardware(event.target.value)} autoComplete="off" />
-            </label>
-          </>
-        ) : (
-          <>
-            <label>
-              Username
-              <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="current-password"
-              />
-            </label>
-          </>
-        )}
+        <h1>This PC</h1>
+        <label>
+          MAC address
+          <input value={mac} onChange={(event) => setMac(event.target.value)} autoComplete="off" />
+        </label>
+        <label>
+          Hardware id
+          <input value={hardware} onChange={(event) => setHardware(event.target.value)} autoComplete="off" />
+        </label>
         {error ? <p className="error">{error}</p> : null}
-        <button
-          type="submit"
-          disabled={busy || (mode === "pc" ? !mac || !hardware : !username || !password)}
-        >
-          {mode === "pc" ? "Use this PC" : "Sign in"}
+        <button type="submit" disabled={busy || !mac || !hardware}>
+          Continue
         </button>
       </form>
     </main>
   )
 }
 
-function StationPlay({ pair, kiosk, onClear }) {
+function StationPlay({ pair, kiosk }) {
+  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) || "")
+  const [name, setName] = useState(() => sessionStorage.getItem(NAME_KEY) || "")
   const [view, setView] = useState(null)
-  const [unreachable, setUnreachable] = useState(false)
+  const [nav, setNav] = useState("home")
+  const [warning, setWarning] = useState("")
+  const [seen, setSeen] = useState(() => new Set())
   const [error, setError] = useState("")
 
   async function reload() {
@@ -160,10 +122,8 @@ function StationPlay({ pair, kiosk, onClear }) {
         body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid },
       })
       setView(next)
-      setUnreachable(false)
       setError("")
     } catch (err) {
-      setUnreachable(true)
       setError(err.message)
     }
   }
@@ -174,108 +134,168 @@ function StationPlay({ pair, kiosk, onClear }) {
     return () => clearInterval(timer)
   }, [pair.mac_address, pair.hardware_uuid])
 
-  const screen = stationScreen({ view, unreachable })
+  useEffect(() => {
+    const left = view?.remaining_seconds
+    if (!view?.clock_started || left == null) {
+      return
+    }
+    for (const mark of WARNINGS) {
+      if (left <= mark && left > 0 && !seen.has(mark)) {
+        setSeen(new Set(seen).add(mark))
+        setWarning(`${formatRemain(mark)} left`)
+        break
+      }
+    }
+    if (left > Math.max(...WARNINGS)) {
+      setSeen(new Set())
+    }
+  }, [view?.remaining_seconds, view?.clock_started])
 
-  return (
-    <main className="login play">
-      <div className="stack">
-        <p className="eyebrow">Gamers District</p>
-        <div className="top">
-          <h1>Play</h1>
-          {kiosk ? null : (
-            <button className="secondary" type="button" onClick={onClear}>
-              Change PC
-            </button>
-          )}
-        </div>
-        {screen.station ? <p className="money">{screen.station}</p> : null}
-        {screen.waiting ? <p>Waiting for the cashier.</p> : null}
-        {screen.paused ? <p>Paused. Ask the cashier.</p> : null}
-        {screen.locked ? <p>This PC is locked. Ask the cashier.</p> : null}
-        {screen.session?.player_message ? <p className="money">{screen.session.player_message}</p> : null}
-        {screen.session && !screen.paused ? <SessionCard session={screen.session} name={screen.session.holder_name} /> : null}
-        {screen.notice ? <p className="error">{screen.notice}</p> : null}
-        {!unreachable && error ? <p className="error">{error}</p> : null}
-      </div>
-    </main>
-  )
-}
+  function signOut() {
+    sessionStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(NAME_KEY)
+    setToken("")
+    setName("")
+  }
 
-function AccountPlay({ token, name, onSignOut, onUnauthorized }) {
-  const [session, setSession] = useState(null)
-  const [missing, setMissing] = useState(false)
-  const [error, setError] = useState("")
-
-  async function reload() {
+  async function onSignedIn(nextToken, displayName) {
+    sessionStorage.setItem(TOKEN_KEY, nextToken)
+    sessionStorage.setItem(NAME_KEY, displayName)
+    setToken(nextToken)
+    setName(displayName)
     try {
-      const next = await api("/sessions/mine", { token })
-      setSession(next)
-      setMissing(false)
-      setError("")
+      const next = await api("/agent/play/login", {
+        method: "POST",
+        token: nextToken,
+        body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid },
+      })
+      setView(next)
     } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-        return
-      }
-      if (err.status === 404) {
-        setSession(null)
-        setMissing(true)
-        setError("")
-        return
-      }
       setError(err.message)
     }
   }
 
-  useEffect(() => {
-    reload()
-    const timer = setInterval(reload, 5000)
-    return () => clearInterval(timer)
-  }, [token])
+  async function launch(app) {
+    if (!token) {
+      return
+    }
+    try {
+      const next = await api("/agent/play/launch", {
+        method: "POST",
+        token,
+        body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid, app },
+      })
+      setView(next)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const remaining = view?.remaining_seconds ?? 0
+  const loggedIn = Boolean(token) && Boolean(view?.player_logged_in)
+  const needsRecharge = loggedIn && remaining <= 0
+  const canPlay = loggedIn && remaining > 0
+  const tiles = nav === "apps" ? APPS : GAMES
 
   return (
-    <main className="login play">
-      <div className="stack">
-        <p className="eyebrow">Gamers District</p>
-        <div className="top">
-          <h1>Play</h1>
-          <button className="secondary" type="button" onClick={onSignOut}>
+    <main className="client-shell">
+      {!loggedIn ? (
+        <ClientLogin station={view?.station_code} kiosk={kiosk} onSuccess={onSignedIn} error={error} />
+      ) : needsRecharge ? (
+        <section className="client-login">
+          <p className="eyebrow">{view?.station_code || "PC"}</p>
+          <h1>Recharge</h1>
+          <p>{name}, this GD account has no PC time.</p>
+          <p>Pay at the desk. This screen unlocks when time is added.</p>
+          <button className="secondary" type="button" onClick={signOut}>
             Sign out
           </button>
+        </section>
+      ) : (
+        <div className="client-home">
+          <aside className="client-nav">
+            <p className="eyebrow">Gamers District</p>
+            <button type="button" className={nav === "home" ? "selected" : "secondary"} onClick={() => setNav("home")}>
+              Home
+            </button>
+            <button type="button" className={nav === "games" ? "selected" : "secondary"} onClick={() => setNav("games")}>
+              Games
+            </button>
+            <button type="button" className={nav === "apps" ? "selected" : "secondary"} onClick={() => setNav("apps")}>
+              Apps
+            </button>
+          </aside>
+          <section className="client-main">
+            <header className="client-top">
+              <div>
+                <p className="eyebrow">{view?.station_code}</p>
+                <h1>{nav === "apps" ? "Apps" : "Games"}</h1>
+              </div>
+              <div className="client-user">
+                <p className="money">{formatRemain(remaining)}</p>
+                <p>{name}</p>
+                <button className="secondary" type="button" onClick={signOut}>
+                  Sign out
+                </button>
+              </div>
+            </header>
+            {warning ? <p className="client-warn">{warning} remaining. Recharge at the desk to keep playing.</p> : null}
+            {canPlay ? (
+              <div className="client-grid">
+                {tiles.map((item) => (
+                  <button key={item.id} type="button" className="client-tile" onClick={() => launch(item.id)}>
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {view?.launched_app ? <p className="takings">Starting {view.launched_app}</p> : null}
+            {error ? <p className="error">{error}</p> : null}
+          </section>
         </div>
-        <p className="takings">{name}</p>
-        {missing ? <p>Ask the cashier to start a session.</p> : null}
-        {session ? <SessionCard session={session} /> : null}
-        {error ? <p className="error">{error}</p> : null}
-      </div>
+      )}
     </main>
   )
 }
 
-function SessionCard({ session, name }) {
-  const [nowMs, setNowMs] = useState(() => Date.now())
+function ClientLogin({ station, onSuccess, error }) {
+  const [username, setUsername] = useState("")
+  const [password, setPassword] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [localError, setLocalError] = useState("")
 
-  useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-
-  const balance = runningDue(session, nowMs) || session.balance_rupees
-  const billed = runningCharge(session, nowMs) || session.final_amount_rupees
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    setLocalError("")
+    try {
+      const body = await api("/customers/login", { method: "POST", body: { username, password } })
+      onSuccess(body.access_token, body.customer.display_name)
+    } catch (err) {
+      setLocalError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
-    <>
-      {name ? <p>{name}</p> : null}
-      {session.station_code && !name ? <p className="money">{session.station_code}</p> : null}
-      <p>
-        ₹{session.hourly_rate_rupees} / hour
-        {session.package_code ? ` · ${session.package_code}` : ""}
-      </p>
-      <p>{playClockLine(session, nowMs)}</p>
-      <p className="money">₹{balance}</p>
-      <p className="takings">
-        Due ₹{billed} · Paid ₹{session.amount_paid_rupees || "0.00"}
-      </p>
-    </>
+    <form className="client-login" onSubmit={submit}>
+      <p className="eyebrow">Gamers District{station ? ` · ${station}` : ""}</p>
+      <h1>Sign in</h1>
+      <label>
+        Username
+        <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
+      </label>
+      <label>
+        Password
+        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+      </label>
+      {localError || error ? <p className="error">{localError || error}</p> : null}
+      <button type="submit" disabled={busy || !username || !password}>
+        Sign in
+      </button>
+    </form>
   )
 }
+
+export const playCatalog = { APPS, GAMES, formatRemain, WARNINGS }

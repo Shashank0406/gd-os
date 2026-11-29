@@ -132,6 +132,9 @@ class SessionOut(BaseModel):
     pause_seconds: int
     paused_at_utc: str | None
     screen_locked: bool
+    player_logged_in: bool = False
+    clock_started: bool = False
+    launched_app: str | None = None
     player_message: str | None
     final_amount_rupees: str | None
     amount_paid_rupees: str
@@ -160,8 +163,9 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
     paid = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == play.id))
     paid_total = sum(paid, 0)
     moment = datetime.now(timezone.utc)
-    elapsed = played_seconds(play, moment)
-    remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
+    from app.services.time_ledger import session_remaining_seconds
+
+    remaining = session_remaining_seconds(db, play, moment)
     if play.status == SessionStatus.ACTIVE:
         quote = _due_amounts(db, play, moment)
         paid_text = quote.amount_paid_rupees
@@ -191,6 +195,9 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         pause_seconds=play.pause_seconds or 0,
         paused_at_utc=None if play.paused_at is None else play.paused_at.isoformat(),
         screen_locked=bool(play.screen_locked),
+        player_logged_in=play.player_logged_in_at is not None,
+        clock_started=play.clock_started_at is not None,
+        launched_app=play.launched_app,
         player_message=play.player_message,
         final_amount_rupees=None if play.final_amount_rupees is None else rupees_text(play.final_amount_rupees),
         amount_paid_rupees=paid_text,
@@ -257,8 +264,9 @@ def my_session(
         raise HTTPException(status_code=404, detail="No active session")
     station = db.get(Station, play.station_id)
     moment = datetime.now(timezone.utc)
-    elapsed = played_seconds(play, moment)
-    remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
+    from app.services.time_ledger import session_remaining_seconds
+
+    remaining = session_remaining_seconds(db, play, moment)
     quote = _due_amounts(db, play, moment)
     return MineOut(
         station_code="" if station is None else station.code,

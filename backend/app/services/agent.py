@@ -92,7 +92,7 @@ def heartbeat(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     station.last_heartbeat_at = moment.astimezone(timezone.utc)
-    play = _active_play(db, station)
+    play = _expire_if_empty(db, _active_play(db, station), moment)
     desired = "UNLOCK" if _unlocks_pc(play) else "LOCK"
     db.commit()
     db.refresh(station)
@@ -101,7 +101,10 @@ def heartbeat(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
 
 def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None) -> dict:
     station = identify_station(db, mac_address=mac_address, hardware_uuid=hardware_uuid)
-    play = _active_play(db, station)
+    moment = now or datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    play = _expire_if_empty(db, _active_play(db, station), moment)
     if play is None:
         return {
             "station_code": station.code,
@@ -120,6 +123,9 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
             "pause_seconds": None,
             "paused_at_utc": None,
             "started_at_utc": None,
+            "player_logged_in": False,
+            "clock_started": False,
+            "launched_app": None,
             "player_message": None,
             "final_amount_rupees": None,
             "amount_paid_rupees": None,
@@ -128,8 +134,9 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
     moment = now or datetime.now(timezone.utc)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
-    elapsed = played_seconds(play, moment)
-    remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
+    from app.services.time_ledger import session_remaining_seconds
+
+    remaining = session_remaining_seconds(db, play, moment)
     paused = play.paused_at is not None
     locked = bool(play.screen_locked)
     final_amount = amount_due_at(play, moment)
@@ -158,14 +165,34 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
         "pause_seconds": play.pause_seconds or 0,
         "paused_at_utc": None if play.paused_at is None else play.paused_at.isoformat(),
         "started_at_utc": play.started_at.isoformat(),
+        "player_logged_in": play.player_logged_in_at is not None,
+        "clock_started": play.clock_started_at is not None,
+        "launched_app": play.launched_app,
         "final_amount_rupees": rupees_text(final_amount),
         "amount_paid_rupees": rupees_text(paid_total),
         "balance_rupees": rupees_text(balance),
     }
 
 
+def _expire_if_empty(db: Session, play: PlaySession | None, moment: datetime) -> PlaySession | None:
+    if play is None or play.clock_started_at is None:
+        return play
+    from app.services.sessions import end_session
+    from app.services.time_ledger import session_remaining_seconds
+
+    if session_remaining_seconds(db, play, moment) > 0:
+        return play
+    end_session(db, session_id=str(play.id), staff=None, now=moment)
+    return None
+
+
 def _unlocks_pc(play: PlaySession | None) -> bool:
-    return play is not None and play.paused_at is None and not play.screen_locked
+    return (
+        play is not None
+        and play.paused_at is None
+        and not play.screen_locked
+        and play.clock_started_at is not None
+    )
 
 
 def _active_play(db: Session, station: Station) -> PlaySession | None:

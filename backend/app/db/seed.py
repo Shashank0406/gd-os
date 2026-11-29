@@ -6,6 +6,7 @@ and leaves existing prices unchanged.
 """
 
 from dataclasses import dataclass
+from datetime import time
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -13,8 +14,10 @@ from sqlalchemy.orm import Session
 
 from app.models.enums import DeviceType, StationStatus
 from app.services.access import ensure_access
+from app.models.enums import TimeValidity
 from app.models.membership import MembershipPlan
 from app.models.pricing import Package, PriceChangeLog, PricingPlan
+from app.models.time_ledger import TimeProduct
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
 
@@ -35,15 +38,17 @@ STATIONS: tuple[tuple[str, str, DeviceType, bool, bool], ...] = tuple(
 )
 
 DEFAULT_PLANS: tuple[tuple[str, DeviceType, Decimal], ...] = (
-    ("Gaming PC default", DeviceType.PC, rupees("150")),
-    ("PS5 default", DeviceType.PS5, rupees("250")),
+    ("Gaming PC default", DeviceType.PC, rupees("200")),
+    ("PS5 default", DeviceType.PS5, rupees("200")),
     ("Racing simulator default", DeviceType.RACING_SIMULATOR, rupees("800")),
 )
 
 PACKAGES: tuple[tuple[str, str, DeviceType, int, Decimal, int], ...] = (
-    ("PS5-1H", "PS5 1 hour", DeviceType.PS5, 3600, rupees("250"), 1),
-    ("PS5-2H", "PS5 2 hours", DeviceType.PS5, 7200, rupees("450"), 2),
-    ("PS5-3H", "PS5 3 hours", DeviceType.PS5, 10800, rupees("600"), 3),
+    ("PS5-1H", "PS5 1 hour", DeviceType.PS5, 3600, rupees("200"), 1),
+    ("SIM-15", "Quick race 15 min", DeviceType.RACING_SIMULATOR, 900, rupees("350"), 1),
+    ("SIM-30", "Sim session 30 min", DeviceType.RACING_SIMULATOR, 1800, rupees("600"), 2),
+    ("SIM-60", "Sim session 60 min", DeviceType.RACING_SIMULATOR, 3600, rupees("1000"), 3),
+    ("SIM-30-HH", "Sim happy hour 30 min", DeviceType.RACING_SIMULATOR, 1800, rupees("400"), 4),
 )
 
 
@@ -53,6 +58,7 @@ class SeedResult:
     plans_inserted: int
     packages_inserted: int
     memberships_inserted: int
+    time_products_inserted: int
 
 
 def seed(session: Session) -> SeedResult:
@@ -60,9 +66,10 @@ def seed(session: Session) -> SeedResult:
     plans_inserted = _seed_plans(session)
     packages_inserted = _seed_packages(session)
     memberships_inserted = _seed_memberships(session)
+    time_products_inserted = _seed_time_products(session)
     ensure_access(session)
     session.commit()
-    return SeedResult(stations_inserted, plans_inserted, packages_inserted, memberships_inserted)
+    return SeedResult(stations_inserted, plans_inserted, packages_inserted, memberships_inserted, time_products_inserted)
 
 
 def _seed_stations(session: Session) -> int:
@@ -135,6 +142,41 @@ def _seed_packages(session: Session) -> int:
     return inserted
 
 
+def _seed_time_products(session: Session) -> int:
+    catalog = (
+        ("PC-1H", "PC 1 hour", 3600, rupees("200"), rupees("150"), "1,2,3,4", TimeValidity.DAYS, 1, 1),
+        ("PC-3H", "PC 3 hours same day", 10800, rupees("550"), None, None, TimeValidity.SAME_DAY, None, 2),
+        ("PC-5H", "PC 5 hours same day", 18000, rupees("800"), None, None, TimeValidity.SAME_DAY, None, 3),
+        ("PC-8H", "PC 8 hours same day", 28800, rupees("1000"), None, None, TimeValidity.SAME_DAY, None, 4),
+        ("PC-25H", "PC 25 hour bank", 90000, rupees("3000"), None, None, TimeValidity.DAYS, 30, 5),
+        ("PC-100H", "PC 100 hour bank", 360000, rupees("10000"), None, None, TimeValidity.DAYS, 90, 6),
+    )
+    inserted = 0
+    for code, name, duration, price, happy, days, validity, validity_days, sort_order in catalog:
+        exists = session.scalar(select(TimeProduct.id).where(TimeProduct.code == code))
+        if exists is not None:
+            continue
+        product = TimeProduct(
+            code=code,
+            name=name,
+            duration_seconds=duration,
+            price_rupees=price,
+            happy_hour_price_rupees=happy,
+            happy_hour_days=days,
+            happy_hour_start_local=None if happy is None else time(11, 0),
+            happy_hour_end_local=None if happy is None else time(16, 0),
+            validity=validity,
+            validity_days=validity_days,
+            is_active=True,
+            sort_order=sort_order,
+        )
+        session.add(product)
+        session.flush()
+        _log_initial_price(session, "time_product", product.id, "price_rupees", price)
+        inserted += 1
+    return inserted
+
+
 def _seed_memberships(session: Session) -> int:
     exists = session.scalar(select(MembershipPlan.id).where(MembershipPlan.code == "MEMBER"))
     if exists is not None:
@@ -182,7 +224,8 @@ def main() -> None:
         f"stations={result.stations_inserted} "
         f"plans={result.plans_inserted} "
         f"packages={result.packages_inserted} "
-        f"memberships={result.memberships_inserted}"
+        f"memberships={result.memberships_inserted} "
+        f"time_products={result.time_products_inserted}"
     )
 
 

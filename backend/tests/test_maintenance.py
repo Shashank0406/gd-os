@@ -8,6 +8,7 @@ from app.main import app
 from app.models.enums import BillingMode, PaymentMethod
 from app.services.access import create_user
 from app.services.sessions import end_session, start_session
+from tests.players import make_player
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 START = datetime(2026, 11, 22, 4, 0, tzinfo=timezone.utc)
@@ -26,7 +27,7 @@ def test_manager_can_take_a_station_out_and_a_cashier_cannot(db) -> None:
         assert body["maintenance_reason"] == "Fan check"
         blocked = client.post(
             "/sessions",
-            json={"station_code": "PC-15", "billing_mode": "POSTPAID", "guest_label": "Guest"},
+            json={"station_code": "PC-15", "billing_mode": "ACCOUNT_TIME", "customer_id": str(make_player(db).id)},
         )
         assert blocked.status_code == 409
         held = client.post(
@@ -66,8 +67,8 @@ def test_open_session_blocks_maintenance_and_end_returns_the_station(db) -> None
         db,
         station_code="PC-12",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Still playing",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=START,
     )
     with staff_client(db, "SUPER_ADMIN", "floor-admin") as client:

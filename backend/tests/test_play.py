@@ -8,7 +8,10 @@ from app.main import app
 from app.models.enums import BillingMode, PaymentMethod
 from app.services.access import create_user
 from app.services.customers import register_customer
-from app.services.sessions import end_session, move_session, pause_session, set_player_message, start_session
+from app.models.station import Station
+from sqlalchemy import select
+from app.services.sessions import end_session, move_session, pause_session, player_login, set_player_message, start_session
+from app.services.time_ledger import recharge
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 PLAYER_PASSWORD = "player-pass-1"
@@ -42,7 +45,7 @@ def test_a_customer_sees_only_their_open_session(db) -> None:
         db,
         station_code="PC-12",
         staff=staff,
-        billing_mode=BillingMode.POSTPAID,
+        billing_mode=BillingMode.ACCOUNT_TIME,
         customer_id=str(player.id),
         now=datetime.now(timezone.utc),
     )
@@ -66,7 +69,7 @@ def test_a_customer_sees_only_their_open_session(db) -> None:
         start_denied = client.post(
             "/sessions",
             headers=headers,
-            json={"station_code": "PC-11", "billing_mode": "POSTPAID", "guest_label": "Nope"},
+            json={"station_code": "PC-11", "billing_mode": "ACCOUNT_TIME", "customer_id": str(player.id)},
         )
     finally:
         app.dependency_overrides.clear()
@@ -75,10 +78,9 @@ def test_a_customer_sees_only_their_open_session(db) -> None:
     assert mine.status_code == 200, mine.text
     body = mine.json()
     assert body["station_code"] == "PC-12"
-    assert body["billing_mode"] == "POSTPAID"
-    assert body["hourly_rate_rupees"] == "150.00"
-    assert body["remaining_seconds"] is None
-    assert body["balance_rupees"] == "2.50"
+    assert body["billing_mode"] == "ACCOUNT_TIME"
+    assert body["hourly_rate_rupees"] == "200.00"
+    assert body["balance_rupees"] == "0.00"
     assert body["billing_increment_seconds"] == 60
     assert body["started_at_utc"]
     assert active.status_code == 401
@@ -90,7 +92,7 @@ def test_a_customer_sees_only_their_open_session(db) -> None:
         staff_mine = till.get("/sessions/mine")
     assert staff_mine.status_code == 401
 
-    end_session(db, session_id=str(play.id), staff=staff, payment_method=PaymentMethod.CASH, now=datetime.now(timezone.utc))
+    end_session(db, session_id=str(play.id), staff=staff, now=datetime.now(timezone.utc))
     app.dependency_overrides[get_db] = override_db
     try:
         after = client.get("/sessions/mine", headers=headers)
@@ -128,14 +130,24 @@ def test_station_play_follows_a_guest_session(db) -> None:
             json={"mac_address": "aa:bb:cc:dd:ee:99", "hardware_uuid": HARDWARE},
         )
         waiting = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
+        guest = register_customer(
+            db,
+            username="floor.guest",
+            password=PLAYER_PASSWORD,
+            display_name="Floor guest",
+            mobile="9876500013",
+        )
+        recharge(db, customer_id=str(guest.id), staff=cashier, product_code="PC-1H", payment_method=PaymentMethod.CASH)
         play = start_session(
             db,
             station_code="PC-01",
             staff=cashier,
-            billing_mode=BillingMode.POSTPAID,
-            guest_label="Floor guest",
+            billing_mode=BillingMode.ACCOUNT_TIME,
+            customer_id=str(guest.id),
             now=datetime.now(timezone.utc),
         )
+        station = db.scalar(select(Station).where(Station.code == "PC-01"))
+        player_login(db, customer=guest, station=station)
         open_play = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
         set_player_message(db, session_id=str(play.id), staff=cashier, text="Come to the desk.")
         noted = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
@@ -143,7 +155,7 @@ def test_station_play_follows_a_guest_session(db) -> None:
         paused_play = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
         move_session(db, session_id=str(play.id), staff=cashier, station_code="PC-02")
         after_move = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
-        end_session(db, session_id=str(play.id), staff=cashier, payment_method=PaymentMethod.CASH, now=datetime.now(timezone.utc))
+        end_session(db, session_id=str(play.id), staff=cashier, now=datetime.now(timezone.utc))
         closed = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
     finally:
         app.dependency_overrides.clear()
@@ -156,7 +168,7 @@ def test_station_play_follows_a_guest_session(db) -> None:
     assert open_play.status_code == 200
     assert open_play.json()["desired"] == "UNLOCK"
     assert open_play.json()["holder_name"] == "Floor guest"
-    assert open_play.json()["balance_rupees"] == "2.50"
+    assert open_play.json()["balance_rupees"] == "0.00"
     assert open_play.json()["billing_increment_seconds"] == 60
     assert open_play.json()["started_at_utc"]
     assert noted.json()["player_message"] == "Come to the desk."

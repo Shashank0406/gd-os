@@ -8,6 +8,7 @@ from app.main import app
 from app.models.enums import BillingMode, PaymentMethod
 from app.services.access import create_user
 from app.services.sessions import end_session, start_session
+from tests.players import make_player
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 START = datetime(2026, 11, 22, 4, 0, tzinfo=timezone.utc)
@@ -27,8 +28,8 @@ def test_closed_session_has_a_receipt_and_an_open_one_does_not(db) -> None:
         db,
         station_code="PC-15",
         staff=cashier,
-        billing_mode=BillingMode.POSTPAID,
-        guest_label="Receipt guest",
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(make_player(db).id),
         now=START,
     )
     with staff_client(db, "CASHIER", "receipt-reader") as client:
@@ -45,10 +46,9 @@ def test_closed_session_has_a_receipt_and_an_open_one_does_not(db) -> None:
     assert slip.status_code == 200, slip.text
     body = slip.json()
     assert body["station_code"] == "PC-15"
-    assert body["holder_name"] == "Receipt guest"
-    assert body["final_amount_rupees"] == "2.50"
-    assert body["amount_paid_rupees"] == "2.50"
-    assert body["payments"] == [{"method": "UPI", "amount_rupees": "2.50"}]
+    assert body["final_amount_rupees"] == "0.00"
+    assert body["amount_paid_rupees"] == "0.00"
+    assert body["payments"] == []
     assert body["started_at_local"].endswith("+05:30")
     assert body["ended_at_local"].endswith("+05:30")
 

@@ -21,6 +21,12 @@ class BillingMode(str, Enum):
     PREPAID = "PREPAID"
     POSTPAID = "POSTPAID"
     FREE_PLAY = "FREE_PLAY"
+    ACCOUNT_TIME = "ACCOUNT_TIME"
+
+
+class TimeValidity(str, Enum):
+    SAME_DAY = "SAME_DAY"
+    DAYS = "DAYS"
 
 
 class SessionStatus(str, Enum):

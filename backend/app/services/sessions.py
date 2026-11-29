@@ -312,6 +312,48 @@ def set_player_message(
     return play
 
 
+def set_session_player(
+    db: Session,
+    *,
+    session_id: str,
+    staff: User,
+    customer_id: str | None = None,
+    guest_label: str | None = None,
+) -> PlaySession:
+    play = _active(db, session_id)
+    label = guest_label.strip() if guest_label else None
+    has_customer = bool(customer_id)
+    has_guest = bool(label)
+    if has_customer == has_guest:
+        raise SessionError(422, "Choose a customer or enter a guest name")
+    if label is not None and len(label) > 80:
+        raise SessionError(422, "Keep the guest name under 80 characters")
+    if has_guest:
+        play.guest_label = label
+        play.customer_id = None
+        detail = f"guest={label}"
+    else:
+        customer = _customer(db, customer_id)
+        play.customer_id = customer.id
+        play.guest_label = None
+        detail = f"customer={customer.username}"
+    record_audit(
+        db,
+        actor=staff,
+        action="session.player_changed",
+        entity_type="session",
+        entity_id=str(play.id),
+        detail=detail,
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise SessionError(409, "That customer already has an active session") from exc
+    db.refresh(play)
+    return play
+
+
 def end_session(
     db: Session,
     *,

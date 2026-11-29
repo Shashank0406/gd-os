@@ -76,6 +76,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Session panel End and take is ready immediately | Passed on the Mac, 29 Nov 2026. PC-15 Panel due at 0m 04s showed Due ₹2.50 of ₹2.50 and End and take ₹2.50 without waiting for a due poll. Receipt cash ₹2.50. PC-15 was free. | `http://localhost:8000` |
 | Play follows the session clock for overtime and due | Passed on the Mac, 29 Nov 2026. `pytest`: 73 passed. `npm test`: 19 passed. | `backend/tests/test_play.py` and `frontend/src/floorTile.test.js` |
 | Paired play shows due on the session clock, then waits | Passed on the Mac, 29 Nov 2026. PC-01 play showed Play clock, Pay at the end, ₹2.50. After cash close ₹2.50 it showed Waiting for the cashier. Live pairing was not changed. | `http://localhost:8000/play` |
+| Cashier can rename a walk-in or assign a customer on an open session | Passed on the Mac, 29 Nov 2026. `pytest`: 74 passed. `npm test`: 19 passed. | `backend/tests/test_sessions.py` |
+| Floor rename updates the tile, then cash close | Passed on the Mac, 29 Nov 2026. PC-15 started as Old name, then showed New name. Panel had Save name and Assign customer. Receipt PC-15 · New name cash ₹2.50. PC-15 was free. | `http://localhost:8000` |
 
 ## Not run
 

@@ -85,6 +85,10 @@ Requires `sessions.operate`. Starts billable time again and unlocks the PC if th
 
 Requires `sessions.operate`. Sets a short note on the open session, shown on `/play` for that PC. Whitespace is trimmed. Empty text clears the note. More than 200 characters is rejected.
 
+## POST /sessions/{id}/player
+
+Requires `sessions.operate`. Sets who is playing on an open session. Send either `guest_label` or `customer_id`, not both. The start time and saved rate do not change. A customer who already has an open session is rejected.
+
 ## POST /sessions/{id}/extend
 
 Adds time. A prepaid extension is charged immediately from the saved hourly rate. A postpaid extension only moves the planned end.

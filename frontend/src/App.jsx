@@ -749,6 +749,10 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
   const [method, setMethod] = useState("CASH")
   const [moveTo, setMoveTo] = useState("")
   const [note, setNote] = useState("")
+  const [playerName, setPlayerName] = useState(session.guest_label || "")
+  const [lookup, setLookup] = useState("")
+  const [matches, setMatches] = useState([])
+  const [customer, setCustomer] = useState(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const current = stations.find((station) => station.code === session.station_code)
@@ -781,6 +785,82 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         },
       })
       onNotice(`Added time on ${session.station_code}. Paid ₹${updated.amount_paid_rupees}.`)
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    setPlayerName(session.guest_label || "")
+    setLookup("")
+    setMatches([])
+    setCustomer(null)
+  }, [session.id, session.guest_label])
+
+  async function findCustomer() {
+    setError("")
+    setCustomer(null)
+    setMatches([])
+    try {
+      const found = await api(`/customers/search?q=${encodeURIComponent(lookup)}`, { token })
+      setMatches(found)
+      if (found.length === 1) {
+        setCustomer(found[0])
+      }
+      if (found.length === 0) {
+        setError("No account for that search.")
+      }
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setError(err.message)
+    }
+  }
+
+  async function saveGuestName() {
+    setBusy(true)
+    setError("")
+    try {
+      const updated = await api(`/sessions/${session.id}/player`, {
+        method: "POST",
+        token,
+        body: { guest_label: playerName },
+      })
+      onNotice(`Player on ${session.station_code} is ${updated.holder_name}.`)
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function assignCustomer() {
+    setBusy(true)
+    setError("")
+    try {
+      const updated = await api(`/sessions/${session.id}/player`, {
+        method: "POST",
+        token,
+        body: { customer_id: customer.id },
+      })
+      onNotice(`Player on ${session.station_code} is ${updated.holder_name}.`)
+      setLookup("")
+      setMatches([])
+      setCustomer(null)
       await onChanged()
     } catch (err) {
       if (err.status === 401) {
@@ -944,6 +1024,33 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
           </select>
         </label>
       ) : null}
+      <label>
+        Player name
+        <input value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={80} />
+      </label>
+      <button className="secondary" type="button" onClick={saveGuestName} disabled={busy || !playerName.trim()}>
+        Save name
+      </button>
+      <label>
+        Mobile, name, or username
+        <input value={lookup} onChange={(event) => setLookup(event.target.value)} />
+      </label>
+      <button className="secondary" type="button" onClick={findCustomer} disabled={lookup.trim().length < 2}>
+        Find customer
+      </button>
+      {matches.map((row) => (
+        <button
+          key={row.id}
+          type="button"
+          className={customer && customer.id === row.id ? "selected" : "secondary"}
+          onClick={() => setCustomer(row)}
+        >
+          {row.display_name}
+        </button>
+      ))}
+      <button className="secondary" type="button" onClick={assignCustomer} disabled={busy || !customer}>
+        Assign customer
+      </button>
       <label>
         Note to this PC
         <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} />

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.39.0 — Change who is playing
+
+- A cashier can rename a walk-in on an open session, or assign a customer, without ending the session.
+- The bill, start time, and saved rate stay the same. A customer who is already playing cannot be assigned.
+
 ## 0.38.0 — Play follows the session clock
 
 - `/play` updates time left, overtime, and the amount due from the saved session clock.

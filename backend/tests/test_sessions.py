@@ -436,6 +436,60 @@ def test_cashier_can_send_a_note_to_the_pc(db) -> None:
     assert cleared.json()["player_message"] is None
 
 
+def test_cashier_can_change_who_is_playing(db) -> None:
+    seed(db)
+    member = register_customer(
+        db,
+        username="switch.player",
+        password="player-pass-1",
+        display_name="Named Player",
+        mobile="9876500088",
+    )
+    busy = register_customer(
+        db,
+        username="busy.player",
+        password="player-pass-1",
+        display_name="Busy Player",
+        mobile="9876500087",
+    )
+    staff = _cashier(db)
+    start_session(
+        db,
+        station_code="PC-08",
+        staff=staff,
+        billing_mode=BillingMode.POSTPAID,
+        customer_id=str(busy.id),
+        now=datetime.now(timezone.utc),
+    )
+    with staff_client(db, "CASHIER", "desk-player") as client:
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-09", "billing_mode": "POSTPAID", "guest_label": "Old name"},
+        )
+        assert started.status_code == 201, started.text
+        renamed = client.post(f"/sessions/{started.json()['id']}/player", json={"guest_label": "  New name  "})
+        assigned = client.post(
+            f"/sessions/{started.json()['id']}/player",
+            json={"customer_id": str(member.id)},
+        )
+        refused = client.post(
+            f"/sessions/{started.json()['id']}/player",
+            json={"customer_id": str(busy.id)},
+        )
+        empty = client.post(f"/sessions/{started.json()['id']}/player", json={})
+        client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+        closed = client.post(f"/sessions/{started.json()['id']}/player", json={"guest_label": "Too late"})
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["holder_name"] == "New name"
+    assert renamed.json()["guest_label"] == "New name"
+    assert assigned.status_code == 200, assigned.text
+    assert assigned.json()["holder_name"] == "Named Player"
+    assert assigned.json()["guest_label"] is None
+    assert refused.status_code == 409
+    assert empty.status_code == 422
+    assert closed.status_code == 409
+
+
 def test_customer_cannot_start_a_session(db) -> None:
     seed(db)
 

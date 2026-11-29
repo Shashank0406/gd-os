@@ -25,6 +25,7 @@ from app.services.sessions import (
     played_seconds,
     resume_session,
     set_player_message,
+    set_session_player,
     start_session,
 )
 
@@ -58,6 +59,11 @@ class MoveIn(BaseModel):
 
 class MessageIn(BaseModel):
     text: str | None = None
+
+
+class PlayerIn(BaseModel):
+    customer_id: uuid.UUID | None = None
+    guest_label: str | None = None
 
 
 class PaymentLine(BaseModel):
@@ -110,6 +116,7 @@ class SessionOut(BaseModel):
     id: str
     station_code: str
     holder_name: str
+    guest_label: str | None
     status: SessionStatus
     billing_mode: BillingMode
     hourly_rate_rupees: str
@@ -164,6 +171,7 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         id=str(play.id),
         station_code="" if station is None else station.code,
         holder_name=_holder_name(db, play),
+        guest_label=play.guest_label,
         status=play.status,
         billing_mode=play.billing_mode,
         hourly_rate_rupees=rupees_text(play.hourly_rate_rupees),
@@ -395,6 +403,26 @@ def message(
     play = _call(
         db,
         lambda: set_player_message(db, session_id=str(session_id), staff=staff, text=body.text),
+    )
+    return _out(db, play)
+
+
+@router.post("/{session_id}/player", response_model=SessionOut)
+def player(
+    session_id: uuid.UUID,
+    body: PlayerIn,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("sessions.operate")),
+) -> SessionOut:
+    play = _call(
+        db,
+        lambda: set_session_player(
+            db,
+            session_id=str(session_id),
+            staff=staff,
+            customer_id=None if body.customer_id is None else str(body.customer_id),
+            guest_label=body.guest_label,
+        ),
     )
     return _out(db, play)
 

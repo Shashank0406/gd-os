@@ -135,10 +135,18 @@ Requires `pricing.write`. The window stops applying to new sessions.
 
 Requires `pricing.write`. Body: `{"hourly_rate_rupees": "180.00"}`. The previous and new rupee amounts are stored in `price_change_log` and `audit_logs`. A cashier token receives `403`.
 
+## PATCH /pricing/packages/{id}
+
+Requires `pricing.write`. Body: `{"price_rupees": "275.00"}`. New sessions use the new package price. A session that already started keeps the saved package price. A cashier or manager receives `403`.
+
+## GET /staff
+
+Requires `staff.read`. Super admins and managers can list staff. Cashiers cannot. The response does not include passwords.
+
 ## POST /staff
 
 Requires `staff.write`, which only the super admin role has. Creates a manager or cashier. Only a super admin can create another super admin. The response does not include the password.
 
 ## GET /audit
 
-Requires `audit.read`. Super admins and managers can read it. Cashiers cannot.
+Requires `audit.read`. Super admins and managers can read it. Cashiers cannot. Times are UTC and Asia/Kolkata (`created_at_local`).

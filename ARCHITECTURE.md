@@ -6,7 +6,7 @@ GD OS is developed on a Mac and deployed on a Windows machine on the café LAN.
 
 The server is a Linux container image (`python:3.12-slim` and `postgres:16`), started by Docker Compose. That image is built the same way on macOS and on Windows. Application code uses relative paths, UTC timestamps, and environment variables. It does not call macOS-only APIs.
 
-The cashier screen is a browser application served with the API. On launch day it opens on Windows. During development it opens on the Mac against the same API. The admin screens are not built yet.
+The cashier screen is a browser application served with the API. On launch day it opens on Windows. During development it opens on the Mac against the same API. A manager or super admin can open Office from the same app for staff, prices, and the audit log.
 
 The gaming-PC agent is a Windows program that runs in the player session. It is compiled for `win-x64` and is not part of the Docker stack. A simulator exercises the heartbeat. The desktop cover has not been tested on a diskless PC.
 

@@ -1,0 +1,116 @@
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.db.seed import seed
+from app.db.session import get_db
+from app.main import app
+from app.models.enums import BillingMode, PaymentMethod
+from app.models.pricing import Package
+from app.services.access import create_user
+from app.services.sessions import end_session, start_session
+from tests.staff_client import TEST_PASSWORD, staff_client
+
+START = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
+
+
+def test_cashier_cannot_open_staff_or_audit(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "office-cashier") as client:
+        staff = client.get("/staff")
+        audit = client.get("/audit")
+    assert staff.status_code == 403
+    assert audit.status_code == 403
+
+
+def test_manager_reads_staff_and_audit_but_cannot_change_a_package(db) -> None:
+    seed(db)
+    package = db.scalar(select(Package).where(Package.code == "PS5-1H"))
+    assert package is not None
+    with staff_client(db, "MANAGER", "office-manager") as client:
+        people = client.get("/staff")
+        audit = client.get("/audit")
+        denied = client.patch(f"/pricing/packages/{package.id}", json={"price_rupees": "275.00"})
+    assert people.status_code == 200
+    assert any(item["username"] == "office-manager" for item in people.json())
+    assert audit.status_code == 200
+    assert denied.status_code == 403
+    db.refresh(package)
+    assert package.price_rupees == Decimal("250.00")
+
+
+def test_package_price_change_applies_to_new_sessions_only(db) -> None:
+    seed(db)
+    package = db.scalar(select(Package).where(Package.code == "PS5-1H"))
+    assert package is not None
+    cashier = create_user(
+        db,
+        username="office-desk",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    play = start_session(
+        db,
+        station_code="PS5-02",
+        staff=cashier,
+        billing_mode=BillingMode.PREPAID,
+        guest_label="Package guest",
+        package_code="PS5-1H",
+        payment_method=PaymentMethod.CASH,
+        now=START,
+    )
+    with staff_client(db, "SUPER_ADMIN", "office-admin") as client:
+        changed = client.patch(f"/pricing/packages/{package.id}", json={"price_rupees": "275.00"})
+        audit = client.get("/audit")
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["price_rupees"] == "275.00"
+    assert any(item["created_at_local"].endswith("+05:30") for item in audit.json())
+    assert "pricing.package_updated" in [item["action"] for item in audit.json()]
+    ended = end_session(
+        db,
+        session_id=str(play.id),
+        staff=cashier,
+        payment_method=None,
+        now=START + timedelta(minutes=10),
+    )
+    assert ended.final_amount_rupees == Decimal("250.00")
+    later = start_session(
+        db,
+        station_code="PS5-03",
+        staff=cashier,
+        billing_mode=BillingMode.PREPAID,
+        guest_label="New package",
+        package_code="PS5-1H",
+        payment_method=PaymentMethod.CASH,
+        now=START + timedelta(hours=1),
+    )
+    assert later.package_price_rupees == Decimal("275.00")
+
+
+def test_customer_cannot_read_staff(db) -> None:
+    seed(db)
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+    try:
+        registered = client.post(
+            "/customers/register",
+            json={
+                "username": "no.office",
+                "password": "player-pass-1",
+                "display_name": "No Office",
+                "mobile": "9876552222",
+            },
+        )
+        token = registered.json()["access_token"]
+        denied = client.get("/staff", headers={"Authorization": f"Bearer {token}"})
+    finally:
+        app.dependency_overrides.clear()
+    assert denied.status_code == 401

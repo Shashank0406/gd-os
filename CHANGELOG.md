@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 — Office screen
+
+- A manager or super admin can open Office from the floor.
+- Super admin can add cashiers and managers, change hourly rates and package prices, and read the audit log.
+- A manager can read staff and the audit log, but cannot change a price or add staff.
+- A cashier stays on the floor. A package price change applies to new sessions only.
+
 ## 0.15.0 — Station use
 
 - A café day report shows how long each billable station was occupied, in Asia/Kolkata.

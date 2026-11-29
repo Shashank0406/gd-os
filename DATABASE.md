@@ -31,7 +31,7 @@ Amounts are `numeric(12,2)` rupees. Seeded once, and not overwritten if you run 
 | SIM-01, SIM-02 | Racing simulator | yes | ₹800.00 |
 | CASHIER-01 | Admin workstation | no | none |
 
-PS5 packages: 1 hour ₹250, 2 hours ₹450, 3 hours ₹600. The seeded billing increment and minimum duration are 60 seconds. Those are rows, so a later admin screen can change them.
+PS5 packages: 1 hour ₹250, 2 hours ₹450, 3 hours ₹600. The seeded billing increment and minimum duration are 60 seconds. Package prices and hourly rates can be changed from Office. The increment and minimum are still only rows in the database.
 
 `CASHIER-01` fails a database check if it is marked billable or as a customer station. A pricing plan cannot use the admin workstation device type. Each device type has one active default plan. A station may have one override plan.
 

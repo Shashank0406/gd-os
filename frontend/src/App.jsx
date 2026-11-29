@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { api } from "./api.js"
 import { prepaidDue } from "./money.js"
+import { Office } from "./Office.jsx"
 
 const TOKEN_KEY = "gd-os-staff-token"
 const NAME_KEY = "gd-os-staff-name"
@@ -71,7 +72,7 @@ function Login({ onSuccess }) {
     <main className="login">
       <form onSubmit={submit}>
         <p className="eyebrow">Gamers District</p>
-        <h1>Cashier</h1>
+        <h1>Sign in</h1>
         <label>
           Username
           <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
@@ -106,6 +107,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [utilisation, setUtilisation] = useState(null)
   const [reservations, setReservations] = useState([])
   const [role, setRole] = useState("")
+  const [screen, setScreen] = useState("floor")
 
   async function reload() {
     try {
@@ -156,6 +158,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
 
   const canManage = role === "SUPER_ADMIN" || role === "MANAGER"
   const canPrice = role === "SUPER_ADMIN"
+  const canOffice = role === "SUPER_ADMIN" || role === "MANAGER"
 
   const selected = stations.find((station) => station.code === selectedCode) || null
   const active = sessions.find((session) => session.station_code === selectedCode) || null
@@ -166,19 +169,33 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
         <div className="top">
           <div>
             <p className="eyebrow">Gamers District</p>
-            <h1>Floor</h1>
-            {takings ? <p className="takings">{takingsLine(takings)}</p> : null}
-            {utilisation ? <p className="takings">Used today {formatUse(utilisation.occupied_seconds)}</p> : null}
+            <h1>{screen === "office" ? "Office" : "Floor"}</h1>
+            {screen === "floor" && takings ? <p className="takings">{takingsLine(takings)}</p> : null}
+            {screen === "floor" && utilisation ? <p className="takings">Used today {formatUse(utilisation.occupied_seconds)}</p> : null}
           </div>
-          <div>
-            <span>{staffName}</span>{" "}
+          <div className="choices">
+            {canOffice ? (
+              <>
+                <button type="button" className={screen === "floor" ? "selected" : ""} onClick={() => setScreen("floor")}>
+                  Floor
+                </button>
+                <button type="button" className={screen === "office" ? "selected" : ""} onClick={() => setScreen("office")}>
+                  Office
+                </button>
+              </>
+            ) : null}
+            <span>{staffName}</span>
             <button className="secondary" type="button" onClick={onSignOut}>
               Sign out
             </button>
           </div>
         </div>
         {error ? <p className="error">{error}</p> : null}
-        {GROUPS.map(([deviceType, label]) => {
+        {screen === "office" && canOffice ? (
+          <Office token={token} role={role} pricing={pricing} onReload={reload} onUnauthorized={onUnauthorized} />
+        ) : null}
+        {screen === "floor"
+          ? GROUPS.map(([deviceType, label]) => {
           const rows = stations.filter((station) => station.device_type === deviceType)
           if (rows.length === 0) {
             return null
@@ -206,8 +223,10 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
               </div>
             </div>
           )
-        })}
+        })
+          : null}
       </section>
+      {screen === "floor" ? (
       <section className="panel">
         {!selected ? <p>Select a station.</p> : null}
         {selected && !selected.is_billable ? <p>{selected.code} is the cashier workstation. It is not billed.</p> : null}
@@ -260,6 +279,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
         {receipt ? <Receipt slip={receipt} /> : null}
         {notice ? <div className="receipt">{notice}</div> : null}
       </section>
+      ) : null}
     </main>
   )
 }

@@ -11,7 +11,7 @@ from app.api.deps import require_permission
 from app.db.session import get_db
 from app.models.identity import User
 from app.models.pricing import Package, PriceChangeLog, PricingPlan, PricingSchedule
-from app.schemas.catalog import CatalogOut, PricingPlanOut, ScheduleOut
+from app.schemas.catalog import CatalogOut, PackageOut, PricingPlanOut, ScheduleOut
 from app.schemas.money import rupees, rupees_text
 from app.services.access import record_audit
 from app.services.pricing import PricingError, create_schedule, deactivate_schedule, hourly_rate_at
@@ -28,6 +28,18 @@ class PlanPriceIn(BaseModel):
         amount = rupees(value)
         if amount < 0 or amount > Decimal("1000000.00"):
             raise ValueError("Hourly rate must be from 0.00 to 1000000.00 rupees")
+        return amount
+
+
+class PackagePriceIn(BaseModel):
+    price_rupees: Decimal
+
+    @field_validator("price_rupees")
+    @classmethod
+    def package_within_range(cls, value: Decimal) -> Decimal:
+        amount = rupees(value)
+        if amount < 0 or amount > Decimal("1000000.00"):
+            raise ValueError("Package price must be from 0.00 to 1000000.00 rupees")
         return amount
 
 
@@ -126,6 +138,44 @@ def update_plan_price(
         db.commit()
         db.refresh(plan)
     return plan
+
+
+@router.patch("/pricing/packages/{package_id}", response_model=PackageOut)
+def update_package_price(
+    package_id: uuid.UUID,
+    body: PackagePriceIn,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission("pricing.write")),
+) -> Package:
+    package = db.get(Package, package_id)
+    if package is None:
+        raise HTTPException(status_code=404, detail="Package not found")
+    old = rupees(package.price_rupees)
+    new = body.price_rupees
+    if old != new:
+        package.price_rupees = new
+        db.add(
+            PriceChangeLog(
+                entity_type="package",
+                entity_id=package.id,
+                field_name="price_rupees",
+                old_value=rupees_text(old),
+                new_value=rupees_text(new),
+                actor_label=actor.username,
+                note="price updated",
+            )
+        )
+        record_audit(
+            db,
+            actor=actor,
+            action="pricing.package_updated",
+            entity_type="package",
+            entity_id=str(package.id),
+            detail=f"{package.code}: {rupees_text(old)} -> {rupees_text(new)}",
+        )
+        db.commit()
+        db.refresh(package)
+    return package
 
 
 @router.post("/pricing/plans/{plan_id}/schedules", response_model=ScheduleOut, status_code=201)

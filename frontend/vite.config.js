@@ -13,6 +13,8 @@ export default defineConfig({
       "/pricing": "http://localhost:8000",
       "/reports": "http://localhost:8000",
       "/reservations": "http://localhost:8000",
+      "/staff": "http://localhost:8000",
+      "/audit": "http://localhost:8000",
       "/health": "http://localhost:8000",
       "/ready": "http://localhost:8000",
     },

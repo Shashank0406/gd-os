@@ -15,7 +15,7 @@ from app.models.identity import User
 from app.models.play_session import Payment, PlaySession
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
-from app.services.sessions import SessionError, amount_due_at, end_session, extend_session, start_session
+from app.services.sessions import SessionError, amount_due_at, end_session, extend_session, move_session, start_session
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 KOLKATA = ZoneInfo("Asia/Kolkata")
@@ -39,6 +39,10 @@ class ExtendIn(BaseModel):
 
 class EndIn(BaseModel):
     payment_method: PaymentMethod | None = None
+
+
+class MoveIn(BaseModel):
+    station_code: str
 
 
 class PaymentLine(BaseModel):
@@ -267,6 +271,25 @@ def extend(
             staff=staff,
             duration_seconds=body.duration_seconds,
             payment_method=body.payment_method,
+        ),
+    )
+    return _out(db, play)
+
+
+@router.post("/{session_id}/move", response_model=SessionOut)
+def move(
+    session_id: uuid.UUID,
+    body: MoveIn,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("sessions.operate")),
+) -> SessionOut:
+    play = _call(
+        db,
+        lambda: move_session(
+            db,
+            session_id=str(session_id),
+            staff=staff,
+            station_code=body.station_code,
         ),
     )
     return _out(db, play)

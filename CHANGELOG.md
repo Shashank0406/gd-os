@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.0 — Move a session
+
+- A cashier moves an open session to another free station of the same kind. The start time and saved rate stay the same.
+- The old station locks. The new station unlocks. A PC cannot move onto a PS5, a busy station, or the cashier workstation.
+- Use on reports follows the station the session is on now.
+
 ## 0.25.0 — Café server unreachable
 
 - If the API cannot be reached, a paired PC play screen stays on waiting and does not keep an open session on screen.

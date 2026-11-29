@@ -42,6 +42,7 @@ Working now:
 - A manager pairs a gaming PC from Office and gets the play link for that station
 - The Windows agent opens that play screen after the first successful heartbeat
 - If the café server cannot be reached, play waits and the floor keeps the last tiles
+- A cashier can move an open session to another free station of the same kind
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

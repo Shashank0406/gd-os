@@ -241,7 +241,10 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
           <SessionPanel
             token={token}
             session={active}
+            stations={stations}
+            sessions={sessions}
             onChanged={reload}
+            onMoved={setSelectedCode}
             onUnauthorized={onUnauthorized}
             onNotice={setNotice}
             onReceipt={setReceipt}
@@ -651,13 +654,24 @@ function Receipt({ slip }) {
   )
 }
 
-function SessionPanel({ token, session, onChanged, onUnauthorized, onNotice, onReceipt, utilisation }) {
+function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, onUnauthorized, onNotice, onReceipt, utilisation }) {
   const [due, setDue] = useState(null)
   const [extendFor, setExtendFor] = useState(1800)
   const [method, setMethod] = useState("CASH")
+  const [moveTo, setMoveTo] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [elapsed, setElapsed] = useState("")
+  const current = stations.find((station) => station.code === session.station_code)
+  const occupied = new Set(sessions.map((item) => item.station_code))
+  const destinations = stations.filter(
+    (station) =>
+      station.is_billable &&
+      station.status === "AVAILABLE" &&
+      station.device_type === current?.device_type &&
+      station.code !== session.station_code &&
+      !occupied.has(station.code),
+  )
 
   useEffect(() => {
     const tick = () => setElapsed(formatElapsed(session.started_at_utc))
@@ -699,6 +713,30 @@ function SessionPanel({ token, session, onChanged, onUnauthorized, onNotice, onR
         },
       })
       onNotice(`Added time on ${session.station_code}. Paid ₹${updated.amount_paid_rupees}.`)
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function moveSession() {
+    setBusy(true)
+    setError("")
+    try {
+      const updated = await api(`/sessions/${session.id}/move`, {
+        method: "POST",
+        token,
+        body: { station_code: moveTo },
+      })
+      onNotice(`Moved to ${updated.station_code}. The bill is unchanged.`)
+      onMoved(updated.station_code)
+      setMoveTo("")
       await onChanged()
     } catch (err) {
       if (err.status === 401) {
@@ -762,7 +800,25 @@ function SessionPanel({ token, session, onChanged, onUnauthorized, onNotice, onR
       {Number(extensionDue) > 0 || (due && Number(due.balance_rupees) > 0) ? (
         <MethodPicker method={method} onChange={setMethod} />
       ) : null}
+      {destinations.length > 0 ? (
+        <label>
+          Move to
+          <select value={moveTo} onChange={(event) => setMoveTo(event.target.value)}>
+            <option value="">Choose a station</option>
+            {destinations.map((station) => (
+              <option key={station.code} value={station.code}>
+                {station.code}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       {error ? <p className="error">{error}</p> : null}
+      {destinations.length > 0 ? (
+        <button className="secondary" type="button" onClick={moveSession} disabled={busy || !moveTo}>
+          Move session
+        </button>
+      ) : null}
       <button className="secondary" type="button" onClick={extendSession} disabled={busy}>
         {Number(extensionDue) > 0 ? `Add time · ₹${extensionDue}` : "Add time"}
       </button>

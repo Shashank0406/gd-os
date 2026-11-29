@@ -8,9 +8,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.customer import Customer
-from app.models.enums import BillingMode, PaymentMethod, SessionStatus, StationStatus
+from app.models.enums import BillingMode, PaymentMethod, ReservationStatus, SessionStatus, StationStatus
 from app.models.identity import User
 from app.models.play_session import Payment, PlaySession, SessionExtension
+from app.models.reservation import Reservation
 from app.models.pricing import Package, PricingPlan
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
@@ -171,6 +172,64 @@ def extend_session(
         detail=f"added_seconds={added}; amount={rupees_text(amount)}",
     )
     db.commit()
+    db.refresh(play)
+    return play
+
+
+def move_session(
+    db: Session,
+    *,
+    session_id: str,
+    staff: User,
+    station_code: str,
+    now: datetime | None = None,
+) -> PlaySession:
+    moment = _utc(now)
+    play = _active(db, session_id)
+    source = db.get(Station, play.station_id)
+    if source is None:
+        raise SessionError(404, "Station not found")
+    if source.code == station_code:
+        raise SessionError(422, "The session is already on that station")
+    target = _available_station(db, station_code)
+    if target.device_type != source.device_type:
+        raise SessionError(422, "Move only to the same kind of station")
+    covering = db.scalar(
+        select(Reservation).where(
+            Reservation.station_id == target.id,
+            Reservation.status == ReservationStatus.SCHEDULED,
+            Reservation.starts_at <= moment,
+            Reservation.ends_at > moment,
+        )
+    )
+    if covering is not None:
+        raise SessionError(409, "This station is reserved")
+    claimed = db.execute(
+        update(Station)
+        .where(Station.id == target.id, Station.status == StationStatus.AVAILABLE)
+        .values(status=StationStatus.IN_SESSION)
+    )
+    if claimed.rowcount != 1:
+        raise SessionError(409, "Station is not available")
+    db.execute(
+        update(Station)
+        .where(Station.id == source.id, Station.status == StationStatus.IN_SESSION)
+        .values(status=StationStatus.AVAILABLE)
+    )
+    play.station_id = target.id
+    record_audit(
+        db,
+        actor=staff,
+        action="session.moved",
+        entity_type="session",
+        entity_id=str(play.id),
+        detail=f"from={source.code}; to={target.code}",
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise SessionError(409, "That station or customer already has an active session") from exc
     db.refresh(play)
     return play
 

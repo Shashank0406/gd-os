@@ -69,6 +69,10 @@ Requires `sessions.read`. Returns the current bill, the amount already paid, and
 
 Requires `sessions.read`. Returns the station, guest or customer, local start and end, hourly rate, each payment, and the final amount. An open session returns 409.
 
+## POST /sessions/{id}/move
+
+Requires `sessions.operate`. Moves an open session to another free billable station of the same device type. The start time and saved rate do not change. A reserved, busy, or cashier station is rejected.
+
 ## POST /sessions/{id}/extend
 
 Adds time. A prepaid extension is charged immediately from the saved hourly rate. A postpaid extension only moves the planned end.

@@ -14,7 +14,7 @@ from app.models.pricing import Package, PricingPlan
 from app.models.station import Station
 from app.services.access import create_user
 from app.services.customers import register_customer
-from app.services.sessions import SessionError, end_session, extend_session, start_session
+from app.services.sessions import SessionError, end_session, extend_session, move_session, start_session
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 START = datetime(2026, 11, 22, 4, 0, tzinfo=timezone.utc)
@@ -190,6 +190,80 @@ def test_cashier_can_read_the_amount_due_before_ending(db) -> None:
     assert quote.json()["amount_paid_rupees"] == "0.00"
     assert quote.json()["balance_rupees"] == "2.50"
     assert quote.json()["as_of_local"].endswith("+05:30")
+
+
+def test_a_session_keeps_its_rate_when_moved(db) -> None:
+    seed(db)
+    staff = _cashier(db)
+    play = start_session(
+        db,
+        station_code="PC-09",
+        staff=staff,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="Mover",
+        now=START,
+    )
+    session_id = play.id
+    started = play.started_at
+    moved = move_session(db, session_id=str(play.id), staff=staff, station_code="PC-10", now=START + timedelta(minutes=1))
+    source = db.scalar(select(Station).where(Station.code == "PC-09"))
+    target = db.scalar(select(Station).where(Station.code == "PC-10"))
+    ended = end_session(
+        db,
+        session_id=str(moved.id),
+        staff=staff,
+        payment_method=PaymentMethod.CASH,
+        now=START + timedelta(minutes=1),
+    )
+
+    assert moved.id == session_id
+    assert moved.station_id == target.id
+    assert moved.started_at == started
+    assert moved.hourly_rate_rupees == Decimal("150.00")
+    assert source.status == StationStatus.AVAILABLE
+    assert target.status == StationStatus.AVAILABLE
+    assert ended.final_amount_rupees == Decimal("2.50")
+
+
+def test_move_rejects_a_busy_station_and_a_different_device(db) -> None:
+    seed(db)
+    staff = _cashier(db)
+    play = start_session(
+        db,
+        station_code="PC-11",
+        staff=staff,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="Stay",
+        now=START,
+    )
+    start_session(db, station_code="PC-12", staff=staff, billing_mode=BillingMode.POSTPAID, guest_label="Busy", now=START)
+    with pytest.raises(SessionError) as busy:
+        move_session(db, session_id=str(play.id), staff=staff, station_code="PC-12")
+    with pytest.raises(SessionError) as console:
+        move_session(db, session_id=str(play.id), staff=staff, station_code="PS5-01")
+    with pytest.raises(SessionError) as desk:
+        move_session(db, session_id=str(play.id), staff=staff, station_code="CASHIER-01")
+    assert busy.value.status_code == 409
+    assert console.value.status_code == 422
+    assert desk.value.status_code == 422
+
+
+def test_cashier_can_move_a_session_from_the_api(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "desk-move") as client:
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-13", "billing_mode": "POSTPAID", "guest_label": "Shift"},
+        )
+        assert started.status_code == 201, started.text
+        moved = client.post(f"/sessions/{started.json()['id']}/move", json={"station_code": "PC-14"})
+        assert moved.status_code == 200, moved.text
+        assert moved.json()["station_code"] == "PC-14"
+        assert moved.json()["hourly_rate_rupees"] == "150.00"
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["station_code"] == "PC-14"
+    assert ended.json()["final_amount_rupees"] == "2.50"
 
 
 def test_customer_cannot_start_a_session(db) -> None:

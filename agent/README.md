@@ -1,6 +1,6 @@
 # GD OS PC agent
 
-The server protocol is in place. A gaming PC is paired by MAC address and hardware id. On each heartbeat the server returns `LOCK` or `UNLOCK`. Unlock is returned only while that PC has an active session.
+The server protocol is in place. A gaming PC is paired by MAC address and hardware id. On each heartbeat the server returns `LOCK` or `UNLOCK`. Unlock is returned only while that PC has an active session that is not paused and not locked from the floor.
 
 `simulator.py` sends one heartbeat from this Mac:
 

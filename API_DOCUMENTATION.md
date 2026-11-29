@@ -81,6 +81,14 @@ Requires `sessions.operate`. Stops billable time and locks that PC. Play shows t
 
 Requires `sessions.operate`. Starts billable time again and unlocks the PC if that station has this session.
 
+## POST /sessions/{id}/lock
+
+Requires `sessions.operate`. Covers that gaming PC while the session stays open and billable. A second lock, a closed session, or a PS5 or simulator is rejected.
+
+## POST /sessions/{id}/unlock
+
+Requires `sessions.operate`. Removes the floor lock. The PC unlocks if the session is still open and not paused.
+
 ## POST /sessions/{id}/message
 
 Requires `sessions.operate`. Sets a short note on the open session, shown on `/play` for that PC. Whitespace is trimmed. Empty text clears the note. More than 200 characters is rejected.
@@ -115,7 +123,7 @@ Requires `stations.manage`. A manager pairs a gaming PC from Office. PS5s, simul
 
 ## POST /agent/heartbeat
 
-No staff token. The body is the PC's MAC address and hardware id. The response is `LOCK` or `UNLOCK`. `UNLOCK` means that station has an active session. A PC cannot send the amount to charge or the action it wants. After this succeeds, the Windows agent opens `/play` with the same identity.
+No staff token. The body is the PC's MAC address and hardware id. The response is `LOCK` or `UNLOCK`. `UNLOCK` means that station has an active session that is not paused and not locked from the floor. A PC cannot send the amount to charge or the action it wants. After this succeeds, the Windows agent opens `/play` with the same identity.
 
 ## POST /agent/play
 

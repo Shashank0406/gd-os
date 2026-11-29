@@ -419,6 +419,34 @@ def test_cashier_can_pause_and_resume_from_the_api(db) -> None:
     assert ended.json()["final_amount_rupees"] == "2.50"
 
 
+def test_cashier_can_lock_a_pc_without_pausing(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "desk-lock") as client:
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-12", "billing_mode": "POSTPAID", "guest_label": "Lock check"},
+        )
+        locked = client.post(f"/sessions/{started.json()['id']}/lock")
+        again = client.post(f"/sessions/{started.json()['id']}/lock")
+        console = client.post(
+            "/sessions",
+            json={"station_code": "PS5-03", "billing_mode": "POSTPAID", "guest_label": "No lock"},
+        )
+        refused = client.post(f"/sessions/{console.json()['id']}/lock")
+        unlocked = client.post(f"/sessions/{started.json()['id']}/unlock")
+        idle = client.post(f"/sessions/{started.json()['id']}/unlock")
+        client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+        client.post(f"/sessions/{console.json()['id']}/end", json={"payment_method": "CASH"})
+    assert started.status_code == 201, started.text
+    assert locked.status_code == 200, locked.text
+    assert locked.json()["screen_locked"] is True
+    assert locked.json()["paused"] is False
+    assert again.status_code == 409
+    assert refused.status_code == 422
+    assert unlocked.json()["screen_locked"] is False
+    assert idle.status_code == 409
+
+
 def test_cashier_can_send_a_note_to_the_pc(db) -> None:
     seed(db)
     with staff_client(db, "CASHIER", "desk-note") as client:

@@ -59,6 +59,7 @@ Working now:
 - A unique Find on floor match selects that station
 - A paused floor tile uses a distinct stripe from a running or overtime session
 - The floor chimes once when a prepaid session goes into overtime
+- A cashier can lock a paired PC from the floor without pausing the bill
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

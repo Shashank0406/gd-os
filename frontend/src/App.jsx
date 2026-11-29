@@ -961,6 +961,42 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
     }
   }
 
+  async function lockPc() {
+    setBusy(true)
+    setError("")
+    try {
+      await api(`/sessions/${session.id}/lock`, { method: "POST", token })
+      onNotice(`Locked ${session.station_code}. Time is still billed.`)
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function unlockPc() {
+    setBusy(true)
+    setError("")
+    try {
+      await api(`/sessions/${session.id}/unlock`, { method: "POST", token })
+      onNotice(`Unlocked ${session.station_code}.`)
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function moveSession() {
     setBusy(true)
     setError("")
@@ -1016,6 +1052,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         <h2>{session.holder_name || session.billing_mode.replaceAll("_", " ")}</h2>
         {session.holder_name ? <p>{session.billing_mode.replaceAll("_", " ")}</p> : null}
         {session.paused ? <p>Paused. Time is not billed.</p> : null}
+        {session.screen_locked ? <p>This PC is locked. Time is still billed.</p> : null}
         {isOvertime(session, nowMs) ? <p>Overtime</p> : null}
         {session.player_message ? <p>{session.player_message}</p> : null}
         <p>
@@ -1102,6 +1139,17 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
           Pause
         </button>
       )}
+      {current?.device_type === "PC" ? (
+        session.screen_locked ? (
+          <button className="secondary" type="button" onClick={unlockPc} disabled={busy}>
+            Unlock PC
+          </button>
+        ) : (
+          <button className="secondary" type="button" onClick={lockPc} disabled={busy}>
+            Lock PC
+          </button>
+        )
+      ) : null}
       <button className="secondary" type="button" onClick={extendSession} disabled={busy}>
         {Number(extensionDue) > 0 ? `Add time · ₹${extensionDue}` : "Add time"}
       </button>

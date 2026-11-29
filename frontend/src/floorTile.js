@@ -39,6 +39,9 @@ export function tileLabel(station, sessions, nowMs = Date.now()) {
   if (play.paused) {
     parts.push("Paused")
   }
+  if (play.screen_locked) {
+    parts.push("Locked")
+  }
   if (play.purchased_seconds > 0) {
     const left = play.purchased_seconds - elapsed
     parts.push(left <= 0 ? "Overtime" : `${formatPlayClock(left)} left`)
@@ -94,7 +97,7 @@ export function tileShown(station, sessions, filter, nowMs = Date.now()) {
   }
   if (filter === "attention") {
     const play = sessions.find((item) => item.station_code === station.code)
-    return Boolean(play && (play.paused || isOvertime(play, nowMs)))
+    return Boolean(play && (play.paused || play.screen_locked || isOvertime(play, nowMs)))
   }
   return true
 }

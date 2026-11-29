@@ -31,6 +31,23 @@ test("a paused station tells the player to wait for the cashier", () => {
   assert.equal(screen.session.holder_name, "Guest")
 })
 
+test("a remotely locked station keeps the session on screen", () => {
+  const screen = stationScreen({
+    view: {
+      station_code: "PC-01",
+      desired: "LOCK",
+      screen_locked: true,
+      paused: false,
+      holder_name: "Guest",
+    },
+    unreachable: false,
+  })
+  assert.equal(screen.locked, true)
+  assert.equal(screen.waiting, false)
+  assert.equal(screen.paused, false)
+  assert.equal(screen.session.holder_name, "Guest")
+})
+
 test("a play link from the query is a kiosk pair", () => {
   const pair = pairFromLocation("?mac=aa:bb:cc:dd:ee:11&hardware=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
   assert.equal(pair.kiosk, true)

@@ -93,7 +93,7 @@ def heartbeat(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
         moment = moment.replace(tzinfo=timezone.utc)
     station.last_heartbeat_at = moment.astimezone(timezone.utc)
     play = _active_play(db, station)
-    desired = "UNLOCK" if play is not None and play.paused_at is None else "LOCK"
+    desired = "UNLOCK" if _unlocks_pc(play) else "LOCK"
     db.commit()
     db.refresh(station)
     return station, desired, None if play is None else str(play.id)
@@ -116,6 +116,7 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
             "purchased_seconds": None,
             "remaining_seconds": None,
             "paused": False,
+            "screen_locked": False,
             "pause_seconds": None,
             "paused_at_utc": None,
             "started_at_utc": None,
@@ -130,6 +131,7 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
     elapsed = played_seconds(play, moment)
     remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
     paused = play.paused_at is not None
+    locked = bool(play.screen_locked)
     final_amount = amount_due_at(play, moment)
     paid = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == play.id))
     paid_total = rupees(sum(paid, 0))
@@ -140,9 +142,10 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
     holder = play.guest_label or (None if customer is None else customer.display_name)
     return {
         "station_code": station.code,
-        "desired": "LOCK" if paused else "UNLOCK",
+        "desired": "UNLOCK" if _unlocks_pc(play) else "LOCK",
         "holder_name": holder,
         "paused": paused,
+        "screen_locked": locked,
         "player_message": play.player_message,
         "billing_mode": play.billing_mode.value,
         "hourly_rate_rupees": rupees_text(play.hourly_rate_rupees),
@@ -159,6 +162,10 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
         "amount_paid_rupees": rupees_text(paid_total),
         "balance_rupees": rupees_text(balance),
     }
+
+
+def _unlocks_pc(play: PlaySession | None) -> bool:
+    return play is not None and play.paused_at is None and not play.screen_locked
 
 
 def _active_play(db: Session, station: Station) -> PlaySession | None:
@@ -183,7 +190,7 @@ def desired_for_stations(db: Session, stations: list[Station]) -> dict[uuid.UUID
             )
         )
     )
-    unlocked = {play.station_id for play in plays if play.paused_at is None}
+    unlocked = {play.station_id for play in plays if _unlocks_pc(play)}
     result: dict[uuid.UUID, str | None] = {}
     for station in stations:
         if station.device_type != DeviceType.PC:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.43.0 — Lock a PC from the floor
+
+- A cashier locks a gaming PC on an open session. The agent covers that desktop. Billable time keeps running.
+- Unlock returns the session to the player. Pause still stops the clock. A PS5 or simulator cannot be locked this way.
+
 ## 0.42.0 — Overtime sounds on the floor
 
 - When prepaid time runs out, the floor plays a short chime and names the station.

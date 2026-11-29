@@ -129,3 +129,39 @@ def test_customer_token_cannot_pair_a_pc(db) -> None:
     finally:
         app.dependency_overrides.clear()
     assert denied.status_code == 401
+
+
+LOCK_MAC = "aa:bb:cc:dd:ee:41"
+LOCK_HARDWARE = "44444444-4444-4444-8444-444444444444"
+
+
+def test_floor_lock_covers_the_pc_without_pausing(db) -> None:
+    seed(db)
+    with staff_client(db, "MANAGER", "lock-pair") as client:
+        paired = client.post(
+            "/stations/PC-08/agent",
+            json={"mac_address": LOCK_MAC, "hardware_uuid": LOCK_HARDWARE},
+        )
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-08", "billing_mode": "POSTPAID", "guest_label": "Cover"},
+        )
+        body = {"mac_address": LOCK_MAC, "hardware_uuid": LOCK_HARDWARE}
+        open_beat = client.post("/agent/heartbeat", json=body)
+        locked = client.post(f"/sessions/{started.json()['id']}/lock")
+        locked_beat = client.post("/agent/heartbeat", json=body)
+        play = client.post("/agent/play", json=body)
+        client.post(f"/sessions/{started.json()['id']}/unlock")
+        unlocked_beat = client.post("/agent/heartbeat", json=body)
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+    assert paired.status_code == 201, paired.text
+    assert started.status_code == 201, started.text
+    assert open_beat.json()["desired"] == "UNLOCK"
+    assert locked.status_code == 200, locked.text
+    assert locked_beat.json()["desired"] == "LOCK"
+    assert play.json()["desired"] == "LOCK"
+    assert play.json()["screen_locked"] is True
+    assert play.json()["paused"] is False
+    assert play.json()["holder_name"] == "Cover"
+    assert unlocked_beat.json()["desired"] == "UNLOCK"
+    assert ended.status_code == 200, ended.text

@@ -15,6 +15,7 @@ Migrations:
 - `0007_reservations` holds a station for a time range. Scheduled holds on one station cannot overlap.
 - `0008_session_pause` adds `pause_seconds` and `paused_at` on a session. Billable time is wall time minus pause.
 - `0009_session_message` stores one cashier note on the open session for the play screen.
+- `0010_session_screen_lock` stores `screen_locked` on a session. The agent covers that PC while the bill keeps running.
 
 Tables in this migration:
 

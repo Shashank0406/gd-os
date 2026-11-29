@@ -58,6 +58,30 @@ test("a paused tile freezes elapsed time", () => {
   assert.equal(label, "IN SESSION · Lock · Pause check · Paused · 2m 00s · ₹5.00")
 })
 
+test("a locked tile keeps elapsed time and says locked", () => {
+  const label = tileLabel(
+    { code: "PC-15", status: "IN_SESSION", is_billable: true, agent_desired: "LOCK" },
+    [
+      {
+        station_code: "PC-15",
+        holder_name: "Lock check",
+        purchased_seconds: 0,
+        started_at_utc: start,
+        billing_mode: "POSTPAID",
+        hourly_rate_rupees: "150.00",
+        billing_increment_seconds: 60,
+        minimum_duration_seconds: 60,
+        amount_paid_rupees: "0.00",
+        balance_rupees: "2.50",
+        paused: false,
+        screen_locked: true,
+      },
+    ],
+    now,
+  )
+  assert.equal(label, "IN SESSION · Lock · Lock check · Locked · 5m 00s · ₹12.50")
+})
+
 test("a prepaid tile shows overtime after the purchased time", () => {
   const later = Date.parse("2026-11-29T12:05:00.000Z")
   const label = tileLabel(

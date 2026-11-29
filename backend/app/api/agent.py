@@ -35,6 +35,7 @@ class PlayViewOut(BaseModel):
     purchased_seconds: int | None
     remaining_seconds: int | None
     paused: bool
+    screen_locked: bool
     pause_seconds: int | None
     paused_at_utc: str | None
     started_at_utc: str | None

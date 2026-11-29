@@ -21,12 +21,14 @@ from app.services.sessions import (
     end_session,
     extend_session,
     move_session,
+    lock_session_screen,
     pause_session,
     played_seconds,
     resume_session,
     set_player_message,
     set_session_player,
     start_session,
+    unlock_session_screen,
 )
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
@@ -129,6 +131,7 @@ class SessionOut(BaseModel):
     paused: bool
     pause_seconds: int
     paused_at_utc: str | None
+    screen_locked: bool
     player_message: str | None
     final_amount_rupees: str | None
     amount_paid_rupees: str
@@ -184,6 +187,7 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         paused=play.paused_at is not None,
         pause_seconds=play.pause_seconds or 0,
         paused_at_utc=None if play.paused_at is None else play.paused_at.isoformat(),
+        screen_locked=bool(play.screen_locked),
         player_message=play.player_message,
         final_amount_rupees=None if play.final_amount_rupees is None else rupees_text(play.final_amount_rupees),
         amount_paid_rupees=paid_text,
@@ -390,6 +394,26 @@ def resume(
     staff: User = Depends(require_permission("sessions.operate")),
 ) -> SessionOut:
     play = _call(db, lambda: resume_session(db, session_id=str(session_id), staff=staff))
+    return _out(db, play)
+
+
+@router.post("/{session_id}/lock", response_model=SessionOut)
+def lock_screen(
+    session_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("sessions.operate")),
+) -> SessionOut:
+    play = _call(db, lambda: lock_session_screen(db, session_id=str(session_id), staff=staff))
+    return _out(db, play)
+
+
+@router.post("/{session_id}/unlock", response_model=SessionOut)
+def unlock_screen(
+    session_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("sessions.operate")),
+) -> SessionOut:
+    play = _call(db, lambda: unlock_session_screen(db, session_id=str(session_id), staff=staff))
     return _out(db, play)
 
 

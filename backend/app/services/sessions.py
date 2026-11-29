@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.customer import Customer
-from app.models.enums import BillingMode, PaymentMethod, ReservationStatus, SessionStatus, StationStatus
+from app.models.enums import BillingMode, DeviceType, PaymentMethod, ReservationStatus, SessionStatus, StationStatus
 from app.models.identity import User
 from app.models.play_session import Payment, PlaySession, SessionExtension
 from app.models.reservation import Reservation
@@ -278,6 +278,46 @@ def resume_session(
         entity_type="session",
         entity_id=str(play.id),
         detail=f"pause_seconds={play.pause_seconds}",
+    )
+    db.commit()
+    db.refresh(play)
+    return play
+
+
+def lock_session_screen(db: Session, *, session_id: str, staff: User) -> PlaySession:
+    play = _active(db, session_id)
+    station = db.get(Station, play.station_id)
+    if station is None or station.device_type != DeviceType.PC:
+        raise SessionError(422, "Only a gaming PC can be locked from the floor")
+    if play.screen_locked:
+        raise SessionError(409, "The PC is already locked")
+    play.screen_locked = True
+    record_audit(
+        db,
+        actor=staff,
+        action="session.screen_locked",
+        entity_type="session",
+        entity_id=str(play.id),
+        detail=station.code,
+    )
+    db.commit()
+    db.refresh(play)
+    return play
+
+
+def unlock_session_screen(db: Session, *, session_id: str, staff: User) -> PlaySession:
+    play = _active(db, session_id)
+    if not play.screen_locked:
+        raise SessionError(409, "The PC is not locked from the floor")
+    play.screen_locked = False
+    station = db.get(Station, play.station_id)
+    record_audit(
+        db,
+        actor=staff,
+        action="session.screen_unlocked",
+        entity_type="session",
+        entity_id=str(play.id),
+        detail="" if station is None else station.code,
     )
     db.commit()
     db.refresh(play)

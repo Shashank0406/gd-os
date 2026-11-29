@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.47.0 — Membership plan from Office
+
+- Super admin saves the Member sale price, days, and PC hourly rate from Office. New sales use those values.
+- A cashier cannot change the plan. Memberships already sold keep the price and PC rate they saved.
+
 ## 0.46.0 — Renew a membership
 
 - A cashier can sell Member again. Time is added from the current end. Today's takings include that sale.

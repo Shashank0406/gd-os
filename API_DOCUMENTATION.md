@@ -59,7 +59,7 @@ Requires `pricing.read`. Lists active membership plans, including the monthly pr
 
 ## PATCH /memberships/{id}
 
-Requires `pricing.write`. Body may include `price_rupees`, `pc_hourly_rate_rupees`, and `duration_days`. A cashier is refused. Already sold memberships and open sessions keep the rates they saved.
+Requires `pricing.write`. Body may include `price_rupees`, `pc_hourly_rate_rupees`, and `duration_days`. Super admin can save this from Office. A cashier or manager is refused. Already sold memberships and open sessions keep the rates they saved.
 
 ## POST /customers/{id}/memberships
 

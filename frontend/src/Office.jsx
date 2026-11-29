@@ -108,10 +108,14 @@ function Prices({ token, pricing, memberships, stations, canWrite, onReload, onU
         </div>
       ))}
       <h2>Membership</h2>
+      <p className="takings">A change applies to new sales. Memberships already sold keep the price and PC rate they saved.</p>
       {memberPlans.map((item) => (
-        <p key={item.id} className="takings">
-          {item.name} · {item.duration_days} days · ₹{item.price_rupees} · PC ₹{item.pc_hourly_rate_rupees} / hour
-        </p>
+        <MembershipRow
+          key={item.id}
+          plan={item}
+          canWrite={canWrite}
+          onSave={(body) => savePrice(`/memberships/${item.id}`, body, token, onReload, onUnauthorized, onNotice, onError)}
+        />
       ))}
       {packages.map((item) => (
         <PriceRow
@@ -163,6 +167,58 @@ function Prices({ token, pricing, memberships, stations, canWrite, onReload, onU
         />
       ))}
     </div>
+  )
+}
+
+function MembershipRow({ plan, canWrite, onSave }) {
+  const [price, setPrice] = useState(plan.price_rupees)
+  const [rate, setRate] = useState(plan.pc_hourly_rate_rupees)
+  const [days, setDays] = useState(String(plan.duration_days))
+  const [busy, setBusy] = useState(false)
+  const unchanged =
+    price === plan.price_rupees && rate === plan.pc_hourly_rate_rupees && days === String(plan.duration_days)
+
+  useEffect(() => {
+    setPrice(plan.price_rupees)
+    setRate(plan.pc_hourly_rate_rupees)
+    setDays(String(plan.duration_days))
+  }, [plan.id, plan.price_rupees, plan.pc_hourly_rate_rupees, plan.duration_days])
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await onSave({
+        price_rupees: price,
+        pc_hourly_rate_rupees: rate,
+        duration_days: Number(days),
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="plan-row" onSubmit={submit}>
+      <strong>{plan.name}</strong>
+      <label>
+        Days
+        <input value={days} onChange={(event) => setDays(event.target.value)} disabled={!canWrite || busy} />
+      </label>
+      <label>
+        ₹ sale
+        <input value={price} onChange={(event) => setPrice(event.target.value)} disabled={!canWrite || busy} />
+      </label>
+      <label>
+        PC ₹ / hour
+        <input value={rate} onChange={(event) => setRate(event.target.value)} disabled={!canWrite || busy} />
+      </label>
+      {canWrite ? (
+        <button type="submit" disabled={busy || unchanged}>
+          Save
+        </button>
+      ) : null}
+    </form>
   )
 }
 

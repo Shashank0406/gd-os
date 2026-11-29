@@ -9,6 +9,7 @@ from app.models.customer import Customer
 from app.models.enums import PaymentMethod
 from app.models.identity import User
 from app.models.membership import CustomerMembership, MembershipPlan
+from app.models.pricing import PriceChangeLog
 from app.schemas.money import rupees, rupees_text
 from app.services.access import record_audit
 
@@ -123,16 +124,50 @@ def update_plan(
         old = rupees_text(plan.price_rupees)
         plan.price_rupees = rupees(price_rupees)
         changed.append(f"price {old} -> {rupees_text(plan.price_rupees)}")
+        db.add(
+            PriceChangeLog(
+                entity_type="membership_plan",
+                entity_id=plan.id,
+                field_name="price_rupees",
+                old_value=old,
+                new_value=rupees_text(plan.price_rupees),
+                actor_label=staff.username,
+                note="price updated",
+            )
+        )
     if pc_hourly_rate_rupees is not None and rupees(plan.pc_hourly_rate_rupees) != rupees(pc_hourly_rate_rupees):
         old = rupees_text(plan.pc_hourly_rate_rupees)
         plan.pc_hourly_rate_rupees = rupees(pc_hourly_rate_rupees)
         changed.append(f"pc_hourly {old} -> {rupees_text(plan.pc_hourly_rate_rupees)}")
+        db.add(
+            PriceChangeLog(
+                entity_type="membership_plan",
+                entity_id=plan.id,
+                field_name="pc_hourly_rate_rupees",
+                old_value=old,
+                new_value=rupees_text(plan.pc_hourly_rate_rupees),
+                actor_label=staff.username,
+                note="price updated",
+            )
+        )
     if duration_days is not None:
         if duration_days <= 0:
             raise MembershipError(422, "Membership days must be greater than zero")
         if plan.duration_days != duration_days:
-            changed.append(f"days {plan.duration_days} -> {duration_days}")
+            old_days = str(plan.duration_days)
             plan.duration_days = duration_days
+            changed.append(f"days {old_days} -> {duration_days}")
+            db.add(
+                PriceChangeLog(
+                    entity_type="membership_plan",
+                    entity_id=plan.id,
+                    field_name="duration_days",
+                    old_value=old_days,
+                    new_value=str(duration_days),
+                    actor_label=staff.username,
+                    note="price updated",
+                )
+            )
     if changed:
         record_audit(
             db,

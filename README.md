@@ -63,6 +63,7 @@ Working now:
 - Station use splits across the old and new station when a session moves
 - A cashier can sell a membership. New PC sessions for that customer use the member hourly rate
 - A cashier can renew a membership. Extra days start when the current membership ends
+- Super admin sets the Member sale price and PC rate from Office. New sales use it
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

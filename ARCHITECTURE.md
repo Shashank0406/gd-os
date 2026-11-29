@@ -44,6 +44,6 @@ Money is stored in rupees with two decimal places (`numeric(12,2)`). ₹150 is `
 
 ## Boundaries for later modules
 
-A sold membership is a customer record with a start and end. Selling again while it is still in force starts the new days at the current end. An expired membership starts from now. New PC sessions for that customer snapshot the member hourly rate from the membership that covers the start. Guests and sessions that already started keep the café rate. Membership sales are takings on the Asia/Kolkata day. Food and beverage can attach a future order to a session id without changing the billing formula.
+A sold membership is a customer record with a start and end. Selling again while it is still in force starts the new days at the current end. An expired membership starts from now. Super admin can change the plan from Office; that change applies to new sales only. New PC sessions for that customer snapshot the member hourly rate from the membership that covers the start. Guests and sessions that already started keep the café rate. Membership sales are takings on the Asia/Kolkata day. Food and beverage can attach a future order to a session id without changing the billing formula.
 
 The server identifies a diskless PC by MAC and hardware id on every heartbeat, because a shared CCBoot image cannot store a unique secret per PC and write-back is discarded on reboot. The server returns lock or unlock. An active session is the only unlock. Lock and unlock on a physical PC stay unverified until one diskless PC test passes.

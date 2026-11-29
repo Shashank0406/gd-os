@@ -5,6 +5,7 @@ from app.db.seed import seed
 from app.models.enums import BillingMode, PaymentMethod
 from app.services.access import create_user
 from app.services.customers import register_customer
+from app.models.membership import CustomerMembership
 from app.services.memberships import sell_membership
 from app.services.sessions import end_session, start_session
 from tests.staff_client import TEST_PASSWORD, staff_client
@@ -205,3 +206,67 @@ def test_an_expired_membership_starts_again_from_now(db) -> None:
     assert second.starts_at == later
     assert play.hourly_rate_rupees == Decimal("120.00")
     assert ended.final_amount_rupees == Decimal("2.00")
+
+
+def test_a_plan_change_applies_to_new_membership_sales_only(db) -> None:
+    seed(db)
+    customer = register_customer(
+        db,
+        username="member.plan",
+        password=TEST_PASSWORD,
+        display_name="Plan Change",
+        mobile="9000066666",
+    )
+    with staff_client(db, "CASHIER", "member-old-sale") as client:
+        plans = client.get("/memberships")
+        first = client.post(
+            f"/customers/{customer.id}/memberships",
+            json={"plan_code": "MEMBER", "payment_method": "CASH"},
+        )
+    plan_id = next(item["id"] for item in plans.json() if item["code"] == "MEMBER")
+    assert first.json()["price_rupees"] == "999.00"
+    assert first.json()["pc_hourly_rate_rupees"] == "120.00"
+
+    with staff_client(db, "MANAGER", "member-manager") as client:
+        denied = client.patch(
+            f"/memberships/{plan_id}",
+            json={"price_rupees": "888.00", "pc_hourly_rate_rupees": "100.00", "duration_days": 15},
+        )
+    assert denied.status_code == 403
+
+    with staff_client(db, "SUPER_ADMIN", "member-admin") as client:
+        bad = client.patch(f"/memberships/{plan_id}", json={"duration_days": 0})
+        changed = client.patch(
+            f"/memberships/{plan_id}",
+            json={"price_rupees": "888.00", "pc_hourly_rate_rupees": "100.00", "duration_days": 15},
+        )
+        audit = client.get("/audit")
+    assert bad.status_code == 422
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["price_rupees"] == "888.00"
+    assert changed.json()["pc_hourly_rate_rupees"] == "100.00"
+    assert changed.json()["duration_days"] == 15
+    assert "membership.plan_changed" in [item["action"] for item in audit.json()]
+
+    with staff_client(db, "CASHIER", "member-new-sale") as client:
+        second = client.post(
+            f"/customers/{customer.id}/memberships",
+            json={"plan_code": "MEMBER", "payment_method": "CASH"},
+        )
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-09", "billing_mode": "POSTPAID", "customer_id": str(customer.id)},
+        )
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+    assert second.status_code == 201, second.text
+    assert second.json()["price_rupees"] == "888.00"
+    assert second.json()["pc_hourly_rate_rupees"] == "100.00"
+    assert datetime.fromisoformat(second.json()["ends_at_utc"]) - datetime.fromisoformat(second.json()["starts_at_utc"]) == timedelta(
+        days=15
+    )
+    assert started.json()["hourly_rate_rupees"] == "120.00"
+    assert ended.json()["final_amount_rupees"] == "2.00"
+    kept = db.get(CustomerMembership, first.json()["id"])
+    assert kept is not None
+    assert kept.price_rupees == Decimal("999.00")
+    assert kept.pc_hourly_rate_rupees == Decimal("120.00")

@@ -92,6 +92,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor sells Member and bills PC-15 at ₹120 / hour | Passed on the Mac, 29 Nov 2026. Membership ₹999.00 cash. PC-15 member session closed ₹2.00. Office listed Member · 30 days · ₹999.00 · PC ₹120.00 / hour. Live café rates and pairing were not changed. | `http://localhost:8000` |
 | Renewing a membership extends from the current end | Passed on the Mac, 29 Nov 2026. `pytest`: 83 passed. `npm test`: 23 passed. A second sale starts when the current membership ends. An expired membership starts from now. | `backend/tests/test_memberships.py` |
 | Floor renews Member for Member live | Passed on the Mac, 29 Nov 2026. Notice Renewed Member to Member live for ₹999.00. Today became ₹2052.50 cash. Coverage end 28 Jan 2027. PC-15 stayed free. Live café rates and pairing were not changed. | `http://localhost:8000` |
+| Office membership plan change applies to new sales only | Passed on the Mac, 29 Nov 2026. `pytest`: 84 passed. `npm test`: 23 passed. New sale uses the new plan. Already sold memberships keep ₹999.00 and ₹120.00. Cashier and manager cannot patch. | `backend/tests/test_memberships.py` |
+| Office saves Member then restores ₹999.00 | Passed on the Mac, 29 Nov 2026. Saved ₹888.00, then ₹999.00. Audit showed price 999.00 -> 888.00 and 888.00 -> 999.00. Days 30, PC ₹120.00, increment 60, PC-01 pairing unchanged. | `http://localhost:8000` |
 
 ## Not run
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.0 — Name on the floor tile
+
+- An open session includes the guest or customer name.
+- The floor tile shows that name, so the cashier can see who is on each station without opening the panel.
+
 ## 0.26.0 — Move a session
 
 - A cashier moves an open session to another free station of the same kind. The start time and saved rate stay the same.

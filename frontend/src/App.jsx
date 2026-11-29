@@ -224,7 +224,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
                     }}
                   >
                     <strong>{station.code}</strong>
-                    <small>{stationLabel(station)}</small>
+                    <small>{tileLabel(station, sessions)}</small>
                   </button>
                 ))}
               </div>
@@ -777,7 +777,8 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
     <div className="stack">
       <div>
         <p className="eyebrow">{session.station_code}</p>
-        <h2>{session.billing_mode.replaceAll("_", " ")}</h2>
+        <h2>{session.holder_name || session.billing_mode.replaceAll("_", " ")}</h2>
+        {session.holder_name ? <p>{session.billing_mode.replaceAll("_", " ")}</p> : null}
         <p>
           {elapsed} · ₹{session.hourly_rate_rupees}/hour
           {session.package_code ? ` · ${session.package_code}` : ""}
@@ -865,6 +866,15 @@ function formatUse(seconds) {
 function takingsLine(takings) {
   const amounts = Object.fromEntries(takings.by_method.map((item) => [item.method, item.amount_rupees]))
   return `Today ₹${takings.total_rupees} · Cash ₹${amounts.CASH} · UPI ₹${amounts.UPI} · Card ₹${amounts.CARD}`
+}
+
+function tileLabel(station, sessions) {
+  const play = sessions.find((item) => item.station_code === station.code)
+  const base = stationLabel(station)
+  if (play && play.holder_name) {
+    return `${base} · ${play.holder_name}`
+  }
+  return base
 }
 
 function stationLabel(station) {

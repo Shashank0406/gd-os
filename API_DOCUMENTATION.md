@@ -83,7 +83,7 @@ Closes the session using the server clock. The final rupee amount uses the price
 
 ## GET /sessions/active
 
-Requires `sessions.read`. Lists sessions that are still open.
+Requires `sessions.read`. Lists sessions that are still open. Each row includes `holder_name` for the guest or the customer.
 
 ## POST /stations/{code}/status
 

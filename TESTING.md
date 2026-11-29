@@ -53,6 +53,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Play waits when the café server is down, and a kiosk link cannot change PC | Passed on the Mac, 29 Nov 2026. `npm test`: 8 passed. PC-01 showed Waiting with no Change PC. After `docker compose stop api` it still waited and showed unreachable. After `docker compose start api` it waited again without unreachable. Postgres was not removed. | `http://localhost:8000/play` and `frontend/src/playState.test.js` |
 | A session keeps its rate when moved; busy and PS5 targets are refused | Passed on the Mac, 29 Nov 2026. `pytest`: 65 passed. One minute after the move still billed ₹2.50. | `backend/tests/test_sessions.py` |
 | Floor moves PC-15 onto PC-14, then cash close | Passed on the Mac, 29 Nov 2026. PC-15 went IN SESSION, Move session sent it to PC-14, receipt PC-14 · Move check cash ₹2.50. Both PCs were free again. | `http://localhost:8000` |
+| Active sessions name the guest and the customer | Passed on the Mac, 29 Nov 2026. `pytest`: 66 passed. | `backend/tests/test_sessions.py` |
+| Floor tile shows the guest name, then clears it after close | Passed on the Mac, 29 Nov 2026. PC-15 showed IN SESSION · No agent · Tile name, then AVAILABLE · No agent after cash close. | `http://localhost:8000` |
 
 ## Not run
 

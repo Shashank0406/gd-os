@@ -87,6 +87,7 @@ class MineOut(BaseModel):
 class SessionOut(BaseModel):
     id: str
     station_code: str
+    holder_name: str
     status: SessionStatus
     billing_mode: BillingMode
     hourly_rate_rupees: str
@@ -103,6 +104,13 @@ def _local(moment: datetime) -> str:
     return moment.astimezone(KOLKATA).isoformat()
 
 
+def _holder_name(db: Session, play: PlaySession) -> str:
+    if play.guest_label:
+        return play.guest_label
+    customer = db.get(Customer, play.customer_id) if play.customer_id else None
+    return "" if customer is None else customer.display_name
+
+
 def _out(db: Session, play: PlaySession) -> SessionOut:
     station = db.get(Station, play.station_id)
     paid = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == play.id))
@@ -110,6 +118,7 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
     return SessionOut(
         id=str(play.id),
         station_code="" if station is None else station.code,
+        holder_name=_holder_name(db, play),
         status=play.status,
         billing_mode=play.billing_mode,
         hourly_rate_rupees=rupees_text(play.hourly_rate_rupees),

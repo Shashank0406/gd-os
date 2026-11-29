@@ -169,6 +169,7 @@ def test_cashier_can_start_and_end_from_the_api(db) -> None:
         assert started.status_code == 201, started.text
         body = started.json()
         assert body["hourly_rate_rupees"] == "150.00"
+        assert body["holder_name"] == "Walk up"
         assert body["started_at_local"].endswith("+05:30")
         ended = client.post(f"/sessions/{body['id']}/end", json={"payment_method": "CASH"})
     assert ended.status_code == 200, ended.text
@@ -264,6 +265,35 @@ def test_cashier_can_move_a_session_from_the_api(db) -> None:
     assert ended.status_code == 200, ended.text
     assert ended.json()["station_code"] == "PC-14"
     assert ended.json()["final_amount_rupees"] == "2.50"
+
+
+def test_active_sessions_name_the_player(db) -> None:
+    seed(db)
+    player = register_customer(
+        db,
+        username="named.player",
+        password="player-pass-1",
+        display_name="Named Player",
+        mobile="9876500099",
+    )
+    with staff_client(db, "CASHIER", "desk-names") as client:
+        guest = client.post(
+            "/sessions",
+            json={"station_code": "PC-06", "billing_mode": "POSTPAID", "guest_label": "Floor name"},
+        )
+        member = client.post(
+            "/sessions",
+            json={"station_code": "PC-07", "billing_mode": "POSTPAID", "customer_id": str(player.id)},
+        )
+        assert guest.status_code == 201, guest.text
+        assert member.status_code == 201, member.text
+        listed = client.get("/sessions/active")
+        client.post(f"/sessions/{guest.json()['id']}/end", json={"payment_method": "CASH"})
+        client.post(f"/sessions/{member.json()['id']}/end", json={"payment_method": "CASH"})
+    assert listed.status_code == 200, listed.text
+    names = {row["station_code"]: row["holder_name"] for row in listed.json()}
+    assert names["PC-06"] == "Floor name"
+    assert names["PC-07"] == "Named Player"
 
 
 def test_customer_cannot_start_a_session(db) -> None:

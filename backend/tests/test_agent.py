@@ -182,3 +182,60 @@ def test_floor_lock_covers_the_pc_without_pausing(db) -> None:
     assert play.json()["holder_name"] == "Cover"
     assert unlocked_beat.json()["desired"] == "UNLOCK"
     assert ended.status_code == 200, ended.text
+
+
+LAUNCH_MAC = "aa:bb:cc:dd:ee:51"
+LAUNCH_HARDWARE = "55555555-5555-4555-8555-555555555555"
+
+
+def test_heartbeat_names_the_app_the_player_started(db) -> None:
+    seed(db)
+    player = make_player(db, "agent.launch", "9876500203", "Launcher")
+    with staff_client(db, "MANAGER", "launch-pair") as client:
+        paired = client.post(
+            "/stations/PC-03/agent",
+            json={"mac_address": LAUNCH_MAC, "hardware_uuid": LAUNCH_HARDWARE},
+        )
+        client.post(f"/customers/{player.id}/time", json={"product_code": "PC-1H", "payment_method": "CASH"})
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-03", "billing_mode": "ACCOUNT_TIME", "customer_id": str(player.id)},
+        )
+    assert paired.status_code == 201, paired.text
+    station = db.scalar(select(Station).where(Station.code == "PC-03"))
+    player_login(db, customer=player, station=station)
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    probe = TestClient(app)
+    try:
+        signed_in = probe.post("/customers/login", json={"username": "agent.launch", "password": TEST_PASSWORD})
+        token = signed_in.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        body = {"mac_address": LAUNCH_MAC, "hardware_uuid": LAUNCH_HARDWARE}
+        waiting = probe.post("/agent/heartbeat", json=body)
+        steam = probe.post("/agent/play/launch", headers=headers, json={**body, "app": "steam"})
+        beat = probe.post("/agent/heartbeat", json=body)
+        again = probe.post("/agent/play/launch", headers=headers, json={**body, "app": "discord"})
+        next_beat = probe.post("/agent/heartbeat", json=body)
+    finally:
+        app.dependency_overrides.clear()
+    with staff_client(db, "CASHIER", "launch-lock") as till:
+        locked = till.post(f"/sessions/{started.json()['id']}/lock")
+        covered = till.post("/agent/heartbeat", json={"mac_address": LAUNCH_MAC, "hardware_uuid": LAUNCH_HARDWARE})
+        till.post(f"/sessions/{started.json()['id']}/end", json={})
+    assert waiting.json()["launch"] is None
+    assert waiting.json()["launch_seq"] == 0
+    assert steam.status_code == 200, steam.text
+    assert steam.json()["launched_app"] == "steam"
+    assert beat.json()["desired"] == "UNLOCK"
+    assert beat.json()["launch"] == "steam"
+    assert beat.json()["launch_seq"] == 1
+    assert again.status_code == 200, again.text
+    assert next_beat.json()["launch"] == "discord"
+    assert next_beat.json()["launch_seq"] == 2
+    assert locked.status_code == 200, locked.text
+    assert covered.json()["desired"] == "LOCK"
+    assert covered.json()["launch"] is None

@@ -51,6 +51,68 @@ public sealed class AgentLoopTests
     }
 
     [Fact]
+    public async Task A_new_launch_seq_starts_the_app_once()
+    {
+        var guard = new RecordingGuard();
+        var play = new RecordingPlay();
+        var launcher = new RecordingLauncher();
+        var loop = new AgentLoop(
+            new FakeHeartbeat("PC-01", "UNLOCK", "steam", 1),
+            guard,
+            play,
+            "http://127.0.0.1:8000",
+            launcher);
+
+        await loop.TickAsync("aa:bb:cc:dd:ee:11", "hardware", CancellationToken.None);
+        await loop.TickAsync("aa:bb:cc:dd:ee:11", "hardware", CancellationToken.None);
+
+        Assert.Equal(new[] { "steam" }, launcher.Apps);
+    }
+
+    [Fact]
+    public async Task A_later_seq_starts_the_same_app_again()
+    {
+        var launcher = new RecordingLauncher();
+        var first = new AgentLoop(
+            new SequenceHeartbeat(
+                new AgentTick("PC-01", "UNLOCK", "steam", 1),
+                new AgentTick("PC-01", "UNLOCK", "steam", 2)),
+            new RecordingGuard(),
+            new RecordingPlay(),
+            "http://127.0.0.1:8000",
+            launcher);
+
+        await first.TickAsync("aa", "hardware", CancellationToken.None);
+        await first.TickAsync("aa", "hardware", CancellationToken.None);
+
+        Assert.Equal(new[] { "steam", "steam" }, launcher.Apps);
+    }
+
+    [Fact]
+    public async Task A_locked_pc_does_not_start_an_app()
+    {
+        var launcher = new RecordingLauncher();
+        var loop = new AgentLoop(
+            new FakeHeartbeat("PC-01", "LOCK", "steam", 1),
+            new RecordingGuard(),
+            new RecordingPlay(),
+            "http://127.0.0.1:8000",
+            launcher);
+
+        await loop.TickAsync("aa", "hardware", CancellationToken.None);
+
+        Assert.Empty(launcher.Apps);
+    }
+
+    [Fact]
+    public void Known_apps_have_a_launch_uri()
+    {
+        Assert.Equal("steam://open/games", AppCatalog.UriFor("Steam"));
+        Assert.Equal("discord://", AppCatalog.UriFor("discord"));
+        Assert.Null(AppCatalog.UriFor("notepad"));
+    }
+
+    [Fact]
     public async Task A_later_tick_does_not_open_play_again()
     {
         var guard = new RecordingGuard();
@@ -132,6 +194,31 @@ public sealed class AgentLoopTests
         return port;
     }
 
+    private sealed class RecordingLauncher : IAppLauncher
+    {
+        public List<string> Apps { get; } = new();
+
+        public void Launch(string app)
+        {
+            Apps.Add(app);
+        }
+    }
+
+    private sealed class SequenceHeartbeat : IHeartbeatClient
+    {
+        private readonly Queue<AgentTick> _ticks;
+
+        public SequenceHeartbeat(params AgentTick[] ticks)
+        {
+            _ticks = new Queue<AgentTick>(ticks);
+        }
+
+        public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(_ticks.Dequeue());
+        }
+    }
+
     private sealed class RecordingPlay : IPlayScreen
     {
         public List<string> Urls { get; } = new();
@@ -156,16 +243,20 @@ public sealed class AgentLoopTests
     {
         private readonly string _station;
         private readonly string _desired;
+        private readonly string? _launch;
+        private readonly int _seq;
 
-        public FakeHeartbeat(string station, string desired)
+        public FakeHeartbeat(string station, string desired, string? launch = null, int launchSeq = 0)
         {
             _station = station;
             _desired = desired;
+            _launch = launch;
+            _seq = launchSeq;
         }
 
         public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken)
         {
-            return Task.FromResult(new AgentTick(_station, _desired));
+            return Task.FromResult(new AgentTick(_station, _desired, _launch, _seq));
         }
     }
 

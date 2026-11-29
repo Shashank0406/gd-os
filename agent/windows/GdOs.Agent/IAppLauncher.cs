@@ -1,0 +1,6 @@
+namespace GdOs.Agent;
+
+public interface IAppLauncher
+{
+    void Launch(string app);
+}

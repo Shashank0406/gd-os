@@ -139,11 +139,15 @@ Requires `stations.manage`. A manager pairs a gaming PC from Office. PS5s, simul
 
 ## POST /agent/heartbeat
 
-No staff token. The body is the PC's MAC address and hardware id. The response is `LOCK` or `UNLOCK`. `UNLOCK` means that station has an active session that is not paused and not locked from the floor. A PC cannot send the amount to charge or the action it wants. After this succeeds, the Windows agent opens `/play` with the same identity.
+No staff token. The body is the PC's MAC address and hardware id. The response is `LOCK` or `UNLOCK`. `UNLOCK` means that station has an active session that is not paused and not locked from the floor. When the player has started an app on play, `launch` and `launch_seq` name that pick so the agent can start it. A PC cannot send the amount to charge or the action it wants. After this succeeds, the Windows agent opens `/play` with the same identity.
 
 ## POST /agent/play
 
-No staff token. Same body as the heartbeat. Returns `LOCK` with no session, or `UNLOCK` with the holder name and the amount due for the session on that paired PC. Guests are included. An open session includes the saved increment and start time so `/play` can step the clock. A mismatched MAC and hardware id is rejected. The PC cannot choose the amount.
+No staff token. Same body as the heartbeat. Returns `LOCK` with no session, or `UNLOCK` with the holder name and remaining PC time for the session on that paired PC. An open session includes the saved increment and start time so `/play` can step the clock. A mismatched MAC and hardware id is rejected. The PC cannot choose the amount.
+
+## POST /agent/play/launch
+
+Customer token. Body is the paired MAC, hardware id, and `app` (`steam`, `discord`, `riot`, `games`, `valorant`, or `gta`). The next heartbeat includes that launch. Without remaining PC time this returns 409.
 
 ## POST /reservations
 

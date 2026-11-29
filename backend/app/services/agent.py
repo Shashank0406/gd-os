@@ -86,7 +86,9 @@ def identify_station(db: Session, *, mac_address: str, hardware_uuid: str) -> St
     return station
 
 
-def heartbeat(db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None) -> tuple[Station, str, str | None]:
+def heartbeat(
+    db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None
+) -> tuple[Station, str, str | None, str | None, int]:
     station = identify_station(db, mac_address=mac_address, hardware_uuid=hardware_uuid)
     moment = now or datetime.now(timezone.utc)
     if moment.tzinfo is None:
@@ -94,9 +96,14 @@ def heartbeat(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
     station.last_heartbeat_at = moment.astimezone(timezone.utc)
     play = _expire_if_empty(db, _active_play(db, station), moment)
     desired = "UNLOCK" if _unlocks_pc(play) else "LOCK"
+    launch = None
+    launch_seq = 0
+    if play is not None and desired == "UNLOCK":
+        launch = play.launched_app
+        launch_seq = play.launch_seq or 0
     db.commit()
     db.refresh(station)
-    return station, desired, None if play is None else str(play.id)
+    return station, desired, None if play is None else str(play.id), launch, launch_seq
 
 
 def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None) -> dict:

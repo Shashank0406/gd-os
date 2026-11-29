@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.51.0 — Agent starts the chosen app
+
+- After a player picks Steam, Discord, Riot, or a game on play, the next heartbeat names that launch.
+- The Windows agent starts the app with a protocol URI. If the app is not installed, it prints `LAUNCH`. The Mac simulator prints `LAUNCH` and does not start a process.
+- A later pick, including the same app again, is a new launch. A locked or covered PC does not start an app.
+
 ## 0.50.0 — Prepaid GD account time
 
 - Play is paid when a GD account is recharged. Close amount on PC time-bank play is ₹0.00. Guests and postpaid starts are refused.

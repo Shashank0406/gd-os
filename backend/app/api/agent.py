@@ -23,6 +23,8 @@ class HeartbeatOut(BaseModel):
     desired: str
     session_id: str | None
     server_time_utc: str
+    launch: str | None = None
+    launch_seq: int = 0
 
 
 class PlayViewOut(BaseModel):
@@ -60,7 +62,7 @@ def _call(action):
 
 @router.post("/heartbeat", response_model=HeartbeatOut)
 def agent_heartbeat(body: HeartbeatIn, db: Session = Depends(get_db)) -> HeartbeatOut:
-    station, desired, session_id = _call(
+    station, desired, session_id, launch, launch_seq = _call(
         lambda: heartbeat(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
     )
     return HeartbeatOut(
@@ -68,6 +70,8 @@ def agent_heartbeat(body: HeartbeatIn, db: Session = Depends(get_db)) -> Heartbe
         desired=desired,
         session_id=session_id,
         server_time_utc=datetime.now(timezone.utc).isoformat(),
+        launch=launch,
+        launch_seq=launch_seq,
     )
 
 

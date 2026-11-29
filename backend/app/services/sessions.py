@@ -203,6 +203,7 @@ def launch_app(db: Session, play: PlaySession, app_code: str) -> PlaySession:
     if play.clock_started_at is None:
         raise SessionError(409, "Recharge the GD account to play")
     play.launched_app = code
+    play.launch_seq = (play.launch_seq or 0) + 1
     db.commit()
     db.refresh(play)
     return play

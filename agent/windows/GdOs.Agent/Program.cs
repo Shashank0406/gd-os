@@ -12,13 +12,13 @@ var (mac, hardware) = MachineIdentity.Resolve(
     Environment.GetEnvironmentVariable("GD_OS_AGENT_HARDWARE"));
 
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-var loop = new AgentLoop(new HttpHeartbeatClient(http, baseUrl), Guard(), PlayScreen(), baseUrl);
+var loop = new AgentLoop(new HttpHeartbeatClient(http, baseUrl), Guard(), PlayScreen(), baseUrl, AppLauncher());
 if (once)
 {
     try
     {
         var tick = await loop.TickAsync(mac, hardware, CancellationToken.None);
-        Console.WriteLine($"{tick.StationCode} {tick.Desired}");
+        PrintTick(tick);
         return 0;
     }
     catch (Exception ex)
@@ -39,7 +39,7 @@ while (!stopping.IsCancellationRequested)
     try
     {
         var tick = await loop.TickAsync(mac, hardware, stopping.Token);
-        Console.WriteLine($"{tick.StationCode} {tick.Desired}");
+        PrintTick(tick);
     }
     catch (OperationCanceledException)
     {
@@ -68,4 +68,19 @@ static ISessionGuard Guard()
 static IPlayScreen PlayScreen()
 {
     return OperatingSystem.IsWindows() ? new BrowserPlayScreen() : new ConsolePlayScreen();
+}
+
+static IAppLauncher AppLauncher()
+{
+    return OperatingSystem.IsWindows() ? new WindowsAppLauncher() : new ConsoleAppLauncher();
+}
+
+static void PrintTick(AgentTick tick)
+{
+    if (string.IsNullOrWhiteSpace(tick.Launch) || tick.LaunchSeq <= 0)
+    {
+        Console.WriteLine($"{tick.StationCode} {tick.Desired}");
+        return;
+    }
+    Console.WriteLine($"{tick.StationCode} {tick.Desired} LAUNCH {tick.Launch}");
 }

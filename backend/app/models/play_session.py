@@ -41,6 +41,7 @@ class PlaySession(Base):
     player_logged_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     clock_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     launched_app: Mapped[str | None] = mapped_column(String(32))
+    launch_seq: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     status: Mapped[SessionStatus] = mapped_column(Enum(SessionStatus, native_enum=False, length=16), nullable=False)
     billing_mode: Mapped[BillingMode] = mapped_column(Enum(BillingMode, native_enum=False, length=16), nullable=False)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

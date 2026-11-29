@@ -1,6 +1,6 @@
 namespace GdOs.Agent;
 
-public sealed record AgentTick(string StationCode, string Desired);
+public sealed record AgentTick(string StationCode, string Desired, string? Launch = null, int LaunchSeq = 0);
 
 public interface IHeartbeatClient
 {
@@ -17,14 +17,17 @@ public sealed class AgentLoop
     private readonly IHeartbeatClient _client;
     private readonly ISessionGuard _guard;
     private readonly IPlayScreen _play;
+    private readonly IAppLauncher _launcher;
     private readonly string _baseUrl;
     private bool _playOpened;
+    private int _launchSeq;
 
-    public AgentLoop(IHeartbeatClient client, ISessionGuard guard, IPlayScreen play, string baseUrl)
+    public AgentLoop(IHeartbeatClient client, ISessionGuard guard, IPlayScreen play, string baseUrl, IAppLauncher? launcher = null)
     {
         _client = client;
         _guard = guard;
         _play = play;
+        _launcher = launcher ?? new ConsoleAppLauncher();
         _baseUrl = baseUrl;
     }
 
@@ -36,6 +39,10 @@ public sealed class AgentLoop
             var desired = RequireKnown(tick.Desired);
             OpenPlay(macAddress, hardwareUuid);
             _guard.Apply(desired);
+            if (desired == "UNLOCK")
+            {
+                StartApp(tick);
+            }
             return tick with { Desired = desired };
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
@@ -66,5 +73,15 @@ public sealed class AgentLoop
         }
         _play.EnsureOpen(PlayUrl.For(_baseUrl, macAddress, hardwareUuid));
         _playOpened = true;
+    }
+
+    private void StartApp(AgentTick tick)
+    {
+        if (tick.LaunchSeq <= _launchSeq || string.IsNullOrWhiteSpace(tick.Launch))
+        {
+            return;
+        }
+        _launcher.Launch(tick.Launch);
+        _launchSeq = tick.LaunchSeq;
     }
 }

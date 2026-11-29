@@ -67,8 +67,9 @@ Working now:
 - A cashier tops up a customer wallet. Wallet is not used to start PC time-bank play
 - One station can use its own hourly rate from Office, without changing the default
 - PC play uses prepaid GD account time. Cashier recharge or walk-up login. Countdown starts after sign-in when time remains. Play is a GD client home; heartbeat UNLOCK only while the clock is running
+- A play-home pick is sent on the next heartbeat so the Windows agent can start Steam, Discord, Riot, or a game
 
-The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`. Food and beverage, and loyalty, are later.
+The Windows cover has not been tried on a diskless PC. The Mac build prints `LOCK`, `UNLOCK`, and `LAUNCH`. Food and beverage, and loyalty, are later.
 
 ## Run the health check on this Mac
 

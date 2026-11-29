@@ -1,7 +1,7 @@
 """Mac simulator for the GD OS agent protocol.
 
-This asks the server whether a paired PC should lock or unlock. It does not
-lock a Windows desktop.
+This asks the server whether a paired PC should lock or unlock, and which app
+to start. It does not lock a Windows desktop or launch Steam on this Mac.
 """
 
 import argparse
@@ -32,7 +32,11 @@ def main() -> int:
         print(detail or exc.reason, file=sys.stderr)
         return 1
     play = f"{args.base.rstrip('/')}/play?mac={args.mac}&hardware={args.hardware}"
-    print(f"{body['station_code']} {body['desired']}")
+    launch = body.get("launch")
+    if launch:
+        print(f"{body['station_code']} {body['desired']} LAUNCH {launch}")
+    else:
+        print(f"{body['station_code']} {body['desired']}")
     print(play)
     return 0
 

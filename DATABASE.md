@@ -38,7 +38,7 @@ Amounts are `numeric(12,2)` rupees. Seeded once, and not overwritten if you run 
 | SIM-01, SIM-02 | Racing simulator | yes | ₹800.00 |
 | CASHIER-01 | Admin workstation | no | none |
 
-PC time is sold as `time_products` lots on the GD account (`PC-1H` through `PC-100H`). PS5 is `PS5-1H` ₹200. Sim packages are 15/30/60 minutes plus a happy-hour 30 minute SKU. Session close for PC lots is ₹0.00; money is the recharge line (`TIME` in takings).
+PC time is sold as `time_products` lots on the GD account (`PC-1H` through `PC-100H`). PS5 is `PS5-1H` ₹200. Sim packages are 15/30/60 minutes plus a happy-hour 30 minute SKU. Session close for PC lots is ₹0.00; money is the recharge line (`TIME` in takings). `sessions.launch_seq` counts play-home picks so the agent can start the same app twice.
 
 `CASHIER-01` fails a database check if it is marked billable or as a customer station. A pricing plan cannot use the admin workstation device type. Each device type has one active default plan. A station may have one override plan, set from Office. Clearing it sets `is_active` false so new sessions read the default again.
 

@@ -4,7 +4,7 @@ Base URL in development: `http://localhost:8000`
 
 ## GET /health
 
-Liveness probe. It does not check PostgreSQL yet.
+Liveness probe. It does not check PostgreSQL. The screens use this LAN; if the request does not reach the API they show that the café server is unreachable.
 
 Response `200`:
 

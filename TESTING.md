@@ -50,6 +50,7 @@ Evidence for the current milestone only. A passing health check is not productio
 | Office lists PC-01 as paired with a Play link, and PC-02 as no agent | Passed on the Mac, 29 Nov 2026. PC agents showed PC-01 · lock with Play, and PC-02 · no agent. Live pairing was not changed. | `http://localhost:8000` |
 | Agent opens play once after a successful heartbeat, not after a failed one | Passed on the Mac, 29 Nov 2026. `dotnet test`: 7 passed. | `agent/windows` |
 | One live heartbeat prints the play URL and PC-01 LOCK | Passed on the Mac, 29 Nov 2026. The Mac run printed the `/play` URL, then `PC-01 LOCK`. It did not open a browser. Live pairing was not changed. | `dotnet run --project GdOs.Agent -- --once` |
+| Play waits when the café server is down, and a kiosk link cannot change PC | Passed on the Mac, 29 Nov 2026. `npm test`: 8 passed. PC-01 showed Waiting with no Change PC. After `docker compose stop api` it still waited and showed unreachable. After `docker compose start api` it waited again without unreachable. Postgres was not removed. | `http://localhost:8000/play` and `frontend/src/playState.test.js` |
 
 ## Not run
 

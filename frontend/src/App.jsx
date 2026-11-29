@@ -131,7 +131,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
         onUnauthorized()
         return
       }
-      setError(err.message)
+      setError(err.status === 0 ? "The café server is unreachable." : err.message)
     }
   }
 

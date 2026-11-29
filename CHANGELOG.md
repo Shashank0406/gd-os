@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0 — Café server unreachable
+
+- If the API cannot be reached, a paired PC play screen stays on waiting and does not keep an open session on screen.
+- A play link from Office is a kiosk: the player cannot change PC.
+- The cashier floor keeps the last station list and shows that the café server is unreachable. The agent still covers on a failed heartbeat.
+
 ## 0.24.0 — Agent opens play
 
 - After the first successful heartbeat, the Windows agent opens `/play` with the same MAC address and hardware id used to pair that PC.

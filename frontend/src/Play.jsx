@@ -1,18 +1,15 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
+import { pairFromLocation, stationScreen } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
 const NAME_KEY = "gd-os-play-name"
 const PAIR_KEY = "gd-os-play-pair"
 
 function readPair() {
-  const params = new URLSearchParams(window.location.search)
-  const fromUrl = {
-    mac_address: params.get("mac") || "",
-    hardware_uuid: params.get("hardware") || "",
-  }
-  if (fromUrl.mac_address && fromUrl.hardware_uuid) {
+  const fromUrl = pairFromLocation(window.location.search)
+  if (fromUrl) {
     localStorage.setItem(PAIR_KEY, JSON.stringify(fromUrl))
     return fromUrl
   }
@@ -61,7 +58,7 @@ export function Play() {
   }
 
   if (pair) {
-    return <StationPlay pair={pair} onClear={clearPair} />
+    return <StationPlay pair={pair} kiosk={Boolean(pair.kiosk)} onClear={clearPair} />
   }
   if (!token) {
     return <PlayLogin onSuccess={signIn} onPair={savePair} />
@@ -150,17 +147,22 @@ function PlayLogin({ onSuccess, onPair }) {
   )
 }
 
-function StationPlay({ pair, onClear }) {
+function StationPlay({ pair, kiosk, onClear }) {
   const [view, setView] = useState(null)
+  const [unreachable, setUnreachable] = useState(false)
   const [error, setError] = useState("")
 
   async function reload() {
     try {
-      const next = await api("/agent/play", { method: "POST", body: pair })
+      const next = await api("/agent/play", {
+        method: "POST",
+        body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid },
+      })
       setView(next)
+      setUnreachable(false)
       setError("")
     } catch (err) {
-      setView(null)
+      setUnreachable(true)
       setError(err.message)
     }
   }
@@ -171,7 +173,7 @@ function StationPlay({ pair, onClear }) {
     return () => clearInterval(timer)
   }, [pair.mac_address, pair.hardware_uuid])
 
-  const waiting = view && view.desired === "LOCK"
+  const screen = stationScreen({ view, unreachable })
 
   return (
     <main className="login play">
@@ -179,14 +181,17 @@ function StationPlay({ pair, onClear }) {
         <p className="eyebrow">Gamers District</p>
         <div className="top">
           <h1>Play</h1>
-          <button className="secondary" type="button" onClick={onClear}>
-            Change PC
-          </button>
+          {kiosk ? null : (
+            <button className="secondary" type="button" onClick={onClear}>
+              Change PC
+            </button>
+          )}
         </div>
-        {view ? <p className="money">{view.station_code}</p> : null}
-        {waiting ? <p>Waiting for the cashier.</p> : null}
-        {view && view.desired === "UNLOCK" ? <SessionCard session={view} name={view.holder_name} /> : null}
-        {error ? <p className="error">{error}</p> : null}
+        {screen.station ? <p className="money">{screen.station}</p> : null}
+        {screen.waiting ? <p>Waiting for the cashier.</p> : null}
+        {screen.session ? <SessionCard session={screen.session} name={screen.session.holder_name} /> : null}
+        {screen.notice ? <p className="error">{screen.notice}</p> : null}
+        {!unreachable && error ? <p className="error">{error}</p> : null}
       </div>
     </main>
   )

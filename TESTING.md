@@ -72,6 +72,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor Find on floor keeps matching tiles bright | Passed on the Mac, 29 Nov 2026. Search PC-15 left PC-15 bright and PC-01 dim. Search Floor with guest Floor find left only PC-15 bright. Cash close ₹2.50. PC-15 was free. | `http://localhost:8000` |
 | Floor occupancy and filters hide tiles that do not match | Passed on the Mac, 29 Nov 2026. `pytest`: 73 passed. `npm test`: 18 passed. | `frontend/src/floorTile.test.js` |
 | Floor occupancy and In session / Free filters | Passed on the Mac, 29 Nov 2026. Empty In session showed No stations in this view. After starting PC-15 it showed In session 1 of 20 and only PC-15. Free hid PC-15. Cash close ₹2.50. Occupancy returned to 0 of 20. | `http://localhost:8000` |
+| Session panel End and take uses the session clock | Passed on the Mac, 29 Nov 2026. `pytest`: 73 passed. `npm test`: 18 passed. | `frontend/src/floorTile.test.js` |
+| Session panel End and take is ready immediately | Passed on the Mac, 29 Nov 2026. PC-15 Panel due at 0m 04s showed Due ₹2.50 of ₹2.50 and End and take ₹2.50 without waiting for a due poll. Receipt cash ₹2.50. PC-15 was free. | `http://localhost:8000` |
 
 ## Not run
 

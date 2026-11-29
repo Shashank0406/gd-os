@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
 
 import { api } from "./api.js"
-import { floorOccupancy, formatPlayClock, isOvertime, playedSeconds, tileLabel, tileMatches, tileShown } from "./floorTile.js"
+import {
+  endButtonLabel,
+  floorOccupancy,
+  formatPlayClock,
+  isOvertime,
+  playedSeconds,
+  runningCharge,
+  runningDue,
+  tileLabel,
+  tileMatches,
+  tileShown,
+} from "./floorTile.js"
 import { prepaidDue } from "./money.js"
 import { Office } from "./Office.jsx"
 
@@ -734,14 +745,12 @@ function Receipt({ slip }) {
 }
 
 function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, onUnauthorized, onNotice, onReceipt, utilisation, nowMs }) {
-  const [due, setDue] = useState(null)
   const [extendFor, setExtendFor] = useState(1800)
   const [method, setMethod] = useState("CASH")
   const [moveTo, setMoveTo] = useState("")
   const [note, setNote] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  const [elapsed, setElapsed] = useState("")
   const current = stations.find((station) => station.code === session.station_code)
   const occupied = new Set(sessions.map((item) => item.station_code))
   const destinations = stations.filter(
@@ -752,30 +761,9 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
       station.code !== session.station_code &&
       !occupied.has(station.code),
   )
-
-  useEffect(() => {
-    const tick = () => setElapsed(formatPlayClock(playedSeconds(session, Date.now())))
-    tick()
-    const timer = setInterval(tick, 1000)
-    return () => clearInterval(timer)
-  }, [session.started_at_utc])
-
-  async function loadDue() {
-    try {
-      const quote = await api(`/sessions/${session.id}/due`, { token })
-      setDue(quote)
-    } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-      }
-    }
-  }
-
-  useEffect(() => {
-    loadDue()
-    const timer = setInterval(loadDue, 5000)
-    return () => clearInterval(timer)
-  }, [session.id, token])
+  const elapsed = formatPlayClock(playedSeconds(session, nowMs))
+  const balance = runningDue(session, nowMs)
+  const billed = runningCharge(session, nowMs)
 
   const extensionDue =
     session.billing_mode === "PREPAID" ? prepaidDue(session.hourly_rate_rupees, extendFor, 60, 0) : "0.00"
@@ -892,7 +880,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
     setBusy(true)
     setError("")
     try {
-      const needsPayment = due && Number(due.balance_rupees) > 0
+      const needsPayment = Number(balance) > 0
       await api(`/sessions/${session.id}/end`, {
         method: "POST",
         token,
@@ -927,10 +915,10 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         </p>
         <p>Used today {formatUse(usedSeconds(utilisation, session.station_code))}</p>
       </div>
-      {due ? (
+      {balance ? (
         <p className="money">
-          Due ₹{due.balance_rupees}
-          <small> of ₹{due.final_amount_rupees}</small>
+          Due ₹{balance}
+          <small> of ₹{billed}</small>
         </p>
       ) : null}
       <label>
@@ -940,7 +928,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
           <option value={3600}>1 hour{session.billing_mode === "PREPAID" ? ` · ₹${prepaidDue(session.hourly_rate_rupees, 3600, 60, 0)}` : ""}</option>
         </select>
       </label>
-      {Number(extensionDue) > 0 || (due && Number(due.balance_rupees) > 0) ? (
+      {Number(extensionDue) > 0 || Number(balance) > 0 ? (
         <MethodPicker method={method} onChange={setMethod} />
       ) : null}
       {destinations.length > 0 ? (
@@ -981,8 +969,8 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
       <button className="secondary" type="button" onClick={extendSession} disabled={busy}>
         {Number(extensionDue) > 0 ? `Add time · ₹${extensionDue}` : "Add time"}
       </button>
-      <button type="button" onClick={endSession} disabled={busy || !due}>
-        {due && Number(due.balance_rupees) > 0 ? `End and take ₹${due.balance_rupees}` : "End session"}
+      <button type="button" onClick={endSession} disabled={busy}>
+        {endButtonLabel(session, nowMs)}
       </button>
     </div>
   )

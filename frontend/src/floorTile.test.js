@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { floorOccupancy, tileLabel, tileMatches, tileShown } from "./floorTile.js"
+import { endButtonLabel, floorOccupancy, tileLabel, tileMatches, tileShown } from "./floorTile.js"
 
 const start = "2026-11-29T11:00:00.000Z"
 const now = Date.parse("2026-11-29T11:05:00.000Z")
@@ -123,6 +123,8 @@ test("a postpaid tile steps the due when the next minute starts", () => {
   const station = { code: "PC-15", status: "IN_SESSION", is_billable: true, agent_desired: "UNLOCK" }
   assert.equal(tileLabel(station, [play], justUnder), "IN SESSION · Unlock · Tick due · 0m 59s · ₹2.50")
   assert.equal(tileLabel(station, [play], justOver), "IN SESSION · Unlock · Tick due · 1m 01s · ₹5.00")
+  assert.equal(endButtonLabel(play, justUnder), "End and take ₹2.50")
+  assert.equal(endButtonLabel(play, justOver), "End and take ₹5.00")
 })
 
 test("the floor finder matches a station code or a player name", () => {

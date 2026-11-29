@@ -59,6 +59,18 @@ export function runningDue(play, nowMs = Date.now()) {
   return play.balance_rupees || ""
 }
 
+export function runningCharge(play, nowMs = Date.now()) {
+  if (play.billing_increment_seconds && play.hourly_rate_rupees) {
+    return sessionChargeRupees(play, playedSeconds(play, nowMs))
+  }
+  return play.balance_rupees || ""
+}
+
+export function endButtonLabel(play, nowMs = Date.now()) {
+  const balance = runningDue(play, nowMs)
+  return Number(balance) > 0 ? `End and take ₹${balance}` : "End session"
+}
+
 export function floorOccupancy(stations) {
   const billable = stations.filter((station) => station.is_billable)
   return {

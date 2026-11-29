@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.0 — Due ticks in the session panel
+
+- The open session panel updates the amount due with the same clock as the floor tile.
+- End and take is ready as soon as the session is selected. Closing still uses the server amount.
+
 ## 0.36.0 — Floor occupancy and filters
 
 - The floor shows how many billable stations are in session.

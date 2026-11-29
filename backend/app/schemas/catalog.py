@@ -79,3 +79,4 @@ class CatalogOut(BaseModel):
     packages: list[PackageOut]
     schedules: list[ScheduleOut]
     schedule_count: int
+    happy_hour_open: bool = False

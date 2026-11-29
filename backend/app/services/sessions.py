@@ -75,7 +75,7 @@ def start_session(
         hourly_rate, schedule_label = hourly_rate_at(db, plan, started_at)
     except PricingError as exc:
         raise SessionError(exc.status_code, exc.detail) from exc
-    package = _package_for(db, station, package_code) if package_code else None
+    package = _package_for(db, station, package_code, started_at) if package_code else None
     if station.device_type in {DeviceType.PS5, DeviceType.RACING_SIMULATOR} and billing_mode != BillingMode.FREE_PLAY:
         if package is None:
             raise SessionError(422, "Choose a package")
@@ -597,13 +597,25 @@ def _plan_for(db: Session, station: Station) -> PricingPlan:
     return plan
 
 
-def _package_for(db: Session, station: Station, code: str) -> Package:
+def _package_for(db: Session, station: Station, code: str, now: datetime) -> Package:
     package = db.scalar(select(Package).where(Package.code == code, Package.is_active.is_(True)))
     if package is None:
         raise SessionError(404, "Package not found")
     if package.device_type != station.device_type:
         raise SessionError(422, "That package is for a different device")
-    return package
+    return _sim_happy_hour(db, package, now)
+
+
+def _sim_happy_hour(db: Session, package: Package, now: datetime) -> Package:
+    if package.code not in {"SIM-30", "SIM-30-HH"}:
+        return package
+    from app.services.time_ledger import happy_hour_open
+
+    wanted = "SIM-30-HH" if happy_hour_open(db, now) else "SIM-30"
+    if package.code == wanted:
+        return package
+    alt = db.scalar(select(Package).where(Package.code == wanted, Package.is_active.is_(True)))
+    return package if alt is None else alt
 
 
 def _customer(db: Session, customer_id: str) -> Customer:

@@ -222,19 +222,31 @@ def _open_lots(db: Session, customer_id, moment: datetime) -> list[AccountTimeLo
     )
 
 
+def happy_hour_open(db: Session, now: datetime | None = None) -> bool:
+    moment = _utc(now)
+    product = db.scalar(select(TimeProduct).where(TimeProduct.code == "PC-1H", TimeProduct.is_active.is_(True)))
+    if product is None:
+        return False
+    return _in_happy_hour(product, moment)
+
+
 def _price_at(product: TimeProduct, moment: datetime) -> Decimal:
-    local = moment.astimezone(KOLKATA)
+    if _in_happy_hour(product, moment):
+        return rupees(product.happy_hour_price_rupees)
+    return rupees(product.price_rupees)
+
+
+def _in_happy_hour(product: TimeProduct, moment: datetime) -> bool:
     if product.happy_hour_price_rupees is None or not product.happy_hour_days:
-        return rupees(product.price_rupees)
+        return False
+    local = moment.astimezone(KOLKATA)
     days = {int(part) for part in product.happy_hour_days.split(",") if part}
     if local.isoweekday() not in days:
-        return rupees(product.price_rupees)
+        return False
     start = product.happy_hour_start_local or time(11, 0)
     end = product.happy_hour_end_local or time(16, 0)
     clock = local.time()
-    if start <= clock < end:
-        return rupees(product.happy_hour_price_rupees)
-    return rupees(product.price_rupees)
+    return start <= clock < end
 
 
 def _expires_at(product: TimeProduct, moment: datetime) -> datetime:

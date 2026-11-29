@@ -400,14 +400,24 @@ function StartPanel({ token, station, pricing, timeProducts = [], utilisation, o
   const [busy, setBusy] = useState(false)
 
   const plan = useMemo(() => planFor(pricing.plans, station), [pricing.plans, station])
-  const packages = pricing.packages.filter((item) => item.device_type === station.device_type && item.is_active)
+  const packages = pricing.packages.filter(
+    (item) => item.device_type === station.device_type && item.is_active && item.code !== "SIM-30-HH",
+  )
+  const simHappy = (pricing.packages || []).find((item) => item.code === "SIM-30-HH" && item.is_active)
   const usesPackage = mode === "PACKAGE_NOW" || mode === "PACKAGE_LATER"
   const hourlyShown = plan ? shownRate(plan) : ""
+  function packagePrice(item) {
+    if (item && item.code === "SIM-30" && pricing.happy_hour_open && simHappy) {
+      return simHappy.price_rupees
+    }
+    return item ? item.price_rupees : ""
+  }
+  const chosenPackage = packages.find((item) => item.code === packageCode)
   const dueNow =
     mode === "PREPAID" && plan
       ? prepaidDue(hourlyShown, duration, plan.billing_increment_seconds, plan.minimum_duration_seconds)
       : mode === "PACKAGE_NOW"
-        ? packages.find((item) => item.code === packageCode)?.price_rupees || ""
+        ? packagePrice(chosenPackage)
         : "0.00"
 
   useEffect(() => {
@@ -596,7 +606,8 @@ function StartPanel({ token, station, pricing, timeProducts = [], utilisation, o
           <select value={packageCode} onChange={(event) => setPackageCode(event.target.value)}>
             {packages.map((item) => (
               <option key={item.code} value={item.code}>
-                {item.name} · ₹{item.price_rupees}
+                {item.name} · ₹{packagePrice(item)}
+                {item.code === "SIM-30" && pricing.happy_hour_open ? " · happy hour" : ""}
               </option>
             ))}
           </select>

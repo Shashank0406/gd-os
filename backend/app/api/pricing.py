@@ -129,6 +129,8 @@ def get_pricing(
         )
     )
     now = datetime.now(timezone.utc)
+    from app.services.time_ledger import happy_hour_open
+
     priced: list[PricingPlanOut] = []
     for plan in plans:
         item = PricingPlanOut.model_validate(plan)
@@ -142,6 +144,7 @@ def get_pricing(
         packages=packages,
         schedules=[_schedule_out(schedule) for schedule in schedules],
         schedule_count=len(schedules),
+        happy_hour_open=happy_hour_open(db, now),
     )
 
 

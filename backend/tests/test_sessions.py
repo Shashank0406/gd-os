@@ -385,3 +385,37 @@ def test_customer_cannot_start_a_session(db) -> None:
     finally:
         app.dependency_overrides.clear()
     assert denied.status_code == 401
+
+
+def test_sim_thirty_switches_to_happy_hour_in_the_window(db) -> None:
+    seed(db)
+    staff = _cashier(db)
+    customer = make_player(db, "session.simhh", "9876500199")
+    monday_open = datetime(2026, 11, 30, 6, 0, tzinfo=timezone.utc)
+    monday_closed = datetime(2026, 11, 30, 11, 30, tzinfo=timezone.utc)
+    during = start_session(
+        db,
+        station_code="SIM-01",
+        staff=staff,
+        billing_mode=BillingMode.PREPAID,
+        customer_id=str(customer.id),
+        package_code="SIM-30",
+        payment_method=PaymentMethod.CASH,
+        now=monday_open,
+    )
+    assert during.package_code == "SIM-30-HH"
+    assert during.package_price_rupees == Decimal("400.00")
+    end_session(db, session_id=str(during.id), staff=staff, now=monday_open + timedelta(minutes=1))
+    after = start_session(
+        db,
+        station_code="SIM-01",
+        staff=staff,
+        billing_mode=BillingMode.PREPAID,
+        customer_id=str(customer.id),
+        package_code="SIM-30-HH",
+        payment_method=PaymentMethod.UPI,
+        now=monday_closed,
+    )
+    assert after.package_code == "SIM-30"
+    assert after.package_price_rupees == Decimal("600.00")
+    end_session(db, session_id=str(after.id), staff=staff, now=monday_closed + timedelta(minutes=1))

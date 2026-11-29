@@ -140,6 +140,7 @@ def test_pricing_endpoint_reads_the_database(db) -> None:
     assert ps5["hourly_rate_rupees"] == "275.00"
     assert "hourly_rate_paise" not in ps5
     assert body["schedule_count"] == 0
+    assert isinstance(body["happy_hour_open"], bool)
 
 
 def test_station_list_marks_cashier_separately(db) -> None:

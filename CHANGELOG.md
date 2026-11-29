@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.61.0 — Sim 30 min uses happy hour on its own
+
+- Starting SIM-30 during the PC-1H happy-hour window stores SIM-30-HH at ₹400. Outside the window, SIM-30-HH is sold as SIM-30. The floor hides the extra SKU and shows the price in force.
+
 ## 0.60.0 — Office sets PC happy hour
 
 - Super admin sets the PC-1H happy-hour price, days, and Asia/Kolkata window from Office. A cashier cannot. A recharge inside that window uses the happy-hour price; outside it uses the usual price. Remove clears the window.

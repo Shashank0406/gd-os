@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.0 — Floor occupancy and filters
+
+- The floor shows how many billable stations are in session.
+- All, In session, Free, and Attention hide tiles that do not match. Attention is a paused or overtime session.
+- The cashier workstation is not counted in occupancy.
+
 ## 0.35.0 — Find a player on the floor
 
 - The cashier types a name or station code on the floor. Matching tiles stay bright. The rest dim.

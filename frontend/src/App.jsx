@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 
 import { api } from "./api.js"
-import { formatPlayClock, isOvertime, playedSeconds, tileLabel, tileMatches } from "./floorTile.js"
+import { floorOccupancy, formatPlayClock, isOvertime, playedSeconds, tileLabel, tileMatches, tileShown } from "./floorTile.js"
 import { prepaidDue } from "./money.js"
 import { Office } from "./Office.jsx"
 
@@ -23,6 +23,12 @@ const METHODS = [
   ["CASH", "Cash"],
   ["UPI", "UPI"],
   ["CARD", "Card"],
+]
+const FLOOR_FILTERS = [
+  ["all", "All"],
+  ["busy", "In session"],
+  ["free", "Free"],
+  ["attention", "Attention"],
 ]
 
 export function App() {
@@ -111,6 +117,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [screen, setScreen] = useState("floor")
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [floorQuery, setFloorQuery] = useState("")
+  const [floorFilter, setFloorFilter] = useState("all")
 
   async function reload() {
     try {
@@ -169,6 +176,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
 
   const selected = stations.find((station) => station.code === selectedCode) || null
   const active = sessions.find((session) => session.station_code === selectedCode) || null
+  const occupancy = floorOccupancy(stations)
 
   return (
     <main className="desk">
@@ -180,6 +188,11 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             {screen === "floor" && takings ? <p className="takings">{takingsLine(takings)}</p> : null}
             {screen === "floor" && utilisation ? <p className="takings">Used today {formatUse(utilisation.occupied_seconds)}</p> : null}
             {screen === "floor" ? (
+              <p className="takings">
+                In session {occupancy.busy} of {occupancy.total}
+              </p>
+            ) : null}
+            {screen === "floor" ? (
               <label>
                 Find on floor
                 <input
@@ -188,6 +201,20 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
                   placeholder="Name or station"
                 />
               </label>
+            ) : null}
+            {screen === "floor" ? (
+              <div className="choices">
+                {FLOOR_FILTERS.map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={floorFilter === value ? "selected" : "secondary"}
+                    onClick={() => setFloorFilter(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             ) : null}
           </div>
           <div className="choices">
@@ -221,7 +248,9 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
         ) : null}
         {screen === "floor"
           ? GROUPS.map(([deviceType, label]) => {
-          const rows = stations.filter((station) => station.device_type === deviceType)
+          const rows = stations.filter(
+            (station) => station.device_type === deviceType && tileShown(station, sessions, floorFilter, nowMs),
+          )
           if (rows.length === 0) {
             return null
           }
@@ -257,6 +286,10 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
           )
         })
           : null}
+        {screen === "floor" &&
+        stations.filter((station) => tileShown(station, sessions, floorFilter, nowMs)).length === 0 ? (
+          <p>No stations in this view.</p>
+        ) : null}
       </section>
       {screen === "floor" ? (
       <section className="panel">

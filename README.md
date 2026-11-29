@@ -52,6 +52,7 @@ Working now:
 - Floor tiles show the amount still due on an open session
 - That due amount steps with the billing increment as time passes
 - The cashier finds a player or station on the floor by name or code
+- The floor shows occupancy and can filter to in session, free, or attention
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

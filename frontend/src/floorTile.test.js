@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { tileLabel, tileMatches } from "./floorTile.js"
+import { floorOccupancy, tileLabel, tileMatches, tileShown } from "./floorTile.js"
 
 const start = "2026-11-29T11:00:00.000Z"
 const now = Date.parse("2026-11-29T11:05:00.000Z")
@@ -135,4 +135,29 @@ test("the floor finder matches a station code or a player name", () => {
   assert.equal(tileMatches(pc15, sessions, "RAV"), true)
   assert.equal(tileMatches(pc02, sessions, "ravi"), false)
   assert.equal(tileMatches(pc02, sessions, "pc-15"), false)
+})
+
+test("the floor can show occupancy and filter by play", () => {
+  const pc15 = { code: "PC-15", status: "IN_SESSION", is_billable: true }
+  const pc02 = { code: "PC-02", status: "AVAILABLE", is_billable: true }
+  const desk = { code: "CASHIER-01", status: "AVAILABLE", is_billable: false }
+  const paused = {
+    station_code: "PC-15",
+    holder_name: "Ravi",
+    purchased_seconds: 0,
+    paused: true,
+    started_at_utc: start,
+  }
+  const occupancy = floorOccupancy([pc15, pc02, desk])
+  assert.equal(occupancy.busy, 1)
+  assert.equal(occupancy.total, 2)
+  assert.equal(tileShown(pc15, [paused], "all"), true)
+  assert.equal(tileShown(desk, [paused], "all"), true)
+  assert.equal(tileShown(pc15, [paused], "busy"), true)
+  assert.equal(tileShown(pc02, [paused], "busy"), false)
+  assert.equal(tileShown(desk, [paused], "busy"), false)
+  assert.equal(tileShown(pc02, [paused], "free"), true)
+  assert.equal(tileShown(pc15, [paused], "free"), false)
+  assert.equal(tileShown(pc15, [paused], "attention"), true)
+  assert.equal(tileShown(pc02, [paused], "attention"), false)
 })

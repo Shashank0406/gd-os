@@ -59,6 +59,34 @@ export function runningDue(play, nowMs = Date.now()) {
   return play.balance_rupees || ""
 }
 
+export function floorOccupancy(stations) {
+  const billable = stations.filter((station) => station.is_billable)
+  return {
+    busy: billable.filter((station) => station.status === "IN_SESSION").length,
+    total: billable.length,
+  }
+}
+
+export function tileShown(station, sessions, filter, nowMs = Date.now()) {
+  if (!filter || filter === "all") {
+    return true
+  }
+  if (!station.is_billable) {
+    return false
+  }
+  if (filter === "busy") {
+    return station.status === "IN_SESSION"
+  }
+  if (filter === "free") {
+    return station.status === "AVAILABLE"
+  }
+  if (filter === "attention") {
+    const play = sessions.find((item) => item.station_code === station.code)
+    return Boolean(play && (play.paused || isOvertime(play, nowMs)))
+  }
+  return true
+}
+
 export function tileMatches(station, sessions, query) {
   const needle = (query || "").trim().toLowerCase()
   if (!needle) {

@@ -25,7 +25,7 @@ settings = get_settings()
 app = FastAPI(
     title="GD OS",
     summary="Gamers District Operating System",
-    version="0.20.0",
+    version="0.21.0",
 )
 app.include_router(auth_router)
 app.include_router(customers_router)
@@ -72,4 +72,8 @@ if _cashier_static is not None:
 
     @app.get("/", include_in_schema=False)
     def cashier_app() -> FileResponse:
+        return FileResponse(_cashier_static / "index.html")
+
+    @app.get("/play", include_in_schema=False)
+    def play_app() -> FileResponse:
         return FileResponse(_cashier_static / "index.html")

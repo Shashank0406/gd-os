@@ -43,6 +43,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Station override ₹180.00 bills ₹3.00 on that PC only, an open session keeps ₹2.50, cashier and CASHIER-01 are refused | Passed on the Mac, 29 Nov 2026. `pytest`: 60 passed. | `backend/tests/test_office.py` |
 | Office sets PC-15 to ₹180.00, then Use default restores the café default | Passed on the Mac, 29 Nov 2026. Audit showed pricing.override_set PC-15: 180.00, then PC-15 uses the default rate again. Live PC-15 is not left on 180. | `http://localhost:8000` |
 | Office adds a weekday peak then removes it; the floor has no peak form | Passed on the Mac, 29 Nov 2026. PC-15 on the floor showed ₹150.00 / hour and no peak panel. Office listed Weekday peak · 18:00–23:00 · ₹200.00, then Remove left no window. | `http://localhost:8000` |
+| A customer sees only their open session; staff and another customer cannot | Passed on the Mac, 29 Nov 2026. `pytest`: 61 passed. Postpaid on PC-12 showed due ₹2.50. | `backend/tests/test_play.py` |
+| `/play` is a customer sign-in, not the cashier floor | Passed on the Mac, 29 Nov 2026. The page title was GD OS Play, with Username, Password, and Sign in. No station tiles. | `http://localhost:8000/play` |
 
 ## Not run
 

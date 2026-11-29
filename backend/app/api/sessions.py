@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_permission
+from app.api.deps import get_current_customer, require_permission
 from app.db.session import get_db
 from app.models.customer import Customer
 from app.models.enums import BillingMode, PaymentMethod, SessionStatus
@@ -65,6 +65,19 @@ class DueOut(BaseModel):
     amount_paid_rupees: str
     balance_rupees: str
     as_of_local: str
+
+
+class MineOut(BaseModel):
+    station_code: str
+    billing_mode: BillingMode
+    hourly_rate_rupees: str
+    package_code: str | None
+    purchased_seconds: int
+    remaining_seconds: int | None
+    started_at_local: str
+    final_amount_rupees: str
+    amount_paid_rupees: str
+    balance_rupees: str
 
 
 class SessionOut(BaseModel):
@@ -146,6 +159,38 @@ def start(
     return _out(db, play)
 
 
+@router.get("/mine", response_model=MineOut)
+def my_session(
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+) -> MineOut:
+    play = db.scalar(
+        select(PlaySession).where(
+            PlaySession.customer_id == customer.id,
+            PlaySession.status == SessionStatus.ACTIVE,
+        )
+    )
+    if play is None:
+        raise HTTPException(status_code=404, detail="No active session")
+    station = db.get(Station, play.station_id)
+    moment = datetime.now(timezone.utc)
+    elapsed = max(0, int((moment - play.started_at).total_seconds()))
+    remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
+    quote = _due_amounts(db, play, moment)
+    return MineOut(
+        station_code="" if station is None else station.code,
+        billing_mode=play.billing_mode,
+        hourly_rate_rupees=rupees_text(play.hourly_rate_rupees),
+        package_code=play.package_code,
+        purchased_seconds=play.purchased_seconds,
+        remaining_seconds=remaining,
+        started_at_local=_local(play.started_at),
+        final_amount_rupees=quote.final_amount_rupees,
+        amount_paid_rupees=quote.amount_paid_rupees,
+        balance_rupees=quote.balance_rupees,
+    )
+
+
 @router.get("/{session_id}/due", response_model=DueOut)
 def due(
     session_id: uuid.UUID,
@@ -158,6 +203,10 @@ def due(
     if play.status != SessionStatus.ACTIVE:
         raise HTTPException(status_code=409, detail="Session is already closed")
     moment = datetime.now(timezone.utc)
+    return _due_amounts(db, play, moment)
+
+
+def _due_amounts(db: Session, play: PlaySession, moment: datetime) -> DueOut:
     final_amount = amount_due_at(play, moment)
     paid = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == play.id))
     paid_total = rupees(sum(paid, 0))

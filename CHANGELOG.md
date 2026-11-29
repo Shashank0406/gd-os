@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 — Player screen
+
+- A customer signs in at `/play` and sees their open session: station, rate, time left, and the amount due.
+- A walk-in with no password cannot use that screen. A guest session does not appear there.
+- The customer cannot start, extend, or end the session. A staff token cannot read `/sessions/mine`.
+
 ## 0.20.0 — Peak windows in Office
 
 - Super admin adds and removes peak rate windows from Office, not from the floor.

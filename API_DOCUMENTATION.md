@@ -53,6 +53,10 @@ Requires `customers.write`. A cashier registers a walk-in with `display_name` an
 
 Requires `customers.read`. Accepts `9876543210` or `+91 9876543210` and returns the matching customer.
 
+## GET /sessions/mine
+
+Requires a customer token. Returns the customer's open session, the amount due, and prepaid time left when there is a purchased duration. No open session returns `404`. A staff token is rejected. The customer cannot start or end the session from this route.
+
 ## POST /sessions
 
 Requires `sessions.operate`. Starts a session on an available customer station. `CASHIER-01` is rejected. `billing_mode` is `POSTPAID`, `PREPAID`, or `FREE_PLAY`. Prepaid hourly needs `duration_seconds` and a payment method. A package needs `package_code`. If a reservation covers the start time, `reservation_id` is required. The response includes the saved hourly rate and the start time in UTC and Asia/Kolkata.

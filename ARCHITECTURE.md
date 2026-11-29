@@ -17,11 +17,13 @@ CCBoot remains responsible for PXE, disk images, and write-back. GD OS starts af
 ```
 Cashier browser (Windows)  --LAN-->  GD OS API (Docker on the Windows server)
 Admin browser              --LAN-->  GD OS API
-Customer / PC UI           --LAN-->  GD OS API
+Customer / PC UI `/play`   --LAN-->  GD OS API
 Windows agent on PC-01..15 --LAN-->  GD OS API
 GD OS API                  ------->  PostgreSQL (Docker volume)
 CCBoot                     ------->  diskless boot only
 ```
+
+A registered customer opens `/play` on a café browser, signs in with username and password, and sees their open session. Walk-ins without a password cannot use it. Guests do not appear there. Staff still start and end every session.
 
 PS5 consoles and racing simulators have no agent. Staff start and end those sessions from the cashier UI. The software does not power them off.
 

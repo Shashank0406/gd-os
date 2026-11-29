@@ -37,6 +37,7 @@ Working now:
 - An office screen for staff, prices, and the audit log
 - Billing increment and minimum duration, changed from Office for new sessions only
 - Staff accounts can be turned off from Office so they cannot sign in
+- A customer play screen at `/play` shows the open session and the amount due
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.
@@ -59,7 +60,7 @@ docker compose up -d --build
 curl http://localhost:8000/health
 ```
 
-The cashier screen is `http://localhost:8000` after the containers are up. Sign in with the staff username from `.env`.
+The cashier screen is `http://localhost:8000` after the containers are up. Sign in with the staff username from `.env`. The player screen is `http://localhost:8000/play`.
 
 Windows production steps are in [DEPLOYMENT.md](DEPLOYMENT.md).
 

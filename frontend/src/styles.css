@@ -81,11 +81,18 @@ label {
   border-radius: 16px;
 }
 
-.login form {
+.login form,
+.play .stack {
   width: min(420px, 100%);
   padding: 1.5rem;
   display: grid;
   gap: 0.9rem;
+}
+
+.play .stack {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
 }
 
 .desk {

@@ -189,9 +189,8 @@ function StationPlay({ pair, kiosk }) {
     }
   }
 
-  const preview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "shell"
-  const remaining = preview ? 3723 : (view?.remaining_seconds ?? 0)
-  const loggedIn = preview || (Boolean(token) && Boolean(view?.player_logged_in))
+  const remaining = view?.remaining_seconds ?? 0
+  const loggedIn = Boolean(token) && Boolean(view?.player_logged_in)
   const needsRecharge = loggedIn && remaining <= 0
   const canPlay = loggedIn && remaining > 0
   const tiles = tilesFor(nav, catalog, nav === "home" ? "" : query)
@@ -240,7 +239,7 @@ function StationPlay({ pair, kiosk }) {
               <h1>{headingFor(nav)}</h1>
               <div className="leap-account">
                 <p className="leap-clock">{formatClock(remaining)}</p>
-                <p>{preview ? "Preview" : name}</p>
+                <p>{name}</p>
                 <button className="secondary" type="button" onClick={signOut}>
                   Sign out
                 </button>

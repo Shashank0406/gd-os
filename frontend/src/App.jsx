@@ -127,8 +127,6 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [receipt, setReceipt] = useState(null)
   const [takings, setTakings] = useState(null)
   const [utilisation, setUtilisation] = useState(null)
-  const [reservations, setReservations] = useState([])
-  const [memberships, setMemberships] = useState([])
   const [timeProducts, setTimeProducts] = useState([])
   const [role, setRole] = useState("")
   const [screen, setScreen] = useState("floor")
@@ -139,12 +137,11 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
 
   async function reload() {
     try {
-      const [nextStations, nextSessions, nextPricing, nextTakings, nextReservations, nextUse, nextTime] = await Promise.all([
+      const [nextStations, nextSessions, nextPricing, nextTakings, nextUse, nextTime] = await Promise.all([
         api("/stations", { token }),
         api("/sessions/active", { token }),
         api("/pricing", { token }),
         api("/reports/takings", { token }),
-        api("/reservations", { token }),
         api("/reports/utilisation", { token }),
         api("/time-products", { token }),
       ])
@@ -152,7 +149,6 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
       setSessions(nextSessions)
       setPricing({ ...nextPricing, time_products: nextTime })
       setTakings(nextTakings)
-      setReservations(nextReservations)
       setUtilisation(nextUse)
       setTimeProducts(nextTime)
       setError("")
@@ -288,7 +284,6 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             role={role}
             staffName={staffName}
             pricing={pricing}
-            memberships={[]}
             stations={stations}
             onReload={reload}
             onUnauthorized={onUnauthorized}
@@ -361,7 +356,6 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             station={selected}
             pricing={pricing}
             timeProducts={timeProducts}
-            reservations={reservations.filter((item) => item.station_code === selected.code)}
             onStarted={reload}
             onUnauthorized={onUnauthorized}
             onNotice={setNotice}
@@ -390,7 +384,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   )
 }
 
-function StartPanel({ token, station, pricing, timeProducts = [], reservations, utilisation, onStarted, onUnauthorized, onNotice }) {
+function StartPanel({ token, station, pricing, timeProducts = [], utilisation, onStarted, onUnauthorized, onNotice }) {
   const [who, setWho] = useState("customer")
   const [guestLabel, setGuestLabel] = useState("")
   const [lookup, setLookup] = useState("")
@@ -404,13 +398,10 @@ function StartPanel({ token, station, pricing, timeProducts = [], reservations, 
   const [method, setMethod] = useState("CASH")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  const [holdName, setHoldName] = useState("")
-  const [topUpAmount, setTopUpAmount] = useState("100.00")
 
   const plan = useMemo(() => planFor(pricing.plans, station), [pricing.plans, station])
   const packages = pricing.packages.filter((item) => item.device_type === station.device_type && item.is_active)
   const usesPackage = mode === "PACKAGE_NOW" || mode === "PACKAGE_LATER"
-  const memberRate = ""
   const hourlyShown = plan ? shownRate(plan) : ""
   const dueNow =
     mode === "PREPAID" && plan
@@ -474,38 +465,6 @@ function StartPanel({ token, station, pricing, timeProducts = [], reservations, 
     }
   }
 
-  async function sellMembership() {
-    setBusy(true)
-    setError("")
-    try {
-      const sold = await api(`/customers/${customer.id}/memberships`, {
-        method: "POST",
-        token,
-        body: { plan_code: memberPlan.code, payment_method: method },
-      })
-      setCustomer({
-        ...customer,
-        membership_name: sold.plan_name,
-        membership_ends_at_utc: sold.ends_at_utc,
-        membership_pc_hourly_rate_rupees: customer.membership_pc_hourly_rate_rupees || sold.pc_hourly_rate_rupees,
-        membership_ps5_hourly_rate_rupees: customer.membership_ps5_hourly_rate_rupees || sold.ps5_hourly_rate_rupees,
-        membership_sim_hourly_rate_rupees: customer.membership_sim_hourly_rate_rupees || sold.sim_hourly_rate_rupees,
-      })
-      onNotice(
-        `${customer.membership_name ? "Renewed" : "Sold"} ${sold.plan_name} to ${customer.display_name} for ₹${sold.price_rupees}.`,
-      )
-      await onStarted()
-    } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-      } else {
-        setError(err.message)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function rechargeTime() {
     setBusy(true)
     setError("")
@@ -520,29 +479,6 @@ function StartPanel({ token, station, pricing, timeProducts = [], reservations, 
         pc_time_remaining_seconds: (customer.pc_time_remaining_seconds || 0) + sold.seconds_remaining,
       })
       onNotice(`Recharged ${sold.product_code} for ${customer.display_name} · ₹${sold.amount_rupees}.`)
-      await onStarted()
-    } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-      } else {
-        setError(err.message)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function topUpWallet() {
-    setBusy(true)
-    setError("")
-    try {
-      const updated = await api(`/customers/${customer.id}/wallet`, {
-        method: "POST",
-        token,
-        body: { amount_rupees: topUpAmount, payment_method: method === "WALLET" ? "CASH" : method },
-      })
-      setCustomer({ ...customer, wallet_balance_rupees: updated.wallet_balance_rupees })
-      onNotice(`Wallet for ${customer.display_name} is ₹${updated.wallet_balance_rupees}.`)
       await onStarted()
     } catch (err) {
       if (err.status === 401) {
@@ -574,10 +510,6 @@ function StartPanel({ token, station, pricing, timeProducts = [], reservations, 
     if (mode === "PREPAID") {
       body.duration_seconds = duration
     }
-    const held = coveringReservation(reservations)
-    if (held) {
-      body.reservation_id = held.id
-    }
     try {
       const started = await api("/sessions", { method: "POST", token, body })
       onNotice(`${station.code} started. Paid ₹${started.amount_paid_rupees}. Rate ₹${started.hourly_rate_rupees}/hour.`)
@@ -593,54 +525,6 @@ function StartPanel({ token, station, pricing, timeProducts = [], reservations, 
     }
   }
 
-  async function reserveNow() {
-    setBusy(true)
-    setError("")
-    try {
-      const booked = await api("/reservations", {
-        method: "POST",
-        token,
-        body: {
-          station_code: station.code,
-          guest_label: holdName,
-          starts_at: new Date().toISOString(),
-          duration_seconds: 1800,
-        },
-      })
-      onNotice(`${station.code} reserved for ${booked.holder_name} until ${booked.ends_at_local}.`)
-      setHoldName("")
-      await onStarted()
-    } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-      } else {
-        setError(err.message)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function cancelHold(reservation) {
-    setBusy(true)
-    setError("")
-    try {
-      await api(`/reservations/${reservation.id}/cancel`, { method: "POST", token })
-      onNotice(`${station.code} reservation for ${reservation.holder_name} cancelled.`)
-      await onStarted()
-    } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-      } else {
-        setError(err.message)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const held = coveringReservation(reservations)
-
   return (
     <form className="stack" onSubmit={start}>
       <div>
@@ -648,27 +532,10 @@ function StartPanel({ token, station, pricing, timeProducts = [], reservations, 
         <h2>Start session</h2>
         <p>
           {hourlyShown ? `₹${hourlyShown} / hour` : "No hourly price"}
-          {customer?.membership_name && memberRate ? ` · ${customer.membership_name}` : ""}
-          {plan?.effective_label && !customer?.membership_name ? ` · ${plan.effective_label}` : ""}
+          {plan?.effective_label ? ` · ${plan.effective_label}` : ""}
         </p>
         <p>Used today {formatUse(usedSeconds(utilisation, station.code))}</p>
-        {held ? <p>Reserved now for {held.holder_name}.</p> : null}
       </div>
-      <label>
-        Hold for
-        <input value={holdName} onChange={(event) => setHoldName(event.target.value)} />
-      </label>
-      <button className="secondary" type="button" onClick={reserveNow} disabled={busy || !holdName.trim()}>
-        Reserve 30 min from now
-      </button>
-      {reservations.map((reservation) => (
-        <p key={reservation.id}>
-          {reservation.holder_name} · {reservation.starts_at_local.slice(11, 16)}–{reservation.ends_at_local.slice(11, 16)}{" "}
-          <button className="secondary" type="button" onClick={() => cancelHold(reservation)} disabled={busy}>
-            Cancel
-          </button>
-        </p>
-      ))}
       <label>
         Mobile, name, or username
         <input value={lookup} onChange={(event) => setLookup(event.target.value)} />
@@ -1239,11 +1106,6 @@ function MethodPicker({ method, onChange, wallet }) {
       ))}
     </div>
   )
-}
-
-function coveringReservation(reservations) {
-  const now = Date.now()
-  return reservations.find((item) => Date.parse(item.starts_at_utc) <= now && now < Date.parse(item.ends_at_utc))
 }
 
 function usedSeconds(utilisation, stationCode) {

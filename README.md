@@ -28,7 +28,7 @@ Working now:
 - PC pairing and a heartbeat that returns lock or unlock from the server
 - Daily takings in rupees, using the Asia/Kolkata day, on the cashier floor
 - Database backup and a confirmed restore that leaves the Docker volume in place
-- Station reservations that cannot overlap, shown on the cashier floor
+- Desk recharge in cash, UPI, or card (no Stripe, no public booking portal, no membership perks)
 - A receipt for each closed session, shown after payment
 - Maintenance and disabled stations, which stay out of play until a manager returns them
 - A Windows PC agent that covers the desktop when the server says lock, and hides that cover when a session is active

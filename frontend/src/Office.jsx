@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
 
-export function Office({ token, role, staffName, pricing, memberships, stations, onReload, onUnauthorized }) {
+export function Office({ token, role, staffName, pricing, stations, onReload, onUnauthorized }) {
   const canWriteStaff = role === "SUPER_ADMIN"
   const canWritePrice = role === "SUPER_ADMIN"
   const canPair = role === "SUPER_ADMIN" || role === "MANAGER"
@@ -40,7 +40,6 @@ export function Office({ token, role, staffName, pricing, memberships, stations,
       <Prices
         token={token}
         pricing={pricing}
-        memberships={memberships}
         stations={stations}
         canWrite={canWritePrice}
         onReload={async () => {
@@ -78,7 +77,7 @@ export function Office({ token, role, staffName, pricing, memberships, stations,
   )
 }
 
-function Prices({ token, pricing, memberships, stations, canWrite, onReload, onUnauthorized, onNotice, onError }) {
+function Prices({ token, pricing, stations, canWrite, onReload, onUnauthorized, onNotice, onError }) {
   const plans = (pricing.plans || []).filter((plan) => !plan.station_id)
   const packages = (pricing.packages || []).filter((item) => item.is_active)
   const billable = (stations || []).filter((station) => station.is_billable)
@@ -171,83 +170,6 @@ function Prices({ token, pricing, memberships, stations, canWrite, onReload, onU
         />
       ))}
     </div>
-  )
-}
-
-function MembershipRow({ plan, canWrite, onSave }) {
-  const [price, setPrice] = useState(plan.price_rupees)
-  const [pcRate, setPcRate] = useState(plan.pc_hourly_rate_rupees)
-  const [ps5Rate, setPs5Rate] = useState(plan.ps5_hourly_rate_rupees)
-  const [simRate, setSimRate] = useState(plan.sim_hourly_rate_rupees)
-  const [days, setDays] = useState(String(plan.duration_days))
-  const [busy, setBusy] = useState(false)
-  const unchanged =
-    price === plan.price_rupees &&
-    pcRate === plan.pc_hourly_rate_rupees &&
-    ps5Rate === plan.ps5_hourly_rate_rupees &&
-    simRate === plan.sim_hourly_rate_rupees &&
-    days === String(plan.duration_days)
-
-  useEffect(() => {
-    setPrice(plan.price_rupees)
-    setPcRate(plan.pc_hourly_rate_rupees)
-    setPs5Rate(plan.ps5_hourly_rate_rupees)
-    setSimRate(plan.sim_hourly_rate_rupees)
-    setDays(String(plan.duration_days))
-  }, [
-    plan.id,
-    plan.price_rupees,
-    plan.pc_hourly_rate_rupees,
-    plan.ps5_hourly_rate_rupees,
-    plan.sim_hourly_rate_rupees,
-    plan.duration_days,
-  ])
-
-  async function submit(event) {
-    event.preventDefault()
-    setBusy(true)
-    try {
-      await onSave({
-        price_rupees: price,
-        pc_hourly_rate_rupees: pcRate,
-        ps5_hourly_rate_rupees: ps5Rate,
-        sim_hourly_rate_rupees: simRate,
-        duration_days: Number(days),
-      })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form className="membership-row" onSubmit={submit}>
-      <strong>{plan.name}</strong>
-      <label>
-        Days
-        <input value={days} onChange={(event) => setDays(event.target.value)} disabled={!canWrite || busy} />
-      </label>
-      <label>
-        ₹ sale
-        <input value={price} onChange={(event) => setPrice(event.target.value)} disabled={!canWrite || busy} />
-      </label>
-      <label>
-        PC ₹ / hour
-        <input value={pcRate} onChange={(event) => setPcRate(event.target.value)} disabled={!canWrite || busy} />
-      </label>
-      <label>
-        PS5 ₹ / hour
-        <input value={ps5Rate} onChange={(event) => setPs5Rate(event.target.value)} disabled={!canWrite || busy} />
-      </label>
-      <label>
-        Sim ₹ / hour
-        <input value={simRate} onChange={(event) => setSimRate(event.target.value)} disabled={!canWrite || busy} />
-      </label>
-      {canWrite ? (
-        <button type="submit" disabled={busy || unchanged}>
-          Save
-        </button>
-      ) : null}
-    </form>
   )
 }
 

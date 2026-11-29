@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.54.0 — Basic café after CCBoot
+
+- The café product is CCBoot boot, then the GD client (sign-in, games, apps), plus desk recharge in cash, UPI, or card.
+- Stripe, a public booking portal, and membership perks are out of scope. The floor no longer offers a 30-minute hold or a membership sale.
+
 ## 0.53.0 — Native Windows play client
 
 - After CCBoot, `gdos-agent.exe` is the play software on the PC. It is a fullscreen Gamers District client (sign-in, then Home / Games / Apps), not Chrome or Edge.

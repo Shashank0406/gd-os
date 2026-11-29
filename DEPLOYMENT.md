@@ -62,7 +62,7 @@ cd agent/windows
 dotnet publish GdOs.Agent/GdOs.Agent.csproj -c Release -r win-x64 --self-contained -o /tmp/gdos-agent-win
 ```
 
-That writes `gdos-agent.exe`. It belongs in the player session, started at sign-in. A Windows service cannot cover the desktop the player sees. The published program was built on this Mac. It has not been run on a diskless PC, so the cover is not claimed to work yet.
+That writes `gdos-agent.exe`. It belongs in the player session, started at sign-in. After the first successful heartbeat it opens `/play` in the default browser. A Windows service cannot cover the desktop the player sees. The published program was built on this Mac. It has not been run on a diskless PC, so the cover is not claimed to work yet.
 
 ## Not verified from this Mac
 

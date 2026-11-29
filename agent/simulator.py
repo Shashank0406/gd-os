@@ -31,7 +31,9 @@ def main() -> int:
         detail = exc.read().decode()
         print(detail or exc.reason, file=sys.stderr)
         return 1
+    play = f"{args.base.rstrip('/')}/play?mac={args.mac}&hardware={args.hardware}"
     print(f"{body['station_code']} {body['desired']}")
+    print(play)
     return 0
 
 

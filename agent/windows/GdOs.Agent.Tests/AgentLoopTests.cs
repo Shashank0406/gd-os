@@ -12,36 +12,67 @@ public sealed class AgentLoopTests
     public async Task Unlock_is_applied_only_when_the_server_says_so()
     {
         var guard = new RecordingGuard();
-        var loop = new AgentLoop(new FakeHeartbeat("PC-01", "UNLOCK"), guard);
+        var play = new RecordingPlay();
+        var loop = new AgentLoop(new FakeHeartbeat("PC-01", "UNLOCK"), guard, play, "http://127.0.0.1:8000");
 
         var tick = await loop.TickAsync("aa:bb:cc:dd:ee:11", "hardware", CancellationToken.None);
 
         Assert.Equal("PC-01", tick.StationCode);
         Assert.Equal("UNLOCK", tick.Desired);
         Assert.Equal(new[] { "UNLOCK" }, guard.Actions);
+        Assert.Equal(new[] { "http://127.0.0.1:8000/play?mac=aa%3Abb%3Acc%3Add%3Aee%3A11&hardware=hardware" }, play.Urls);
     }
 
     [Fact]
     public async Task A_failed_heartbeat_covers_the_desktop()
     {
         var guard = new RecordingGuard();
-        var loop = new AgentLoop(new BrokenHeartbeat(), guard);
+        var play = new RecordingPlay();
+        var loop = new AgentLoop(new BrokenHeartbeat(), guard, play, "http://127.0.0.1:8000");
 
         await Assert.ThrowsAsync<HttpRequestException>(() => loop.TickAsync("aa", "hardware", CancellationToken.None));
 
         Assert.Equal(new[] { "LOCK" }, guard.Actions);
+        Assert.Empty(play.Urls);
     }
 
     [Fact]
     public async Task An_unknown_action_covers_the_desktop()
     {
         var guard = new RecordingGuard();
-        var loop = new AgentLoop(new FakeHeartbeat("PC-01", "OPEN"), guard);
+        var play = new RecordingPlay();
+        var loop = new AgentLoop(new FakeHeartbeat("PC-01", "OPEN"), guard, play, "http://127.0.0.1:8000");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => loop.TickAsync("aa", "hardware", CancellationToken.None));
 
         Assert.Equal("The server returned an unknown action.", error.Message);
         Assert.Equal(new[] { "LOCK" }, guard.Actions);
+        Assert.Empty(play.Urls);
+    }
+
+    [Fact]
+    public async Task A_later_tick_does_not_open_play_again()
+    {
+        var guard = new RecordingGuard();
+        var play = new RecordingPlay();
+        var loop = new AgentLoop(new FakeHeartbeat("PC-01", "LOCK"), guard, play, "http://192.168.1.10:8000/");
+
+        await loop.TickAsync("aa:bb:cc:dd:ee:11", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", CancellationToken.None);
+        await loop.TickAsync("aa:bb:cc:dd:ee:11", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", CancellationToken.None);
+
+        Assert.Equal(
+            new[] { "http://192.168.1.10:8000/play?mac=aa%3Abb%3Acc%3Add%3Aee%3A11&hardware=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+            play.Urls);
+    }
+
+    [Fact]
+    public void The_play_url_uses_the_same_query_as_office()
+    {
+        var url = PlayUrl.For("http://127.0.0.1:8000/", "aa:bb:cc:dd:ee:11", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+
+        Assert.Equal(
+            "http://127.0.0.1:8000/play?mac=aa%3Abb%3Acc%3Add%3Aee%3A11&hardware=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            url);
     }
 
     [Fact]
@@ -99,6 +130,16 @@ public sealed class AgentLoopTests
         var port = ((IPEndPoint)tcp.LocalEndpoint).Port;
         tcp.Stop();
         return port;
+    }
+
+    private sealed class RecordingPlay : IPlayScreen
+    {
+        public List<string> Urls { get; } = new();
+
+        public void EnsureOpen(string url)
+        {
+            Urls.Add(url);
+        }
     }
 
     private sealed class RecordingGuard : ISessionGuard

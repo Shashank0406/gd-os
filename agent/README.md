@@ -10,7 +10,7 @@ python3 agent/simulator.py --mac aa:bb:cc:dd:ee:01 --hardware 11111111-1111-4111
 
 The simulator does not cover a Windows desktop.
 
-`agent/windows` is the .NET 8 agent. It posts the same heartbeat. On Windows, `LOCK` shows a fullscreen cover in the player session and `UNLOCK` hides it. The agent does not call the Windows lock screen, because it cannot dismiss that screen when a session starts. A failed heartbeat, or an action other than `LOCK` or `UNLOCK`, keeps the cover up. On this Mac the same program only prints the action.
+`agent/windows` is the .NET 8 agent. It posts the same heartbeat. After the first successful heartbeat it opens `/play` with that MAC address and hardware id. On Windows, `LOCK` shows a fullscreen cover in the player session and `UNLOCK` hides it. The agent does not call the Windows lock screen, because it cannot dismiss that screen when a session starts. A failed heartbeat, or an action other than `LOCK` or `UNLOCK`, keeps the cover up and does not open play. On this Mac the same program prints the action and the play URL. It does not open a browser.
 
 It needs the .NET 8 SDK. This machine's older `dotnet` on `PATH` is SDK 7, so use a .NET 8 install:
 

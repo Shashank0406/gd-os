@@ -12,7 +12,7 @@ var (mac, hardware) = MachineIdentity.Resolve(
     Environment.GetEnvironmentVariable("GD_OS_AGENT_HARDWARE"));
 
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-var loop = new AgentLoop(new HttpHeartbeatClient(http, baseUrl), Guard());
+var loop = new AgentLoop(new HttpHeartbeatClient(http, baseUrl), Guard(), PlayScreen(), baseUrl);
 if (once)
 {
     try
@@ -63,4 +63,9 @@ return 0;
 static ISessionGuard Guard()
 {
     return OperatingSystem.IsWindows() ? new WindowsSessionGuard() : new ConsoleGuard();
+}
+
+static IPlayScreen PlayScreen()
+{
+    return OperatingSystem.IsWindows() ? new BrowserPlayScreen() : new ConsolePlayScreen();
 }

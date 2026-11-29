@@ -48,6 +48,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Station play waits, then shows a guest session, then waits again | Passed on the Mac, 29 Nov 2026. `pytest`: 62 passed. PC-01 showed Waiting, then Play guest ₹2.50 pay at the end, then Waiting after cash close. | `http://localhost:8000/play` and `backend/tests/test_play.py` |
 | GET /stations returns the paired MAC on PC-01, cashier cannot pair | Passed on the Mac, 29 Nov 2026. `pytest`: 62 passed. | `backend/tests/test_agent.py` |
 | Office lists PC-01 as paired with a Play link, and PC-02 as no agent | Passed on the Mac, 29 Nov 2026. PC agents showed PC-01 · lock with Play, and PC-02 · no agent. Live pairing was not changed. | `http://localhost:8000` |
+| Agent opens play once after a successful heartbeat, not after a failed one | Passed on the Mac, 29 Nov 2026. `dotnet test`: 7 passed. | `agent/windows` |
+| One live heartbeat prints the play URL and PC-01 LOCK | Passed on the Mac, 29 Nov 2026. The Mac run printed the `/play` URL, then `PC-01 LOCK`. It did not open a browser. Live pairing was not changed. | `dotnet run --project GdOs.Agent -- --once` |
 
 ## Not run
 

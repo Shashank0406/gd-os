@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0 — Agent opens play
+
+- After the first successful heartbeat, the Windows agent opens `/play` with the same MAC address and hardware id used to pair that PC.
+- A later heartbeat does not open another window. A failed heartbeat, or an unknown action, does not open play.
+- On this Mac the agent prints that URL and does not open a browser.
+
 ## 0.23.0 — Pair PCs from Office
 
 - A manager or super admin pairs a gaming PC from Office with its MAC address and hardware id.

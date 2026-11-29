@@ -40,6 +40,7 @@ Working now:
 - A customer play screen at `/play` shows the open session and the amount due
 - A paired PC play view follows the cashier session, including guests
 - A manager pairs a gaming PC from Office and gets the play link for that station
+- The Windows agent opens that play screen after the first successful heartbeat
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

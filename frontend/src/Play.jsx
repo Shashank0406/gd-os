@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
-import { formatRemain, fromApi, headingFor, tilesFor, WARNINGS } from "./playCatalog.js"
+import { formatClock, formatRemain, fromApi, headingFor, nextTimeWarning, tilesFor, WARNINGS } from "./playCatalog.js"
 import { pairFromLocation } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
@@ -96,6 +96,7 @@ function StationPlay({ pair, kiosk }) {
   const [name, setName] = useState(() => sessionStorage.getItem(NAME_KEY) || "")
   const [view, setView] = useState(null)
   const [nav, setNav] = useState("home")
+  const [query, setQuery] = useState("")
   const [warning, setWarning] = useState("")
   const [seen, setSeen] = useState(() => new Set())
   const [error, setError] = useState("")
@@ -141,19 +142,10 @@ function StationPlay({ pair, kiosk }) {
   }, [kiosk])
 
   useEffect(() => {
-    const left = view?.remaining_seconds
-    if (!view?.clock_started || left == null) {
-      return
-    }
-    for (const mark of WARNINGS) {
-      if (left <= mark && left > 0 && !seen.has(mark)) {
-        setSeen(new Set(seen).add(mark))
-        setWarning(`${formatRemain(mark)} left`)
-        break
-      }
-    }
-    if (left > Math.max(...WARNINGS)) {
-      setSeen(new Set())
+    const next = nextTimeWarning(view?.remaining_seconds, Boolean(view?.clock_started), seen)
+    setSeen(new Set(next.seen))
+    if (next.replace) {
+      setWarning(next.text)
     }
   }, [view?.remaining_seconds, view?.clock_started])
 
@@ -197,11 +189,14 @@ function StationPlay({ pair, kiosk }) {
     }
   }
 
-  const remaining = view?.remaining_seconds ?? 0
-  const loggedIn = Boolean(token) && Boolean(view?.player_logged_in)
+  const preview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "shell"
+  const remaining = preview ? 3723 : (view?.remaining_seconds ?? 0)
+  const loggedIn = preview || (Boolean(token) && Boolean(view?.player_logged_in))
   const needsRecharge = loggedIn && remaining <= 0
   const canPlay = loggedIn && remaining > 0
-  const tiles = tilesFor(nav, catalog)
+  const tiles = tilesFor(nav, catalog, nav === "home" ? "" : query)
+  const games = tilesFor("games", catalog)
+  const apps = tilesFor("apps", catalog)
 
   return (
     <main className="client-shell">
@@ -219,43 +214,58 @@ function StationPlay({ pair, kiosk }) {
           <p className="client-station">{view?.station_code || "PC"}</p>
         </section>
       ) : (
-        <div className="client-home">
-          <aside className="client-nav">
+        <div className="leap">
+          <aside className="leap-rail">
             <BrandMark compact />
-            <button type="button" className={nav === "home" ? "selected" : "secondary"} onClick={() => setNav("home")}>
-              Home
-            </button>
-            <button type="button" className={nav === "games" ? "selected" : "secondary"} onClick={() => setNav("games")}>
-              Games
-            </button>
-            <button type="button" className={nav === "apps" ? "selected" : "secondary"} onClick={() => setNav("apps")}>
-              Apps
-            </button>
+            <nav>
+              {NAV.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={nav === item.id ? "active" : ""}
+                  onClick={() => {
+                    setNav(item.id)
+                    setQuery("")
+                  }}
+                >
+                  <RailIcon name={item.id} />
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+            <p className="leap-rail-station">{view?.station_code || "PC"}</p>
           </aside>
-          <section className="client-main">
-            <header className="client-top">
-              <div>
-                <p className="eyebrow">{view?.station_code}</p>
-                <h1>{headingFor(nav)}</h1>
-              </div>
-              <div className="client-user">
-                <p className="money">{formatRemain(remaining)}</p>
-                <p>{name}</p>
+          <section className="leap-stage">
+            <header className="leap-bar">
+              <h1>{headingFor(nav)}</h1>
+              <div className="leap-account">
+                <p className="leap-clock">{formatClock(remaining)}</p>
+                <p>{preview ? "Preview" : name}</p>
                 <button className="secondary" type="button" onClick={signOut}>
                   Sign out
                 </button>
               </div>
             </header>
-            {warning ? <p className="client-warn">{warning} remaining. Recharge at the desk to keep playing.</p> : null}
-            {canPlay ? (
-              <div className="client-grid">
-                {tiles.map((item) => (
-                  <button key={item.id} type="button" className="client-tile" onClick={() => launch(item.id)}>
-                    <span>{item.name}</span>
-                    {item.blurb ? <small>{item.blurb}</small> : null}
-                  </button>
-                ))}
-              </div>
+            {warning ? <p className="client-warn">{warning}</p> : null}
+            {canPlay && nav === "home" ? (
+              <HomeBoard games={games} apps={apps} onLaunch={launch} />
+            ) : null}
+            {canPlay && nav !== "home" ? (
+              <>
+                <label className="leap-search">
+                  Search {headingFor(nav).toLowerCase()}
+                  <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Find a ${nav === "apps" ? "app" : "game"}`} />
+                </label>
+                {tiles.length ? (
+                  <div className="leap-grid">
+                    {tiles.map((item) => (
+                      <Poster key={item.id} item={item} onLaunch={launch} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="leap-empty">Nothing matches that search.</p>
+                )}
+              </>
             ) : null}
             {view?.launched_app ? <p className="takings">Starting {view.launched_app}</p> : null}
             {error ? <p className="error">{error}</p> : null}
@@ -263,6 +273,84 @@ function StationPlay({ pair, kiosk }) {
         </div>
       )}
     </main>
+  )
+}
+
+const NAV = [
+  { id: "home", label: "Home" },
+  { id: "games", label: "Games" },
+  { id: "apps", label: "Apps" },
+]
+
+function HomeBoard({ games, apps, onLaunch }) {
+  const featured = games[0]
+  return (
+    <div className="leap-home">
+      {featured ? (
+        <button type="button" className="leap-hero" style={{ "--cover": coverFor(featured.id) }} onClick={() => onLaunch(featured.id)}>
+          <PosterFace item={featured} hero />
+          <span>
+            <small>Play</small>
+            <strong>{featured.name}</strong>
+          </span>
+        </button>
+      ) : null}
+      <Shelf title="Apps" items={apps} onLaunch={onLaunch} />
+      <Shelf title="Games" items={games} onLaunch={onLaunch} />
+    </div>
+  )
+}
+
+function Shelf({ title, items, onLaunch }) {
+  if (!items.length) {
+    return null
+  }
+  return (
+    <section>
+      <h2>{title}</h2>
+      <div className="leap-row">
+        {items.map((item) => (
+          <Poster key={item.id} item={item} onLaunch={onLaunch} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Poster({ item, onLaunch }) {
+  return (
+    <button type="button" className="leap-card" onClick={() => onLaunch(item.id)}>
+      <PosterFace item={item} />
+      <strong>{item.name}</strong>
+      {item.blurb ? <small>{item.blurb}</small> : null}
+    </button>
+  )
+}
+
+function PosterFace({ item, hero = false }) {
+  return (
+    <span className={hero ? "leap-face hero" : "leap-face"} style={{ "--cover": coverFor(item.id) }} aria-hidden="true">
+      {item.name.slice(0, 1)}
+    </span>
+  )
+}
+
+function coverFor(id) {
+  const hues = ["#1d4ed8", "#7c3aed", "#0f766e", "#b45309", "#be123c", "#0369a1"]
+  const index = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % hues.length
+  return hues[index]
+}
+
+function RailIcon({ name }) {
+  const paths = {
+    home: "M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z",
+    games: "M7 8h10a4 4 0 0 1 4 4v1a4 4 0 0 1-4 4h-1l-2 2h-4l-2-2H7a4 4 0 0 1-4-4v-1a4 4 0 0 1 4-4zm0 3v2H5v2h2v2h2v-2h2v-2H9v-2zm8.5 1.2a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm2.6 2.2a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z",
+    apps: "M5 5h6v6H5zm8 0h6v6h-6zM5 13h6v6H5zm8 0h6v6h-6z",
+  }
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d={paths[name]} fill="currentColor" />
+    </svg>
   )
 }
 
@@ -316,4 +404,4 @@ function ClientLogin({ station, onSuccess, error }) {
   )
 }
 
-export { formatRemain, tilesFor, WARNINGS }
+export { formatClock, formatRemain, tilesFor, WARNINGS }

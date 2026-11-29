@@ -62,6 +62,8 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private string? _error;
         private bool _busy;
         private IReadOnlyList<PlayTile> _catalog = Array.Empty<PlayTile>();
+        private HashSet<int> _warningSeen = new();
+        private string? _warning;
 
         private PlayWindow(PlayIdentity pc)
         {
@@ -219,6 +221,12 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 var remain = PlayCatalog.FormatRemain(state.RemainingSeconds);
                 Native.TextOut(dc, width - 280, 28, remain, remain.Length);
                 Native.TextOut(dc, width - 280, 52, state.PlayerName, state.PlayerName.Length);
+                if (!string.IsNullOrWhiteSpace(_warning))
+                {
+                    Native.SetTextColor(dc, 0x0055AAFF);
+                    Native.TextOut(dc, 200, 60, _warning, _warning.Length);
+                    Native.SetTextColor(dc, 0x00FBF6F3);
+                }
             }
             Native.TextOut(dc, width / 2 - 20, height - 48, state.Station, state.Station.Length);
             if (!string.IsNullOrWhiteSpace(state.Error))
@@ -368,6 +376,12 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private void Layout()
         {
             var state = Current();
+            var tick = PlayCatalog.NextTimeWarning(state.RemainingSeconds, state.Screen == "home", _warningSeen);
+            _warningSeen = new HashSet<int>(tick.Seen);
+            if (tick.Replace)
+            {
+                _warning = tick.Text;
+            }
             var login = state.Screen == "login";
             var home = state.Screen == "home";
             Show(_user, login);

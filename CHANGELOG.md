@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.59.0 — Play warns before PC time runs out
+
+- Home shows a desk recharge warning at 15, 10, 5, and 1 minute left. A recharge above 15 minutes clears it. The Windows client uses the same marks as `/play`.
+- `/play` home uses a sidebar and posters for games and apps. Café PCs still use the native client, not this browser layout.
+
 ## 0.58.0 — Office manages play-home tiles
 
 - Super admin can add, edit, or hide Home / Games / Apps tiles in Office. A new Steam title does not need a code deploy. Hidden tiles stay in the catalog so old launches still resolve.

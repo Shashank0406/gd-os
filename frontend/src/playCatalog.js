@@ -26,15 +26,15 @@ export function fromApi(rows) {
   }))
 }
 
-export function tilesFor(nav, catalog) {
+export function tilesFor(nav, catalog, query = "") {
   const items = catalog && catalog.length ? catalog : HOME
-  if (nav === "apps") {
-    return items.filter((item) => item.group === "apps")
+  const scoped =
+    nav === "apps" ? items.filter((item) => item.group === "apps") : nav === "games" ? items.filter((item) => item.group === "games") : items
+  const needle = query.trim().toLowerCase()
+  if (!needle) {
+    return scoped
   }
-  if (nav === "games") {
-    return items.filter((item) => item.group === "games")
-  }
-  return items
+  return scoped.filter((item) => `${item.name} ${item.blurb || ""}`.toLowerCase().includes(needle))
 }
 
 export function headingFor(nav) {
@@ -56,4 +56,30 @@ export function formatRemain(seconds) {
     return `${hours}h ${String(minutes).padStart(2, "0")}m`
   }
   return `${minutes}m ${String(secs).padStart(2, "0")}s`
+}
+
+export function nextTimeWarning(remaining, playing, seenMarks) {
+  const seen = new Set(seenMarks)
+  if (!playing || remaining == null || remaining <= 0 || remaining > WARNINGS[0]) {
+    return { replace: true, text: "", seen: [] }
+  }
+  for (const mark of WARNINGS) {
+    if (remaining <= mark && !seen.has(mark)) {
+      seen.add(mark)
+      return {
+        replace: true,
+        text: `${formatRemain(mark)} left remaining. Recharge at the desk to keep playing.`,
+        seen: [...seen],
+      }
+    }
+  }
+  return { replace: false, text: "", seen: [...seen] }
+}
+
+export function formatClock(seconds) {
+  const value = Math.max(0, Math.floor(seconds || 0))
+  const hours = Math.floor(value / 3600)
+  const minutes = Math.floor((value % 3600) / 60)
+  const secs = value % 60
+  return [hours, minutes, secs].map((part) => String(part).padStart(2, "0")).join(":")
 }

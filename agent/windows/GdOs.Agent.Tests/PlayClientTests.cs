@@ -44,6 +44,28 @@ public sealed class PlayClientTests
     }
 
     [Fact]
+    public void Time_warnings_fire_at_fifteen_ten_five_and_one_minute()
+    {
+        var first = PlayCatalog.NextTimeWarning(16 * 60, true, Array.Empty<int>());
+        Assert.True(first.Replace);
+        Assert.Null(first.Text);
+
+        var fifteen = PlayCatalog.NextTimeWarning(15 * 60, true, Array.Empty<int>());
+        Assert.Equal("15m 00s left remaining. Recharge at the desk to keep playing.", fifteen.Text);
+
+        var ten = PlayCatalog.NextTimeWarning(9 * 60, true, fifteen.Seen);
+        Assert.Equal("10m 00s left remaining. Recharge at the desk to keep playing.", ten.Text);
+
+        var keep = PlayCatalog.NextTimeWarning(8 * 60, true, ten.Seen);
+        Assert.False(keep.Replace);
+
+        var cleared = PlayCatalog.NextTimeWarning(3600, true, ten.Seen);
+        Assert.True(cleared.Replace);
+        Assert.Null(cleared.Text);
+        Assert.Empty(cleared.Seen);
+    }
+
+    [Fact]
     public async Task Catalog_reads_tiles_from_the_cafe_server()
     {
         var port = FreePort();

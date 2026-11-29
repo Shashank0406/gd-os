@@ -179,14 +179,16 @@ html.play-kiosk,
 body.play-kiosk {
   height: 100%;
   overflow: hidden;
-  background: #0b0c0e;
+  background: #07080c;
 }
 
 .client-shell {
   min-height: 100vh;
   height: 100%;
-  background: #0b0c0e;
-  color: #f3f6fb;
+  background:
+    radial-gradient(1200px 480px at 50% -10%, rgba(61, 126, 255, 0.18), transparent 60%),
+    #07080c;
+  color: #f4f7fb;
   position: relative;
 }
 
@@ -218,14 +220,26 @@ body.play-kiosk {
 }
 
 .client-login {
-  max-width: 26rem;
+  max-width: 24rem;
   min-height: 100vh;
   margin: 0 auto;
   padding: 1.5rem 1.5rem 6rem;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.8rem;
+  gap: 0.85rem;
+}
+
+.client-shell .client-login input {
+  background: #10131a;
+  border-color: #2a3344;
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+}
+
+.client-shell .client-login button[type="submit"] {
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
 }
 
 .client-login h1 {
@@ -250,67 +264,193 @@ body.play-kiosk {
   letter-spacing: 0.02em;
 }
 
-.client-home {
+.leap {
   display: grid;
-  grid-template-columns: 12rem minmax(0, 1fr);
+  grid-template-columns: 6.4rem minmax(0, 1fr);
   min-height: 100vh;
   height: 100%;
 }
 
-.client-nav {
+.leap-rail {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 1.2rem;
-  background: #12151a;
-  border-right: 1px solid #243040;
+  gap: 0.4rem;
+  padding: 1rem 0.55rem;
+  background: #0c0e14;
+  border-right: 1px solid #1c2330;
 }
 
-.client-nav button {
-  text-align: left;
+.leap-rail nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
-.client-main {
-  padding: 1.4rem 1.8rem;
+.leap-rail button {
+  background: transparent;
+  color: #aeb6c6;
+  border-radius: 14px;
+  padding: 0.65rem 0.2rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.leap-rail button svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.leap-rail button.active {
+  background: #1a2233;
+  color: #fff;
+}
+
+.leap-rail-station {
+  margin-top: auto;
+  text-align: center;
+  color: #8b95a8;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.leap-stage {
+  padding: 1.2rem 1.6rem 2rem;
   overflow: auto;
 }
 
-.client-top {
+.leap-bar {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 1rem;
-  align-items: flex-start;
   margin-bottom: 1.2rem;
 }
 
-.client-user {
-  text-align: right;
+.leap-bar h1 {
+  font-size: 1.7rem;
+  font-weight: 700;
 }
 
-.client-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 1rem;
-}
-
-.client-tile {
-  min-height: 10rem;
-  background: #1a2433;
-  color: #f3f6fb;
-  border: 1px solid #2c3c52;
+.leap-account {
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: 0.35rem;
-  padding: 1rem;
-  text-align: left;
-  font-size: 1.15rem;
+  align-items: center;
+  gap: 0.8rem;
 }
 
-.client-tile small {
-  color: #8ea0b5;
+.leap-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  background: #121722;
+  border: 1px solid #243044;
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+}
+
+.leap-search {
+  max-width: 28rem;
+  margin-bottom: 1rem;
+}
+
+.leap-search input {
+  background: #10131a;
+  border-color: #2a3344;
+  border-radius: 12px;
+}
+
+.leap-home {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.leap-home h2,
+.leap-empty {
+  color: #9aa3b5;
+  font-size: 0.95rem;
+  margin-bottom: 0.7rem;
+}
+
+.leap-hero {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: end;
+  min-height: 16rem;
+  padding: 1.2rem;
+  text-align: left;
+  color: #fff;
+  background:
+    linear-gradient(90deg, rgba(7, 8, 12, 0.2), rgba(7, 8, 12, 0.72)),
+    linear-gradient(145deg, var(--cover, #1d4ed8), #10131a 70%);
+  border-radius: 18px;
+}
+
+.leap-hero small {
+  display: block;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.leap-hero strong {
+  font-size: 2rem;
+}
+
+.leap-row,
+.leap-grid {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.leap-row {
+  grid-auto-flow: column;
+  grid-auto-columns: 9.2rem;
+  overflow-x: auto;
+  padding-bottom: 0.3rem;
+}
+
+.leap-grid {
+  grid-template-columns: repeat(auto-fill, minmax(9.2rem, 1fr));
+}
+
+.leap-card {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  text-align: left;
+  font-weight: 650;
+}
+
+.leap-card small {
+  color: #8b95a8;
   font-weight: 500;
+}
+
+.leap-face {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.92);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--cover) 78%, white), var(--cover) 42%, #0c0e14 78%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.leap-face.hero {
+  aspect-ratio: 3 / 4;
+  width: 9rem;
 }
 
 .client-warn {

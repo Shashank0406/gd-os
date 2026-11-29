@@ -42,6 +42,8 @@ public static class PlayCatalog
         };
     }
 
+    public static readonly int[] Warnings = { 15 * 60, 10 * 60, 5 * 60, 60 };
+
     public static string FormatRemain(int seconds)
     {
         var value = Math.Max(0, seconds);
@@ -54,4 +56,26 @@ public static class PlayCatalog
         }
         return $"{minutes}m {secs:00}s";
     }
+
+    public static WarningTick NextTimeWarning(int remaining, bool playing, IEnumerable<int> seenMarks)
+    {
+        var seen = new HashSet<int>(seenMarks);
+        if (!playing || remaining <= 0 || remaining > Warnings[0])
+        {
+            return new WarningTick(true, null, Array.Empty<int>());
+        }
+        foreach (var mark in Warnings)
+        {
+            if (remaining <= mark && seen.Add(mark))
+            {
+                return new WarningTick(
+                    true,
+                    $"{FormatRemain(mark)} left remaining. Recharge at the desk to keep playing.",
+                    seen.ToArray());
+            }
+        }
+        return new WarningTick(false, null, seen.ToArray());
+    }
 }
+
+public readonly record struct WarningTick(bool Replace, string? Text, IReadOnlyList<int> Seen);

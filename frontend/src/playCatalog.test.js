@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { APPS, GAMES, fromApi, headingFor, tilesFor } from "./playCatalog.js"
+import { APPS, GAMES, formatClock, fromApi, headingFor, nextTimeWarning, tilesFor } from "./playCatalog.js"
 
 test("home mixes apps and games the way a café client does after boot", () => {
   const home = tilesFor("home")
@@ -31,4 +31,28 @@ test("the café server catalog fills home after boot", () => {
     tilesFor("games", catalog).map((item) => item.id),
     ["cs2"],
   )
+})
+
+test("time warnings fire at fifteen, ten, five, and one minute", () => {
+  const quiet = nextTimeWarning(16 * 60, true, [])
+  assert.equal(quiet.replace, true)
+  assert.equal(quiet.text, "")
+  const fifteen = nextTimeWarning(15 * 60, true, [])
+  assert.equal(fifteen.text, "15m 00s left remaining. Recharge at the desk to keep playing.")
+  const ten = nextTimeWarning(9 * 60, true, fifteen.seen)
+  assert.equal(ten.text, "10m 00s left remaining. Recharge at the desk to keep playing.")
+  const keep = nextTimeWarning(8 * 60, true, ten.seen)
+  assert.equal(keep.replace, false)
+  const topped = nextTimeWarning(3600, true, ten.seen)
+  assert.equal(topped.text, "")
+  assert.deepEqual(topped.seen, [])
+})
+
+test("a game search keeps the section and matches the title", () => {
+  assert.deepEqual(
+    tilesFor("games", [], "dota").map((item) => item.id),
+    ["dota2"],
+  )
+  assert.equal(formatClock(3723), "01:02:03")
+  assert.equal(formatClock(0), "00:00:00")
 })

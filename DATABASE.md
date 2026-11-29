@@ -35,7 +35,7 @@ PS5 packages: 1 hour ₹250, 2 hours ₹450, 3 hours ₹600. The seeded billing 
 
 `CASHIER-01` fails a database check if it is marked billable or as a customer station. A pricing plan cannot use the admin workstation device type. Each device type has one active default plan. A station may have one override plan.
 
-Staff roles are `SUPER_ADMIN`, `MANAGER`, and `CASHIER`. A user has one role. Permissions are rows, so a manager can read staff and audit records without changing prices.
+Staff roles are `SUPER_ADMIN`, `MANAGER`, and `CASHIER`. A user has one role. Permissions are rows, so a manager can read staff and audit records without changing prices. `users.is_active` is set false when a super admin deactivates an account. Login and staff tokens check that flag. The last active super admin cannot be turned off.
 
 Takings are not a separate table. They are the `payments` rows for one Asia/Kolkata calendar day. Session timestamps are `timestamptz` in UTC.
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
 
-export function Office({ token, role, pricing, onReload, onUnauthorized }) {
+export function Office({ token, role, staffName, pricing, onReload, onUnauthorized }) {
   const canWriteStaff = role === "SUPER_ADMIN"
   const canWritePrice = role === "SUPER_ADMIN"
   const [people, setPeople] = useState([])
@@ -52,6 +52,7 @@ export function Office({ token, role, pricing, onReload, onUnauthorized }) {
         token={token}
         people={people}
         canWrite={canWriteStaff}
+        staffName={staffName}
         onReload={reloadOffice}
         onUnauthorized={onUnauthorized}
         onNotice={setNotice}
@@ -196,7 +197,7 @@ async function savePrice(path, body, token, onReload, onUnauthorized, onNotice, 
   }
 }
 
-function StaffList({ token, people, canWrite, onReload, onUnauthorized, onNotice, onError }) {
+function StaffList({ token, people, canWrite, staffName, onReload, onUnauthorized, onNotice, onError }) {
   const [username, setUsername] = useState("")
   const [displayName, setDisplayName] = useState("")
   const [password, setPassword] = useState("")
@@ -233,9 +234,22 @@ function StaffList({ token, people, canWrite, onReload, onUnauthorized, onNotice
     <div className="group">
       <h2>Staff</h2>
       {people.map((person) => (
-        <p key={person.id}>
-          {person.display_name} · {person.username} · {person.role.replaceAll("_", " ")}
-        </p>
+        <StaffRow
+          key={person.id}
+          person={person}
+          canWrite={canWrite}
+          isSelf={person.username === staffName}
+          onToggle={() =>
+            setStaffActive(
+              person,
+              token,
+              onReload,
+              onUnauthorized,
+              onNotice,
+              onError,
+            )
+          }
+        />
       ))}
       {canWrite ? (
         <form className="stack" onSubmit={addStaff}>
@@ -265,6 +279,48 @@ function StaffList({ token, people, canWrite, onReload, onUnauthorized, onNotice
       ) : null}
     </div>
   )
+}
+
+function StaffRow({ person, canWrite, isSelf, onToggle }) {
+  const [busy, setBusy] = useState(false)
+  const status = person.is_active ? "Active" : "Inactive"
+
+  async function submit() {
+    setBusy(true)
+    try {
+      await onToggle()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="staff-row">
+      <p>
+        {person.display_name} · {person.username} · {person.role.replaceAll("_", " ")} · {status}
+      </p>
+      {canWrite && !isSelf ? (
+        <button type="button" onClick={submit} disabled={busy}>
+          {person.is_active ? "Deactivate" : "Reactivate"}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+async function setStaffActive(person, token, onReload, onUnauthorized, onNotice, onError) {
+  const path = person.is_active ? `/staff/${person.id}/deactivate` : `/staff/${person.id}/reactivate`
+  try {
+    await api(path, { method: "POST", token })
+    onNotice(person.is_active ? `${person.username} can no longer sign in.` : `${person.username} can sign in again.`)
+    await onReload()
+  } catch (err) {
+    if (err.status === 401) {
+      onUnauthorized()
+      return
+    }
+    onError(err.message)
+  }
 }
 
 function AuditLog({ rows }) {

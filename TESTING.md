@@ -38,6 +38,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Super admin opens Office, sees rates, staff, and the audit log | Passed on the Mac, 29 Nov 2026. Office showed Gaming PC default ₹150.00, Super Admin · admin, and an Asia/Kolkata login line. No staff account or live price was changed. | `http://localhost:8000` |
 | New minimum is 120 seconds and ₹5.00, an open session keeps ₹2.50, cashier is refused | Passed on the Mac, 29 Nov 2026. `pytest`: 58 passed. | `backend/tests/test_office.py` |
 | Office shows 60-second increment and minimum, saves 120, then restores 60 | Passed on the Mac, 29 Nov 2026. The PC plan fields were 60, a save to 120 showed "Price saved", then 60 was saved again so the live café stayed on one minute. | `http://localhost:8000` |
+| Deactivated cashier cannot log in or use an old token, manager is refused, own account cannot be turned off | Passed on the Mac, 29 Nov 2026. `pytest`: 59 passed. | `backend/tests/test_office.py` |
+| Office lists admin as Active and does not offer Deactivate on that row | Passed on the Mac, 29 Nov 2026. Staff showed Super Admin · admin · SUPER ADMIN · Active, with no Deactivate button. Live staff accounts were not changed. | `http://localhost:8000` |
 
 ## Not run
 

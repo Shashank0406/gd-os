@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 — Staff deactivate
+
+- Super admin can deactivate a cashier or manager from Office. That person cannot sign in, and an old token stops working.
+- A super admin cannot deactivate their own account or the last super admin. A manager cannot deactivate staff.
+- Super admin can turn the account back on. The change is written to the audit log.
+
 ## 0.17.0 — Billing increment and minimum
 
 - Super admin can change how often a session is billed, and the minimum duration, from Office.

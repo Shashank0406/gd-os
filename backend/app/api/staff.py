@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -6,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.api.deps import require_permission
 from app.db.session import get_db
 from app.models.identity import User
-from app.services.access import StaffError, create_user
+from app.services.access import StaffError, create_user, set_staff_active
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 
@@ -60,6 +62,32 @@ def add_staff(
             role_name=body.role,
             actor=actor,
         )
+    except StaffError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return _to_out(user)
+
+
+@router.post("/{user_id}/deactivate", response_model=StaffOut)
+def deactivate_staff(
+    user_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission("staff.write")),
+) -> StaffOut:
+    return _set_active(db, user_id=user_id, actor=actor, active=False)
+
+
+@router.post("/{user_id}/reactivate", response_model=StaffOut)
+def reactivate_staff(
+    user_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission("staff.write")),
+) -> StaffOut:
+    return _set_active(db, user_id=user_id, actor=actor, active=True)
+
+
+def _set_active(db: Session, *, user_id: uuid.UUID, actor: User, active: bool) -> StaffOut:
+    try:
+        user = set_staff_active(db, user_id=user_id, actor=actor, active=active)
     except StaffError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     return _to_out(user)

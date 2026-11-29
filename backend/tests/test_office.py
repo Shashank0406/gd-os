@@ -176,3 +176,69 @@ def test_customer_cannot_read_staff(db) -> None:
     finally:
         app.dependency_overrides.clear()
     assert denied.status_code == 401
+
+
+def test_deactivated_staff_cannot_sign_in_or_use_a_token(db) -> None:
+    seed(db)
+    cashier = create_user(
+        db,
+        username="desk-gone",
+        password=TEST_PASSWORD,
+        display_name="Desk Gone",
+        role_name="CASHIER",
+        actor=None,
+        bootstrap=True,
+    )
+    cashier_id = str(cashier.id)
+
+    def override_db():
+        yield db
+
+    probe = TestClient(app)
+    app.dependency_overrides[get_db] = override_db
+    try:
+        signed_in = probe.post("/auth/login", json={"username": "desk-gone", "password": TEST_PASSWORD})
+        assert signed_in.status_code == 200
+        old_token = signed_in.json()["access_token"]
+    finally:
+        app.dependency_overrides.clear()
+
+    with staff_client(db, "SUPER_ADMIN", "office-owner") as owner:
+        people = owner.get("/staff").json()
+        owner_id = next(item["id"] for item in people if item["username"] == "office-owner")
+        self_denied = owner.post(f"/staff/{owner_id}/deactivate")
+        stopped = owner.post(f"/staff/{cashier_id}/deactivate")
+        audit = owner.get("/audit")
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        login = probe.post("/auth/login", json={"username": "desk-gone", "password": TEST_PASSWORD})
+        using_token = probe.get("/stations", headers={"Authorization": f"Bearer {old_token}"})
+    finally:
+        app.dependency_overrides.clear()
+
+    with staff_client(db, "MANAGER", "office-lead") as manager:
+        manager_denied = manager.post(f"/staff/{cashier_id}/deactivate")
+    with staff_client(db, "CASHIER", "office-till") as till:
+        till_denied = till.post(f"/staff/{cashier_id}/deactivate")
+    with staff_client(db, "SUPER_ADMIN", "office-owner-two") as owner:
+        restored = owner.post(f"/staff/{cashier_id}/reactivate")
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        back = probe.post("/auth/login", json={"username": "desk-gone", "password": TEST_PASSWORD})
+    finally:
+        app.dependency_overrides.clear()
+
+    assert self_denied.status_code == 409
+    assert stopped.status_code == 200
+    assert stopped.json()["is_active"] is False
+    assert login.status_code == 401
+    assert login.json()["detail"] == "Invalid username or password"
+    assert using_token.status_code == 401
+    assert manager_denied.status_code == 403
+    assert till_denied.status_code == 403
+    assert any(item["action"] == "staff.deactivated" for item in audit.json())
+    assert restored.status_code == 200
+    assert restored.json()["is_active"] is True
+    assert back.status_code == 200

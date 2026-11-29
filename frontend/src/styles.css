@@ -111,6 +111,14 @@ label {
   margin-top: 0.6rem;
 }
 
+.staff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  margin-top: 0.45rem;
+}
+
 .plan-row {
   display: grid;
   grid-template-columns: minmax(8rem, 1.2fr) repeat(3, minmax(6rem, 1fr)) auto;

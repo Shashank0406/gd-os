@@ -147,6 +147,14 @@ Requires `staff.read`. Super admins and managers can list staff. Cashiers cannot
 
 Requires `staff.write`, which only the super admin role has. Creates a manager or cashier. Only a super admin can create another super admin. The response does not include the password.
 
+## POST /staff/{id}/deactivate
+
+Requires `staff.write`. Sets `is_active` to false. That person cannot sign in, and an existing token is rejected. You cannot deactivate your own account or the last super admin. A cashier or manager receives `403`.
+
+## POST /staff/{id}/reactivate
+
+Requires `staff.write`. Turns the account back on. You cannot change your own account.
+
 ## GET /audit
 
 Requires `audit.read`. Super admins and managers can read it. Cashiers cannot. Times are UTC and Asia/Kolkata (`created_at_local`).

@@ -4,7 +4,7 @@ Staff passwords are hashed with Argon2id. Login returns a bearer token. `GET /st
 
 Customer passwords use the same Argon2id hash. Customers and staff receive different tokens, so one cannot call the other's routes. OTP is not part of this system. Existing customers sign in with the password stored on the café server, including when the public internet is down.
 
-The super admin account is created only when `GD_OS_ADMIN_PASSWORD` is at least 8 characters and is not `change-me`. `JWT_SECRET` must also be replaced. Login is limited to 5 failures per address in 5 minutes, in this server process.
+The super admin account is created only when `GD_OS_ADMIN_PASSWORD` is at least 8 characters and is not `change-me`. `JWT_SECRET` must also be replaced. Login is limited to 5 failures per address in 5 minutes, in this server process. A deactivated staff account cannot sign in, and a token issued before deactivate is rejected on the next request. A super admin cannot deactivate their own account or the last super admin.
 
 The notes below are the rules for the work that follows.
 

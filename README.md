@@ -36,6 +36,7 @@ Working now:
 - Station use for the Asia/Kolkata day, separate from the amount billed
 - An office screen for staff, prices, and the audit log
 - Billing increment and minimum duration, changed from Office for new sessions only
+- Staff accounts can be turned off from Office so they cannot sign in
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.
 

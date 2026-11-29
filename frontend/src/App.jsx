@@ -192,7 +192,14 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
         </div>
         {error ? <p className="error">{error}</p> : null}
         {screen === "office" && canOffice ? (
-          <Office token={token} role={role} pricing={pricing} onReload={reload} onUnauthorized={onUnauthorized} />
+          <Office
+            token={token}
+            role={role}
+            staffName={staffName}
+            pricing={pricing}
+            onReload={reload}
+            onUnauthorized={onUnauthorized}
+          />
         ) : null}
         {screen === "floor"
           ? GROUPS.map(([deviceType, label]) => {

@@ -1,7 +1,7 @@
 """Roles, permissions, and staff accounts."""
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.core.security import hash_password
@@ -113,6 +113,30 @@ def create_user(
     return user
 
 
+def set_staff_active(session: Session, *, user_id: object, actor: User, active: bool) -> User:
+    user = session.scalar(select(User).options(joinedload(User.role)).where(User.id == user_id))
+    if user is None:
+        raise StaffError(404, "Staff account not found")
+    if user.id == actor.id:
+        raise StaffError(409, "You cannot change your own account")
+    if not active and user.role.name == "SUPER_ADMIN" and _active_super_admin_count(session) <= 1:
+        raise StaffError(409, "The last super admin cannot be deactivated")
+    if user.is_active == active:
+        return user
+    user.is_active = active
+    record_audit(
+        session,
+        actor=actor,
+        action="staff.activated" if active else "staff.deactivated",
+        entity_type="user",
+        entity_id=str(user.id),
+        detail=f"username={user.username}; role={user.role.name}",
+    )
+    session.commit()
+    session.refresh(user)
+    return user
+
+
 def record_audit(
     session: Session,
     *,
@@ -133,6 +157,16 @@ def record_audit(
             ip_address=ip_address,
         )
     )
+
+
+def _active_super_admin_count(session: Session) -> int:
+    count = session.scalar(
+        select(func.count())
+        .select_from(User)
+        .join(Role, Role.id == User.role_id)
+        .where(Role.name == "SUPER_ADMIN", User.is_active.is_(True))
+    )
+    return int(count or 0)
 
 
 def _normalize_username(username: str) -> str:

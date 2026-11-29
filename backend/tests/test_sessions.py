@@ -320,6 +320,26 @@ def test_prepaid_session_reports_time_left(db) -> None:
     assert 3500 <= row["remaining_seconds"] <= 3600
 
 
+def test_prepaid_overtime_has_no_time_left(db) -> None:
+    seed(db)
+    staff = _cashier(db)
+    start_session(
+        db,
+        station_code="PS5-02",
+        staff=staff,
+        billing_mode=BillingMode.PREPAID,
+        guest_label="Overtime",
+        package_code="PS5-1H",
+        payment_method=PaymentMethod.CASH,
+        now=START,
+    )
+    with staff_client(db, "CASHIER", "desk-overtime") as client:
+        listed = client.get("/sessions/active")
+    row = next(item for item in listed.json() if item["station_code"] == "PS5-02")
+    assert row["remaining_seconds"] == 0
+    assert row["purchased_seconds"] == 3600
+
+
 def test_a_pause_is_not_billed(db) -> None:
     seed(db)
     staff = _cashier(db)

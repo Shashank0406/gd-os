@@ -63,6 +63,7 @@ Evidence for the current milestone only. A passing health check is not productio
 | Play on PC-01 shows the cashier note, then the session closes | Passed on the Mac, 29 Nov 2026. Play showed Come to the desk. and Desk note. Cash close ₹2.50. Live pairing was not changed. | `http://localhost:8000/play` |
 | Cashier finds a customer by name or username, and a miss is an empty list | Passed on the Mac, 29 Nov 2026. `pytest`: 71 passed. | `backend/tests/test_customers.py` |
 | Floor Find customer by name lists Search check | Passed on the Mac, 29 Nov 2026. Customer search for Search showed Search check. No session was started. | `http://localhost:8000` |
+| Prepaid remaining is zero after the package start is in the past | Passed on the Mac, 29 Nov 2026. `pytest`: 72 passed. `npm test`: 14 passed. | `backend/tests/test_sessions.py` and `frontend/src/floorTile.test.js` |
 
 ## Not run
 

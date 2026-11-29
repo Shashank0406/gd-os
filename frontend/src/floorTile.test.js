@@ -39,6 +39,16 @@ test("a paused tile freezes elapsed time", () => {
   assert.equal(label, "IN SESSION · Lock · Pause check · Paused · 2m 00s")
 })
 
+test("a prepaid tile shows overtime after the purchased time", () => {
+  const later = Date.parse("2026-11-29T12:05:00.000Z")
+  const label = tileLabel(
+    { code: "PS5-01", status: "IN_SESSION", is_billable: true, agent_desired: null },
+    [{ station_code: "PS5-01", holder_name: "Ravi", purchased_seconds: 3600, started_at_utc: start }],
+    later,
+  )
+  assert.equal(label, "IN SESSION · Ravi · Overtime")
+})
+
 test("a prepaid tile shows time left", () => {
   const label = tileLabel(
     { code: "PS5-01", status: "IN_SESSION", is_billable: true, agent_desired: null },

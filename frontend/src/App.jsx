@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 
 import { api } from "./api.js"
-import { formatPlayClock, playedSeconds, tileLabel } from "./floorTile.js"
+import { formatPlayClock, isOvertime, playedSeconds, tileLabel } from "./floorTile.js"
 import { prepaidDue } from "./money.js"
 import { Office } from "./Office.jsx"
 
@@ -222,7 +222,14 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
                   <button
                     key={station.code}
                     type="button"
-                    className={`tile ${station.status} ${station.code === selectedCode ? "selected" : ""}`}
+                    className={`tile ${station.status} ${station.code === selectedCode ? "selected" : ""} ${
+                      isOvertime(
+                        sessions.find((item) => item.station_code === station.code),
+                        nowMs,
+                      )
+                        ? "overtime"
+                        : ""
+                    }`}
                     disabled={!station.is_billable}
                     onClick={() => {
                       setSelectedCode(station.code)
@@ -256,6 +263,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             onNotice={setNotice}
             onReceipt={setReceipt}
             utilisation={utilisation}
+            nowMs={nowMs}
           />
         ) : null}
         {selected && selected.is_billable && !active && selected.status === "AVAILABLE" ? (
@@ -681,7 +689,7 @@ function Receipt({ slip }) {
   )
 }
 
-function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, onUnauthorized, onNotice, onReceipt, utilisation }) {
+function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, onUnauthorized, onNotice, onReceipt, utilisation, nowMs }) {
   const [due, setDue] = useState(null)
   const [extendFor, setExtendFor] = useState(1800)
   const [method, setMethod] = useState("CASH")
@@ -867,6 +875,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         <h2>{session.holder_name || session.billing_mode.replaceAll("_", " ")}</h2>
         {session.holder_name ? <p>{session.billing_mode.replaceAll("_", " ")}</p> : null}
         {session.paused ? <p>Paused. Time is not billed.</p> : null}
+        {isOvertime(session, nowMs) ? <p>Overtime</p> : null}
         {session.player_message ? <p>{session.player_message}</p> : null}
         <p>
           {elapsed} · ₹{session.hourly_rate_rupees}/hour

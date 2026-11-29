@@ -237,6 +237,10 @@ p {
   box-shadow: inset 3px 0 var(--busy);
 }
 
+.tile.overtime {
+  box-shadow: inset 3px 0 var(--danger);
+}
+
 .tile.MAINTENANCE,
 .tile.DISABLED {
   box-shadow: inset 3px 0 var(--danger);

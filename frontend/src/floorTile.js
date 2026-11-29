@@ -38,11 +38,16 @@ export function tileLabel(station, sessions, nowMs = Date.now()) {
     parts.push("Paused")
   }
   if (play.purchased_seconds > 0) {
-    parts.push(`${formatPlayClock(Math.max(0, play.purchased_seconds - elapsed))} left`)
+    const left = play.purchased_seconds - elapsed
+    parts.push(left <= 0 ? "Overtime" : `${formatPlayClock(left)} left`)
   } else {
     parts.push(formatPlayClock(elapsed))
   }
   return parts.join(" · ")
+}
+
+export function isOvertime(play, nowMs = Date.now()) {
+  return Boolean(play && play.purchased_seconds > 0 && playedSeconds(play, nowMs) >= play.purchased_seconds)
 }
 
 export function playedSeconds(play, nowMs) {

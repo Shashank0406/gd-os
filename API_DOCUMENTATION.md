@@ -95,7 +95,7 @@ Closes the session using the server clock. The final rupee amount uses the price
 
 ## GET /sessions/active
 
-Requires `sessions.read`. Lists sessions that are still open. Each row includes `holder_name` for the guest or the customer. `remaining_seconds` is set on prepaid play and is null on postpaid.
+Requires `sessions.read`. Lists sessions that are still open. Each row includes `holder_name` for the guest or the customer. `remaining_seconds` is set on prepaid play and is null on postpaid. Zero remaining time is overtime; extra play is billed from the saved rate.
 
 ## POST /stations/{code}/status
 

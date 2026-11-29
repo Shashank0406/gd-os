@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.0 — Overtime on the floor
+
+- When prepaid time is used up, the floor tile and play screen show Overtime instead of zero time left.
+- The bill still uses the saved rate for extra time. Postpaid play is unchanged.
+
 ## 0.31.0 — Find a customer by name
 
 - A cashier finds a customer by mobile number, name, or username.

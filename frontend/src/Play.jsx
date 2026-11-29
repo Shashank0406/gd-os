@@ -259,7 +259,11 @@ function SessionCard({ session, name }) {
         ₹{session.hourly_rate_rupees} / hour
         {session.package_code ? ` · ${session.package_code}` : ""}
       </p>
-      {session.remaining_seconds != null ? <p>Time left {formatSeconds(session.remaining_seconds)}</p> : <p>Pay at the end</p>}
+      {session.remaining_seconds != null ? (
+        session.remaining_seconds <= 0 ? <p>Overtime</p> : <p>Time left {formatSeconds(session.remaining_seconds)}</p>
+      ) : (
+        <p>Pay at the end</p>
+      )}
       <p className="money">₹{session.balance_rupees}</p>
       <p className="takings">
         Due ₹{session.final_amount_rupees} · Paid ₹{session.amount_paid_rupees}

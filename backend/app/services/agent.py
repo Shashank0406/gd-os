@@ -8,11 +8,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.agent import StationAgent
+from app.models.customer import Customer
 from app.models.enums import DeviceType, SessionStatus
 from app.models.identity import User
-from app.models.play_session import PlaySession
+from app.models.play_session import Payment, PlaySession
 from app.models.station import Station
+from app.schemas.money import rupees, rupees_text
 from app.services.access import record_audit
+from app.services.sessions import amount_due_at
 
 
 class AgentError(Exception):
@@ -68,7 +71,7 @@ def pair_station(db: Session, *, station_code: str, mac_address: str, hardware_u
     return existing
 
 
-def heartbeat(db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None) -> tuple[Station, str, str | None]:
+def identify_station(db: Session, *, mac_address: str, hardware_uuid: str) -> Station:
     mac = normalize_mac(mac_address)
     hardware = normalize_hardware_uuid(hardware_uuid)
     by_mac = db.scalar(select(StationAgent).where(StationAgent.mac_address == mac))
@@ -80,20 +83,74 @@ def heartbeat(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
     station = db.get(Station, by_mac.station_id)
     if station is None:
         raise AgentError(404, "Station not found")
+    return station
+
+
+def heartbeat(db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None) -> tuple[Station, str, str | None]:
+    station = identify_station(db, mac_address=mac_address, hardware_uuid=hardware_uuid)
     moment = now or datetime.now(timezone.utc)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     station.last_heartbeat_at = moment.astimezone(timezone.utc)
-    session_id = db.scalar(
-        select(PlaySession.id).where(
+    play = _active_play(db, station)
+    desired = "UNLOCK" if play is not None else "LOCK"
+    db.commit()
+    db.refresh(station)
+    return station, desired, None if play is None else str(play.id)
+
+
+def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None) -> dict:
+    station = identify_station(db, mac_address=mac_address, hardware_uuid=hardware_uuid)
+    play = _active_play(db, station)
+    if play is None:
+        return {
+            "station_code": station.code,
+            "desired": "LOCK",
+            "holder_name": None,
+            "billing_mode": None,
+            "hourly_rate_rupees": None,
+            "package_code": None,
+            "purchased_seconds": None,
+            "remaining_seconds": None,
+            "final_amount_rupees": None,
+            "amount_paid_rupees": None,
+            "balance_rupees": None,
+        }
+    moment = now or datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    elapsed = max(0, int((moment - play.started_at).total_seconds()))
+    remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
+    final_amount = amount_due_at(play, moment)
+    paid = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == play.id))
+    paid_total = rupees(sum(paid, 0))
+    balance = rupees(final_amount - paid_total)
+    if balance < 0:
+        balance = rupees(0)
+    customer = db.get(Customer, play.customer_id) if play.customer_id else None
+    holder = play.guest_label or (None if customer is None else customer.display_name)
+    return {
+        "station_code": station.code,
+        "desired": "UNLOCK",
+        "holder_name": holder,
+        "billing_mode": play.billing_mode.value,
+        "hourly_rate_rupees": rupees_text(play.hourly_rate_rupees),
+        "package_code": play.package_code,
+        "purchased_seconds": play.purchased_seconds,
+        "remaining_seconds": remaining,
+        "final_amount_rupees": rupees_text(final_amount),
+        "amount_paid_rupees": rupees_text(paid_total),
+        "balance_rupees": rupees_text(balance),
+    }
+
+
+def _active_play(db: Session, station: Station) -> PlaySession | None:
+    return db.scalar(
+        select(PlaySession).where(
             PlaySession.station_id == station.id,
             PlaySession.status == SessionStatus.ACTIVE,
         )
     )
-    desired = "UNLOCK" if session_id is not None else "LOCK"
-    db.commit()
-    db.refresh(station)
-    return station, desired, None if session_id is None else str(session_id)
 
 
 def desired_for_stations(db: Session, stations: list[Station]) -> dict[uuid.UUID, str | None]:

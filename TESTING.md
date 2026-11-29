@@ -45,6 +45,7 @@ Evidence for the current milestone only. A passing health check is not productio
 | Office adds a weekday peak then removes it; the floor has no peak form | Passed on the Mac, 29 Nov 2026. PC-15 on the floor showed ₹150.00 / hour and no peak panel. Office listed Weekday peak · 18:00–23:00 · ₹200.00, then Remove left no window. | `http://localhost:8000` |
 | A customer sees only their open session; staff and another customer cannot | Passed on the Mac, 29 Nov 2026. `pytest`: 61 passed. Postpaid on PC-12 showed due ₹2.50. | `backend/tests/test_play.py` |
 | `/play` is a customer sign-in, not the cashier floor | Passed on the Mac, 29 Nov 2026. The page title was GD OS Play, with Username, Password, and Sign in. No station tiles. | `http://localhost:8000/play` |
+| Station play waits, then shows a guest session, then waits again | Passed on the Mac, 29 Nov 2026. `pytest`: 62 passed. PC-01 showed Waiting, then Play guest ₹2.50 pay at the end, then Waiting after cash close. | `http://localhost:8000/play` and `backend/tests/test_play.py` |
 
 ## Not run
 

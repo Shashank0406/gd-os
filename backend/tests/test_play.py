@@ -95,3 +95,59 @@ def test_a_customer_sees_only_their_open_session(db) -> None:
     finally:
         app.dependency_overrides.clear()
     assert after.status_code == 404
+
+
+MAC = "aa:bb:cc:dd:ee:31"
+HARDWARE = "33333333-3333-4333-8333-333333333333"
+
+
+def test_station_play_follows_a_guest_session(db) -> None:
+    seed(db)
+    cashier = create_user(
+        db,
+        username="station-desk",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    with staff_client(db, "MANAGER", "station-pair") as client:
+        paired = client.post("/stations/PC-01/agent", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
+    assert paired.status_code == 201, paired.text
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    probe = TestClient(app)
+    try:
+        missing = probe.post(
+            "/agent/play",
+            json={"mac_address": "aa:bb:cc:dd:ee:99", "hardware_uuid": HARDWARE},
+        )
+        waiting = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
+        play = start_session(
+            db,
+            station_code="PC-01",
+            staff=cashier,
+            billing_mode=BillingMode.POSTPAID,
+            guest_label="Floor guest",
+            now=datetime.now(timezone.utc),
+        )
+        open_play = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
+        end_session(db, session_id=str(play.id), staff=cashier, payment_method=PaymentMethod.CASH, now=datetime.now(timezone.utc))
+        closed = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
+    finally:
+        app.dependency_overrides.clear()
+
+    assert missing.status_code == 409
+    assert waiting.status_code == 200
+    assert waiting.json()["station_code"] == "PC-01"
+    assert waiting.json()["desired"] == "LOCK"
+    assert waiting.json()["holder_name"] is None
+    assert open_play.status_code == 200
+    assert open_play.json()["desired"] == "UNLOCK"
+    assert open_play.json()["holder_name"] == "Floor guest"
+    assert open_play.json()["balance_rupees"] == "2.50"
+    assert closed.json()["desired"] == "LOCK"
+    assert closed.json()["holder_name"] is None

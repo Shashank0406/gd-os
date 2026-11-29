@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.services.agent import AgentError, heartbeat
+from app.services.agent import AgentError, heartbeat, play_view
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -20,6 +20,20 @@ class HeartbeatOut(BaseModel):
     desired: str
     session_id: str | None
     server_time_utc: str
+
+
+class PlayViewOut(BaseModel):
+    station_code: str
+    desired: str
+    holder_name: str | None
+    billing_mode: str | None
+    hourly_rate_rupees: str | None
+    package_code: str | None
+    purchased_seconds: int | None
+    remaining_seconds: int | None
+    final_amount_rupees: str | None
+    amount_paid_rupees: str | None
+    balance_rupees: str | None
 
 
 def _call(action):
@@ -40,3 +54,8 @@ def agent_heartbeat(body: HeartbeatIn, db: Session = Depends(get_db)) -> Heartbe
         session_id=session_id,
         server_time_utc=datetime.now(timezone.utc).isoformat(),
     )
+
+
+@router.post("/play", response_model=PlayViewOut)
+def agent_play(body: HeartbeatIn, db: Session = Depends(get_db)) -> PlayViewOut:
+    return PlayViewOut.model_validate(_call(lambda: play_view(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)))

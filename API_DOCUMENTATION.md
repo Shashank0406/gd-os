@@ -97,6 +97,10 @@ Requires `stations.manage`. A manager pairs a gaming PC. PS5s, simulators, and `
 
 No staff token. The body is the PC's MAC address and hardware id. The response is `LOCK` or `UNLOCK`. `UNLOCK` means that station has an active session. A PC cannot send the amount to charge or the action it wants.
 
+## POST /agent/play
+
+No staff token. Same body as the heartbeat. Returns `LOCK` with no session, or `UNLOCK` with the holder name and the amount due for the session on that paired PC. Guests are included. A mismatched MAC and hardware id is rejected. The PC cannot choose the amount.
+
 ## POST /reservations
 
 Requires `sessions.operate`. Holds a billable station for a guest or customer. `starts_at` is an ISO time. `duration_seconds` is from 1800 to 43200. Overlapping holds on the same station return 409. The cashier workstation is rejected.

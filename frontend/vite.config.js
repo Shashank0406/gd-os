@@ -15,6 +15,7 @@ export default defineConfig({
       "/reservations": "http://localhost:8000",
       "/staff": "http://localhost:8000",
       "/audit": "http://localhost:8000",
+      "/agent": "http://localhost:8000",
       "/health": "http://localhost:8000",
       "/ready": "http://localhost:8000",
     },

@@ -4,8 +4,31 @@ import { api } from "./api.js"
 
 const TOKEN_KEY = "gd-os-play-token"
 const NAME_KEY = "gd-os-play-name"
+const PAIR_KEY = "gd-os-play-pair"
+
+function readPair() {
+  const params = new URLSearchParams(window.location.search)
+  const fromUrl = {
+    mac_address: params.get("mac") || "",
+    hardware_uuid: params.get("hardware") || "",
+  }
+  if (fromUrl.mac_address && fromUrl.hardware_uuid) {
+    localStorage.setItem(PAIR_KEY, JSON.stringify(fromUrl))
+    return fromUrl
+  }
+  try {
+    const stored = JSON.parse(localStorage.getItem(PAIR_KEY) || "null")
+    if (stored && stored.mac_address && stored.hardware_uuid) {
+      return stored
+    }
+  } catch {
+    return null
+  }
+  return null
+}
 
 export function Play() {
+  const [pair, setPair] = useState(() => readPair())
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) || "")
   const [name, setName] = useState(() => sessionStorage.getItem(NAME_KEY) || "")
 
@@ -27,15 +50,31 @@ export function Play() {
     setName("")
   }
 
-  if (!token) {
-    return <PlayLogin onSuccess={signIn} />
+  function savePair(next) {
+    localStorage.setItem(PAIR_KEY, JSON.stringify(next))
+    setPair(next)
   }
-  return <PlaySession token={token} name={name} onSignOut={signOut} onUnauthorized={signOut} />
+
+  function clearPair() {
+    localStorage.removeItem(PAIR_KEY)
+    setPair(null)
+  }
+
+  if (pair) {
+    return <StationPlay pair={pair} onClear={clearPair} />
+  }
+  if (!token) {
+    return <PlayLogin onSuccess={signIn} onPair={savePair} />
+  }
+  return <AccountPlay token={token} name={name} onSignOut={signOut} onUnauthorized={signOut} />
 }
 
-function PlayLogin({ onSuccess }) {
+function PlayLogin({ onSuccess, onPair }) {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
+  const [mac, setMac] = useState("")
+  const [hardware, setHardware] = useState("")
+  const [mode, setMode] = useState("pc")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
 
@@ -44,6 +83,11 @@ function PlayLogin({ onSuccess }) {
     setBusy(true)
     setError("")
     try {
+      if (mode === "pc") {
+        await api("/agent/play", { method: "POST", body: { mac_address: mac, hardware_uuid: hardware } })
+        onPair({ mac_address: mac, hardware_uuid: hardware })
+        return
+      }
       const body = await api("/customers/login", { method: "POST", body: { username, password } })
       onSuccess(body.access_token, body.customer.display_name)
     } catch (err) {
@@ -58,29 +102,97 @@ function PlayLogin({ onSuccess }) {
       <form onSubmit={submit}>
         <p className="eyebrow">Gamers District</p>
         <h1>Play</h1>
-        <label>
-          Username
-          <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-          />
-        </label>
+        <div className="choices">
+          <button type="button" className={mode === "pc" ? "selected" : ""} onClick={() => setMode("pc")}>
+            This PC
+          </button>
+          <button type="button" className={mode === "account" ? "selected" : ""} onClick={() => setMode("account")}>
+            Account
+          </button>
+        </div>
+        {mode === "pc" ? (
+          <>
+            <label>
+              MAC address
+              <input value={mac} onChange={(event) => setMac(event.target.value)} autoComplete="off" />
+            </label>
+            <label>
+              Hardware id
+              <input value={hardware} onChange={(event) => setHardware(event.target.value)} autoComplete="off" />
+            </label>
+          </>
+        ) : (
+          <>
+            <label>
+              Username
+              <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
+            </label>
+            <label>
+              Password
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+              />
+            </label>
+          </>
+        )}
         {error ? <p className="error">{error}</p> : null}
-        <button type="submit" disabled={busy || !username || !password}>
-          Sign in
+        <button
+          type="submit"
+          disabled={busy || (mode === "pc" ? !mac || !hardware : !username || !password)}
+        >
+          {mode === "pc" ? "Use this PC" : "Sign in"}
         </button>
       </form>
     </main>
   )
 }
 
-function PlaySession({ token, name, onSignOut, onUnauthorized }) {
+function StationPlay({ pair, onClear }) {
+  const [view, setView] = useState(null)
+  const [error, setError] = useState("")
+
+  async function reload() {
+    try {
+      const next = await api("/agent/play", { method: "POST", body: pair })
+      setView(next)
+      setError("")
+    } catch (err) {
+      setView(null)
+      setError(err.message)
+    }
+  }
+
+  useEffect(() => {
+    reload()
+    const timer = setInterval(reload, 3000)
+    return () => clearInterval(timer)
+  }, [pair.mac_address, pair.hardware_uuid])
+
+  const waiting = view && view.desired === "LOCK"
+
+  return (
+    <main className="login play">
+      <div className="stack">
+        <p className="eyebrow">Gamers District</p>
+        <div className="top">
+          <h1>Play</h1>
+          <button className="secondary" type="button" onClick={onClear}>
+            Change PC
+          </button>
+        </div>
+        {view ? <p className="money">{view.station_code}</p> : null}
+        {waiting ? <p>Waiting for the cashier.</p> : null}
+        {view && view.desired === "UNLOCK" ? <SessionCard session={view} name={view.holder_name} /> : null}
+        {error ? <p className="error">{error}</p> : null}
+      </div>
+    </main>
+  )
+}
+
+function AccountPlay({ token, name, onSignOut, onUnauthorized }) {
   const [session, setSession] = useState(null)
   const [missing, setMissing] = useState(false)
   const [error, setError] = useState("")
@@ -124,23 +236,28 @@ function PlaySession({ token, name, onSignOut, onUnauthorized }) {
         </div>
         <p className="takings">{name}</p>
         {missing ? <p>Ask the cashier to start a session.</p> : null}
-        {session ? (
-          <>
-            <p className="money">{session.station_code}</p>
-            <p>
-              ₹{session.hourly_rate_rupees} / hour
-              {session.package_code ? ` · ${session.package_code}` : ""}
-            </p>
-            {session.remaining_seconds != null ? <p>Time left {formatSeconds(session.remaining_seconds)}</p> : <p>Pay at the end</p>}
-            <p className="money">₹{session.balance_rupees}</p>
-            <p className="takings">
-              Due ₹{session.final_amount_rupees} · Paid ₹{session.amount_paid_rupees}
-            </p>
-          </>
-        ) : null}
+        {session ? <SessionCard session={session} /> : null}
         {error ? <p className="error">{error}</p> : null}
       </div>
     </main>
+  )
+}
+
+function SessionCard({ session, name }) {
+  return (
+    <>
+      {name ? <p>{name}</p> : null}
+      {session.station_code && !name ? <p className="money">{session.station_code}</p> : null}
+      <p>
+        ₹{session.hourly_rate_rupees} / hour
+        {session.package_code ? ` · ${session.package_code}` : ""}
+      </p>
+      {session.remaining_seconds != null ? <p>Time left {formatSeconds(session.remaining_seconds)}</p> : <p>Pay at the end</p>}
+      <p className="money">₹{session.balance_rupees}</p>
+      <p className="takings">
+        Due ₹{session.final_amount_rupees} · Paid ₹{session.amount_paid_rupees}
+      </p>
+    </>
   )
 }
 

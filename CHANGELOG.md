@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0 — Station play view
+
+- A paired gaming PC opens `/play` and follows the cashier session on that station, including a guest with no login.
+- With no session the screen waits. When the cashier starts play it shows the station, name, and amount due. When the session ends it waits again.
+- The PC identifies itself the same way as the agent. It cannot choose lock or the amount to charge.
+
 ## 0.21.0 — Player screen
 
 - A customer signs in at `/play` and sees their open session: station, rate, time left, and the amount due.

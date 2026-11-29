@@ -35,6 +35,7 @@ Working now:
 - Peak and off-peak hourly rates for new sessions, in Asia/Kolkata time
 - Station use for the Asia/Kolkata day, separate from the amount billed
 - An office screen for staff, prices, and the audit log
+- Billing increment and minimum duration, changed from Office for new sessions only
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.
 

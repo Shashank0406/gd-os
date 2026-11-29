@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0 — Billing increment and minimum
+
+- Super admin can change how often a session is billed, and the minimum duration, from Office.
+- A session that has already started keeps the increment and minimum it started with.
+- A cashier cannot change those values.
+
 ## 0.16.0 — Office screen
 
 - A manager or super admin can open Office from the floor.

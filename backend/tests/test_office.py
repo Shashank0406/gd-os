@@ -7,8 +7,8 @@ from sqlalchemy import select
 from app.db.seed import seed
 from app.db.session import get_db
 from app.main import app
-from app.models.enums import BillingMode, PaymentMethod
-from app.models.pricing import Package
+from app.models.enums import BillingMode, DeviceType, PaymentMethod
+from app.models.pricing import Package, PricingPlan
 from app.services.access import create_user
 from app.services.sessions import end_session, start_session
 from tests.staff_client import TEST_PASSWORD, staff_client
@@ -89,6 +89,68 @@ def test_package_price_change_applies_to_new_sessions_only(db) -> None:
         now=START + timedelta(hours=1),
     )
     assert later.package_price_rupees == Decimal("275.00")
+
+
+def test_a_new_minimum_applies_only_to_new_sessions(db) -> None:
+    seed(db)
+    plan = db.scalar(
+        select(PricingPlan).where(PricingPlan.device_type == DeviceType.PC, PricingPlan.station_id.is_(None))
+    )
+    assert plan is not None
+    cashier = create_user(
+        db,
+        username="rules-desk",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    play = start_session(
+        db,
+        station_code="PC-08",
+        staff=cashier,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="Old minimum",
+        now=START,
+    )
+    with staff_client(db, "SUPER_ADMIN", "rules-admin") as client:
+        changed = client.patch(
+            f"/pricing/plans/{plan.id}",
+            json={"billing_increment_seconds": 120, "minimum_duration_seconds": 120},
+        )
+        denied = None
+    with staff_client(db, "CASHIER", "rules-cashier") as client:
+        denied = client.patch(f"/pricing/plans/{plan.id}", json={"minimum_duration_seconds": 180})
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["billing_increment_seconds"] == 120
+    assert changed.json()["minimum_duration_seconds"] == 120
+    assert denied.status_code == 403
+    ended = end_session(
+        db,
+        session_id=str(play.id),
+        staff=cashier,
+        payment_method=PaymentMethod.CASH,
+        now=START,
+    )
+    assert ended.final_amount_rupees == Decimal("2.50")
+    later = start_session(
+        db,
+        station_code="PC-09",
+        staff=cashier,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="New minimum",
+        now=START + timedelta(minutes=1),
+    )
+    later_end = end_session(
+        db,
+        session_id=str(later.id),
+        staff=cashier,
+        payment_method=PaymentMethod.CASH,
+        now=START + timedelta(minutes=1),
+    )
+    assert later_end.final_amount_rupees == Decimal("5.00")
+    assert later_end.billing_increment_seconds == 120
+    assert later_end.minimum_duration_seconds == 120
 
 
 def test_customer_cannot_read_staff(db) -> None:

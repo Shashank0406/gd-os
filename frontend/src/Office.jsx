@@ -40,7 +40,10 @@ export function Office({ token, role, pricing, onReload, onUnauthorized }) {
         token={token}
         pricing={pricing}
         canWrite={canWritePrice}
-        onReload={onReload}
+        onReload={async () => {
+          await onReload()
+          await reloadOffice()
+        }}
         onUnauthorized={onUnauthorized}
         onNotice={setNotice}
         onError={setError}
@@ -68,15 +71,11 @@ function Prices({ token, pricing, canWrite, onReload, onUnauthorized, onNotice, 
       <h2>Prices</h2>
       <p className="takings">A change applies to new sessions. Open sessions keep the rate they started with.</p>
       {plans.map((plan) => (
-        <PriceRow
+        <PlanRow
           key={plan.id}
-          label={plan.name}
-          amount={plan.hourly_rate_rupees}
-          suffix="/hour"
+          plan={plan}
           canWrite={canWrite}
-          onSave={(value) =>
-            savePrice(`/pricing/plans/${plan.id}`, { hourly_rate_rupees: value }, token, onReload, onUnauthorized, onNotice, onError)
-          }
+          onSave={(body) => savePrice(`/pricing/plans/${plan.id}`, body, token, onReload, onUnauthorized, onNotice, onError)}
         />
       ))}
       {packages.map((item) => (
@@ -92,6 +91,60 @@ function Prices({ token, pricing, canWrite, onReload, onUnauthorized, onNotice, 
         />
       ))}
     </div>
+  )
+}
+
+function PlanRow({ plan, canWrite, onSave }) {
+  const [rate, setRate] = useState(plan.hourly_rate_rupees)
+  const [increment, setIncrement] = useState(String(plan.billing_increment_seconds))
+  const [minimum, setMinimum] = useState(String(plan.minimum_duration_seconds))
+  const [busy, setBusy] = useState(false)
+  const unchanged =
+    rate === plan.hourly_rate_rupees &&
+    increment === String(plan.billing_increment_seconds) &&
+    minimum === String(plan.minimum_duration_seconds)
+
+  useEffect(() => {
+    setRate(plan.hourly_rate_rupees)
+    setIncrement(String(plan.billing_increment_seconds))
+    setMinimum(String(plan.minimum_duration_seconds))
+  }, [plan.id, plan.hourly_rate_rupees, plan.billing_increment_seconds, plan.minimum_duration_seconds])
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await onSave({
+        hourly_rate_rupees: rate,
+        billing_increment_seconds: Number(increment),
+        minimum_duration_seconds: Number(minimum),
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="plan-row" onSubmit={submit}>
+      <strong>{plan.name}</strong>
+      <label>
+        ₹ / hour
+        <input value={rate} onChange={(event) => setRate(event.target.value)} disabled={!canWrite || busy} />
+      </label>
+      <label>
+        Bill every (seconds)
+        <input value={increment} onChange={(event) => setIncrement(event.target.value)} disabled={!canWrite || busy} />
+      </label>
+      <label>
+        Minimum (seconds)
+        <input value={minimum} onChange={(event) => setMinimum(event.target.value)} disabled={!canWrite || busy} />
+      </label>
+      {canWrite ? (
+        <button type="submit" disabled={busy || unchanged}>
+          Save
+        </button>
+      ) : null}
+    </form>
   )
 }
 

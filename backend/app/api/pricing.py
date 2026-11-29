@@ -20,15 +20,37 @@ router = APIRouter(tags=["pricing"])
 
 
 class PlanPriceIn(BaseModel):
-    hourly_rate_rupees: Decimal
+    hourly_rate_rupees: Decimal | None = None
+    billing_increment_seconds: int | None = None
+    minimum_duration_seconds: int | None = None
 
     @field_validator("hourly_rate_rupees")
     @classmethod
-    def within_range(cls, value: Decimal) -> Decimal:
+    def within_range(cls, value: Decimal | None) -> Decimal | None:
+        if value is None:
+            return None
         amount = rupees(value)
         if amount < 0 or amount > Decimal("1000000.00"):
             raise ValueError("Hourly rate must be from 0.00 to 1000000.00 rupees")
         return amount
+
+    @field_validator("billing_increment_seconds")
+    @classmethod
+    def increment_range(cls, value: int | None) -> int | None:
+        if value is None:
+            return None
+        if value < 1 or value > 3600:
+            raise ValueError("Billing increment must be from 1 to 3600 seconds")
+        return value
+
+    @field_validator("minimum_duration_seconds")
+    @classmethod
+    def minimum_range(cls, value: int | None) -> int | None:
+        if value is None:
+            return None
+        if value < 0 or value > 86400:
+            raise ValueError("Minimum duration must be from 0 to 86400 seconds")
+        return value
 
 
 class PackagePriceIn(BaseModel):
@@ -112,29 +134,29 @@ def update_plan_price(
     plan = db.get(PricingPlan, plan_id)
     if plan is None:
         raise HTTPException(status_code=404, detail="Pricing plan not found")
-    old = rupees(plan.hourly_rate_rupees)
-    new = body.hourly_rate_rupees
-    if old != new:
-        plan.hourly_rate_rupees = new
-        db.add(
-            PriceChangeLog(
-                entity_type="pricing_plan",
-                entity_id=plan.id,
-                field_name="hourly_rate_rupees",
-                old_value=rupees_text(old),
-                new_value=rupees_text(new),
-                actor_label=actor.username,
-                note="price updated",
-            )
-        )
-        record_audit(
-            db,
-            actor=actor,
-            action="pricing.updated",
-            entity_type="pricing_plan",
-            entity_id=str(plan.id),
-            detail=f"{plan.name}: {rupees_text(old)} -> {rupees_text(new)}",
-        )
+    if (
+        body.hourly_rate_rupees is None
+        and body.billing_increment_seconds is None
+        and body.minimum_duration_seconds is None
+    ):
+        raise HTTPException(status_code=422, detail="Choose a rate, increment, or minimum")
+    changed = False
+    if body.hourly_rate_rupees is not None and rupees(plan.hourly_rate_rupees) != body.hourly_rate_rupees:
+        old = rupees(plan.hourly_rate_rupees)
+        plan.hourly_rate_rupees = body.hourly_rate_rupees
+        _log_plan_change(db, plan, actor, "hourly_rate_rupees", rupees_text(old), rupees_text(body.hourly_rate_rupees))
+        changed = True
+    if body.billing_increment_seconds is not None and plan.billing_increment_seconds != body.billing_increment_seconds:
+        old = str(plan.billing_increment_seconds)
+        plan.billing_increment_seconds = body.billing_increment_seconds
+        _log_plan_change(db, plan, actor, "billing_increment_seconds", old, str(body.billing_increment_seconds))
+        changed = True
+    if body.minimum_duration_seconds is not None and plan.minimum_duration_seconds != body.minimum_duration_seconds:
+        old = str(plan.minimum_duration_seconds)
+        plan.minimum_duration_seconds = body.minimum_duration_seconds
+        _log_plan_change(db, plan, actor, "minimum_duration_seconds", old, str(body.minimum_duration_seconds))
+        changed = True
+    if changed:
         db.commit()
         db.refresh(plan)
     return plan
@@ -208,3 +230,25 @@ def retire_schedule(
 ) -> ScheduleOut:
     schedule = _call(lambda: deactivate_schedule(db, schedule_id=str(schedule_id), staff=staff))
     return _schedule_out(schedule)
+
+
+def _log_plan_change(db: Session, plan: PricingPlan, actor: User, field_name: str, old_value: str, new_value: str) -> None:
+    db.add(
+        PriceChangeLog(
+            entity_type="pricing_plan",
+            entity_id=plan.id,
+            field_name=field_name,
+            old_value=old_value,
+            new_value=new_value,
+            actor_label=actor.username,
+            note="price updated",
+        )
+    )
+    record_audit(
+        db,
+        actor=actor,
+        action="pricing.updated",
+        entity_type="pricing_plan",
+        entity_id=str(plan.id),
+        detail=f"{plan.name}: {field_name} {old_value} -> {new_value}",
+    )

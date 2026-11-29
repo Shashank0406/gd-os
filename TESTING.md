@@ -36,6 +36,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor shows today's use, and PC-15 moves off zero after a short session | Passed on the Mac, 23 Nov 2026. PC-15 showed Used today 0m 00s, then 0m 09s, while the bill stayed ₹2.50. PC-15 was free again. | `http://localhost:8000` |
 | Cashier cannot open staff or audit, manager reads them, package price change applies to new sessions only | Passed on the Mac, 29 Nov 2026. `pytest`: 57 passed. | `backend/tests/test_office.py` |
 | Super admin opens Office, sees rates, staff, and the audit log | Passed on the Mac, 29 Nov 2026. Office showed Gaming PC default ₹150.00, Super Admin · admin, and an Asia/Kolkata login line. No staff account or live price was changed. | `http://localhost:8000` |
+| New minimum is 120 seconds and ₹5.00, an open session keeps ₹2.50, cashier is refused | Passed on the Mac, 29 Nov 2026. `pytest`: 58 passed. | `backend/tests/test_office.py` |
+| Office shows 60-second increment and minimum, saves 120, then restores 60 | Passed on the Mac, 29 Nov 2026. The PC plan fields were 60, a save to 120 showed "Price saved", then 60 was saved again so the live café stayed on one minute. | `http://localhost:8000` |
 
 ## Not run
 

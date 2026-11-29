@@ -133,7 +133,7 @@ Requires `pricing.write`. The window stops applying to new sessions.
 
 ## PATCH /pricing/plans/{id}
 
-Requires `pricing.write`. Body: `{"hourly_rate_rupees": "180.00"}`. The previous and new rupee amounts are stored in `price_change_log` and `audit_logs`. A cashier token receives `403`.
+Requires `pricing.write`. Body may include `hourly_rate_rupees`, `billing_increment_seconds`, and `minimum_duration_seconds`. A change applies to new sessions only. Previous values are stored in `price_change_log` and `audit_logs`. A cashier token receives `403`.
 
 ## PATCH /pricing/packages/{id}
 

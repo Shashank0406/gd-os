@@ -111,6 +111,14 @@ label {
   margin-top: 0.6rem;
 }
 
+.plan-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.2fr) repeat(3, minmax(6rem, 1fr)) auto;
+  gap: 0.6rem;
+  align-items: end;
+  margin-top: 0.8rem;
+}
+
 .floor,
 .panel {
   margin: 1rem;

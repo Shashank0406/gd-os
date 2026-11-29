@@ -61,6 +61,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private string _nav = "home";
         private string? _error;
         private bool _busy;
+        private IReadOnlyList<PlayTile> _catalog = Array.Empty<PlayTile>();
 
         private PlayWindow(PlayIdentity pc)
         {
@@ -353,6 +354,13 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 {
                     _error = "The café server is unreachable.";
                 }
+                try
+                {
+                    _catalog = await _api.CatalogAsync(CancellationToken.None);
+                }
+                catch
+                {
+                }
                 Native.PostMessage(_hwnd, WmAppRefresh, IntPtr.Zero, IntPtr.Zero);
             });
         }
@@ -407,7 +415,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
 
         private PlayClientState Current()
         {
-            return PlayClientState.Build(_view, !string.IsNullOrWhiteSpace(_token), _name, _nav, _error);
+            return PlayClientState.Build(_view, !string.IsNullOrWhiteSpace(_token), _name, _nav, _error, _catalog);
         }
 
         private static void Show(IntPtr hwnd, bool visible)

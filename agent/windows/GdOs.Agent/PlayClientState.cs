@@ -21,7 +21,8 @@ public sealed record PlayClientState(
         bool signedIn,
         string playerName,
         string nav,
-        string? error)
+        string? error,
+        IReadOnlyList<PlayTile>? catalog = null)
     {
         var station = string.IsNullOrWhiteSpace(view?.StationCode) ? "PC" : view!.StationCode;
         var remaining = view?.RemainingSeconds ?? 0;
@@ -34,6 +35,6 @@ public sealed record PlayClientState(
         {
             return new("recharge", nav, station, playerName, remaining, error, view?.LaunchedApp, Array.Empty<PlayTile>());
         }
-        return new("home", nav, station, playerName, remaining, error, view?.LaunchedApp, PlayCatalog.TilesFor(nav));
+        return new("home", nav, station, playerName, remaining, error, view?.LaunchedApp, PlayCatalog.TilesFor(nav, catalog));
     }
 }

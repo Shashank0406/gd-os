@@ -32,6 +32,46 @@ public sealed class PlayClientTests
         Assert.Equal("home", home.Screen);
         Assert.NotEmpty(home.Tiles);
         Assert.Equal("1h 00m", PlayCatalog.FormatRemain(home.RemainingSeconds));
+
+        var fromCafe = PlayClientState.Build(
+            new PlayViewSnapshot("PC-01", 3600, true, null),
+            true,
+            "Asha",
+            "home",
+            null,
+            new[] { new PlayTile("cs2", "CS2", "games", "Steam") });
+        Assert.Equal(new[] { "cs2" }, fromCafe.Tiles.Select(tile => tile.Id));
+    }
+
+    [Fact]
+    public async Task Catalog_reads_tiles_from_the_cafe_server()
+    {
+        var port = FreePort();
+        using var listener = new HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        var serve = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            var json = Encoding.UTF8.GetBytes("[{\"code\":\"cs2\",\"name\":\"CS2\",\"group\":\"games\",\"blurb\":\"Steam\"}]");
+            context.Response.StatusCode = 200;
+            context.Response.ContentType = "application/json";
+            await context.Response.OutputStream.WriteAsync(json);
+            context.Response.Close();
+        });
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            var api = new PlayClientApi(http, new PlayIdentity($"http://127.0.0.1:{port}", "aa", "bb"));
+            var tiles = await api.CatalogAsync(CancellationToken.None);
+            await serve;
+            Assert.Equal("cs2", tiles[0].Id);
+            Assert.Equal("games", tiles[0].Group);
+        }
+        finally
+        {
+            listener.Stop();
+        }
     }
 
     [Fact]

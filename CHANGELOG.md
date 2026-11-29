@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.57.0 — Windows play client uses the café catalog
+
+- After login, `gdos-agent.exe` loads Home / Games / Apps from `GET /agent/apps`. A game added on the server appears on the PC without rebuilding the agent.
+
 ## 0.56.0 — Play home comes from the café catalog
 
 - Home / Games / Apps tiles are stored on the server. Seed includes Steam, Discord, Riot, Epic, Valorant, GTA, CS2, Dota 2, and the Steam library.

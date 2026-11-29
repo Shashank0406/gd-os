@@ -45,6 +45,18 @@ public sealed class PlayClientApi
         return SendPlayAsync("play/launch", token, cancellationToken, app);
     }
 
+    public async Task<IReadOnlyList<PlayTile>> CatalogAsync(CancellationToken cancellationToken)
+    {
+        using var response = await _http.GetAsync($"{_pc.BaseUrl}/agent/apps", cancellationToken);
+        await EnsureOk(response, cancellationToken);
+        var rows = await response.Content.ReadFromJsonAsync<List<AppRow>>(cancellationToken);
+        if (rows is null)
+        {
+            return Array.Empty<PlayTile>();
+        }
+        return rows.Select(row => new PlayTile(row.code, row.name, row.group, row.blurb ?? "")).ToArray();
+    }
+
     public static string DetailFrom(string json)
     {
         try
@@ -100,6 +112,14 @@ public sealed class PlayClientApi
     private sealed class CustomerResponse
     {
         public string display_name { get; set; } = "";
+    }
+
+    private sealed class AppRow
+    {
+        public string code { get; set; } = "";
+        public string name { get; set; } = "";
+        public string group { get; set; } = "";
+        public string? blurb { get; set; }
     }
 
     private sealed record PlayRequest(string mac_address, string hardware_uuid, string? app);

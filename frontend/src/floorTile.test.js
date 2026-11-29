@@ -14,10 +14,23 @@ test("a free PC stays a status line", () => {
 test("a postpaid tile shows the guest and elapsed time", () => {
   const label = tileLabel(
     { code: "PC-15", status: "IN_SESSION", is_billable: true, agent_desired: "UNLOCK" },
-    [{ station_code: "PC-15", holder_name: "Tile name", purchased_seconds: 0, started_at_utc: start, balance_rupees: "2.50" }],
+    [
+      {
+        station_code: "PC-15",
+        holder_name: "Tile name",
+        purchased_seconds: 0,
+        started_at_utc: start,
+        billing_mode: "POSTPAID",
+        hourly_rate_rupees: "150.00",
+        billing_increment_seconds: 60,
+        minimum_duration_seconds: 60,
+        amount_paid_rupees: "0.00",
+        balance_rupees: "2.50",
+      },
+    ],
     now,
   )
-  assert.equal(label, "IN SESSION · Unlock · Tile name · 5m 00s · ₹2.50")
+  assert.equal(label, "IN SESSION · Unlock · Tile name · 5m 00s · ₹12.50")
 })
 
 test("a paused tile freezes elapsed time", () => {
@@ -29,6 +42,11 @@ test("a paused tile freezes elapsed time", () => {
         holder_name: "Pause check",
         purchased_seconds: 0,
         started_at_utc: start,
+        billing_mode: "POSTPAID",
+        hourly_rate_rupees: "150.00",
+        billing_increment_seconds: 60,
+        minimum_duration_seconds: 60,
+        amount_paid_rupees: "0.00",
         balance_rupees: "2.50",
         paused: true,
         pause_seconds: 0,
@@ -37,24 +55,72 @@ test("a paused tile freezes elapsed time", () => {
     ],
     now,
   )
-  assert.equal(label, "IN SESSION · Lock · Pause check · Paused · 2m 00s · ₹2.50")
+  assert.equal(label, "IN SESSION · Lock · Pause check · Paused · 2m 00s · ₹5.00")
 })
 
 test("a prepaid tile shows overtime after the purchased time", () => {
   const later = Date.parse("2026-11-29T12:05:00.000Z")
   const label = tileLabel(
     { code: "PS5-01", status: "IN_SESSION", is_billable: true, agent_desired: null },
-    [{ station_code: "PS5-01", holder_name: "Ravi", purchased_seconds: 3600, started_at_utc: start, balance_rupees: "12.50" }],
+    [
+      {
+        station_code: "PS5-01",
+        holder_name: "Ravi",
+        purchased_seconds: 3600,
+        started_at_utc: start,
+        billing_mode: "PREPAID",
+        hourly_rate_rupees: "250.00",
+        billing_increment_seconds: 60,
+        minimum_duration_seconds: 60,
+        package_price_rupees: "250.00",
+        amount_paid_rupees: "250.00",
+        balance_rupees: "12.50",
+      },
+    ],
     later,
   )
-  assert.equal(label, "IN SESSION · Ravi · Overtime · ₹12.50")
+  assert.equal(label, "IN SESSION · Ravi · Overtime · ₹20.83")
 })
 
 test("a prepaid tile shows time left", () => {
   const label = tileLabel(
     { code: "PS5-01", status: "IN_SESSION", is_billable: true, agent_desired: null },
-    [{ station_code: "PS5-01", holder_name: "Ravi", purchased_seconds: 3600, started_at_utc: start, balance_rupees: "0.00" }],
+    [
+      {
+        station_code: "PS5-01",
+        holder_name: "Ravi",
+        purchased_seconds: 3600,
+        started_at_utc: start,
+        billing_mode: "PREPAID",
+        hourly_rate_rupees: "250.00",
+        billing_increment_seconds: 60,
+        minimum_duration_seconds: 60,
+        package_price_rupees: "250.00",
+        amount_paid_rupees: "250.00",
+        balance_rupees: "0.00",
+      },
+    ],
     now,
   )
   assert.equal(label, "IN SESSION · Ravi · 55m 00s left · ₹0.00")
+})
+
+test("a postpaid tile steps the due when the next minute starts", () => {
+  const justUnder = Date.parse("2026-11-29T11:00:59.000Z")
+  const justOver = Date.parse("2026-11-29T11:01:01.000Z")
+  const play = {
+    station_code: "PC-15",
+    holder_name: "Tick due",
+    purchased_seconds: 0,
+    started_at_utc: start,
+    billing_mode: "POSTPAID",
+    hourly_rate_rupees: "150.00",
+    billing_increment_seconds: 60,
+    minimum_duration_seconds: 60,
+    amount_paid_rupees: "0.00",
+    balance_rupees: "2.50",
+  }
+  const station = { code: "PC-15", status: "IN_SESSION", is_billable: true, agent_desired: "UNLOCK" }
+  assert.equal(tileLabel(station, [play], justUnder), "IN SESSION · Unlock · Tick due · 0m 59s · ₹2.50")
+  assert.equal(tileLabel(station, [play], justOver), "IN SESSION · Unlock · Tick due · 1m 01s · ₹5.00")
 })

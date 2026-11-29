@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.0 — Due ticks on the tile
+
+- The floor tile updates the amount due with the session clock, using the rate and increment saved on that session.
+- The cashier does not wait for the next server poll to see the next billed minute. Closing still uses the server amount.
+
 ## 0.33.0 — Due on the floor tile
 
 - An open session includes the amount still due.

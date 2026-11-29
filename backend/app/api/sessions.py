@@ -106,7 +106,10 @@ class SessionOut(BaseModel):
     status: SessionStatus
     billing_mode: BillingMode
     hourly_rate_rupees: str
+    billing_increment_seconds: int
+    minimum_duration_seconds: int
     package_code: str | None
+    package_price_rupees: str | None
     purchased_seconds: int
     remaining_seconds: int | None
     paused: bool
@@ -157,7 +160,10 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         status=play.status,
         billing_mode=play.billing_mode,
         hourly_rate_rupees=rupees_text(play.hourly_rate_rupees),
+        billing_increment_seconds=play.billing_increment_seconds,
+        minimum_duration_seconds=play.minimum_duration_seconds,
         package_code=play.package_code,
+        package_price_rupees=None if play.package_price_rupees is None else rupees_text(play.package_price_rupees),
         purchased_seconds=play.purchased_seconds,
         remaining_seconds=remaining,
         paused=play.paused_at is not None,

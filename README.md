@@ -50,6 +50,7 @@ Working now:
 - A cashier finds a customer by mobile, name, or username before starting a session
 - Prepaid overtime is labelled on the floor tile and on play
 - Floor tiles show the amount still due on an open session
+- That due amount steps with the billing increment as time passes
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

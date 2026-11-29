@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { chargeRupees, prepaidDue } from "./money.js"
+import { chargeRupees, prepaidDue, sessionChargeRupees, unpaidRupees } from "./money.js"
 
 test("a full hour stays the hourly rate", () => {
   assert.equal(chargeRupees("150.00", 3600), "150.00")
@@ -22,4 +22,25 @@ test("ninety minutes of simulator time is 1200 rupees", () => {
 test("prepaid preview uses the billing increment and minimum", () => {
   assert.equal(prepaidDue("150.00", 3600, 60, 60), "150.00")
   assert.equal(prepaidDue("150.00", 30, 60, 60), "2.50")
+})
+
+test("session charge follows postpaid minutes and prepaid overtime", () => {
+  const postpaid = {
+    billing_mode: "POSTPAID",
+    hourly_rate_rupees: "150.00",
+    billing_increment_seconds: 60,
+    minimum_duration_seconds: 60,
+  }
+  assert.equal(sessionChargeRupees(postpaid, 59), "2.50")
+  assert.equal(sessionChargeRupees(postpaid, 61), "5.00")
+  const prepaid = {
+    billing_mode: "PREPAID",
+    hourly_rate_rupees: "250.00",
+    billing_increment_seconds: 60,
+    purchased_seconds: 3600,
+    package_price_rupees: "250.00",
+  }
+  assert.equal(sessionChargeRupees(prepaid, 3300), "250.00")
+  assert.equal(sessionChargeRupees(prepaid, 3900), "270.83")
+  assert.equal(unpaidRupees("270.83", "250.00"), "20.83")
 })

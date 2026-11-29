@@ -365,7 +365,11 @@ def test_active_sessions_include_the_amount_due(db) -> None:
     assert listed.status_code == 200, listed.text
     by_station = {row["station_code"]: row for row in listed.json()}
     assert by_station["PC-06"]["balance_rupees"] == "2.50"
+    assert by_station["PC-06"]["billing_increment_seconds"] == 60
+    assert by_station["PC-06"]["minimum_duration_seconds"] == 60
+    assert by_station["PC-06"]["package_price_rupees"] is None
     assert by_station["PS5-01"]["balance_rupees"] == "0.00"
+    assert by_station["PS5-01"]["package_price_rupees"] == "250.00"
 
 
 def test_a_pause_is_not_billed(db) -> None:

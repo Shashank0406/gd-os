@@ -1,3 +1,5 @@
+import { sessionChargeRupees, unpaidRupees } from "./money.js"
+
 export function formatPlayClock(seconds) {
   const total = Math.max(0, seconds || 0)
   const hours = Math.floor(total / 3600)
@@ -43,10 +45,18 @@ export function tileLabel(station, sessions, nowMs = Date.now()) {
   } else {
     parts.push(formatPlayClock(elapsed))
   }
-  if (play.balance_rupees != null && play.balance_rupees !== "") {
-    parts.push(`₹${play.balance_rupees}`)
+  const due = runningDue(play, nowMs)
+  if (due != null && due !== "") {
+    parts.push(`₹${due}`)
   }
   return parts.join(" · ")
+}
+
+export function runningDue(play, nowMs = Date.now()) {
+  if (play.billing_increment_seconds && play.hourly_rate_rupees) {
+    return unpaidRupees(sessionChargeRupees(play, playedSeconds(play, nowMs)), play.amount_paid_rupees)
+  }
+  return play.balance_rupees || ""
 }
 
 export function isOvertime(play, nowMs = Date.now()) {

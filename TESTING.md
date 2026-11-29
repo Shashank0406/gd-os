@@ -66,6 +66,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Prepaid remaining is zero after the package start is in the past | Passed on the Mac, 29 Nov 2026. `pytest`: 72 passed. `npm test`: 14 passed. | `backend/tests/test_sessions.py` and `frontend/src/floorTile.test.js` |
 | Active sessions include the amount due | Passed on the Mac, 29 Nov 2026. `pytest`: 73 passed. `npm test`: 14 passed. | `backend/tests/test_sessions.py` and `frontend/src/floorTile.test.js` |
 | Floor tile shows the amount due, then cash close | Passed on the Mac, 29 Nov 2026. PC-15 showed IN SESSION · No agent · Due tile · 0m 57s · ₹2.50, then ₹5.00 after the second minute. Receipt PC-15 · Due tile cash ₹5.00. PC-15 was free. | `http://localhost:8000` |
+| Tile due steps with the billing increment on the session clock | Passed on the Mac, 29 Nov 2026. `pytest`: 73 passed. `npm test`: 16 passed. | `frontend/src/floorTile.test.js` and `frontend/src/money.test.js` |
+| Floor tile steps from ₹2.50 to ₹5.00 on the clock, then cash close | Passed on the Mac, 29 Nov 2026. PC-15 showed Tick due · 0m 01s · ₹2.50, then 1m 11s · ₹5.00 without waiting for a new poll. Cash close ₹5.00. PC-15 was free. | `http://localhost:8000` |
 
 ## Not run
 

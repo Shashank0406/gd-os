@@ -172,6 +172,11 @@ label {
   margin-bottom: 1rem;
 }
 
+.top label {
+  margin-top: 0.7rem;
+  max-width: 16rem;
+}
+
 h1,
 h2,
 p {
@@ -227,6 +232,10 @@ p {
 
 .tile.selected {
   border-color: var(--accent);
+}
+
+.tile.dim {
+  opacity: 0.35;
 }
 
 .tile.AVAILABLE {

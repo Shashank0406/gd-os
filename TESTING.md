@@ -68,6 +68,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor tile shows the amount due, then cash close | Passed on the Mac, 29 Nov 2026. PC-15 showed IN SESSION · No agent · Due tile · 0m 57s · ₹2.50, then ₹5.00 after the second minute. Receipt PC-15 · Due tile cash ₹5.00. PC-15 was free. | `http://localhost:8000` |
 | Tile due steps with the billing increment on the session clock | Passed on the Mac, 29 Nov 2026. `pytest`: 73 passed. `npm test`: 16 passed. | `frontend/src/floorTile.test.js` and `frontend/src/money.test.js` |
 | Floor tile steps from ₹2.50 to ₹5.00 on the clock, then cash close | Passed on the Mac, 29 Nov 2026. PC-15 showed Tick due · 0m 01s · ₹2.50, then 1m 11s · ₹5.00 without waiting for a new poll. Cash close ₹5.00. PC-15 was free. | `http://localhost:8000` |
+| Floor finder matches a station code or a player name | Passed on the Mac, 29 Nov 2026. `pytest`: 73 passed. `npm test`: 17 passed. | `frontend/src/floorTile.test.js` |
+| Floor Find on floor keeps matching tiles bright | Passed on the Mac, 29 Nov 2026. Search PC-15 left PC-15 bright and PC-01 dim. Search Floor with guest Floor find left only PC-15 bright. Cash close ₹2.50. PC-15 was free. | `http://localhost:8000` |
 
 ## Not run
 

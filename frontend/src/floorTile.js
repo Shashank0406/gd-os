@@ -59,6 +59,18 @@ export function runningDue(play, nowMs = Date.now()) {
   return play.balance_rupees || ""
 }
 
+export function tileMatches(station, sessions, query) {
+  const needle = (query || "").trim().toLowerCase()
+  if (!needle) {
+    return true
+  }
+  if (station.code.toLowerCase().includes(needle)) {
+    return true
+  }
+  const play = sessions.find((item) => item.station_code === station.code)
+  return Boolean(play?.holder_name && play.holder_name.toLowerCase().includes(needle))
+}
+
 export function isOvertime(play, nowMs = Date.now()) {
   return Boolean(play && play.purchased_seconds > 0 && playedSeconds(play, nowMs) >= play.purchased_seconds)
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.0 — Find a player on the floor
+
+- The cashier types a name or station code on the floor. Matching tiles stay bright. The rest dim.
+- A blank search shows every station. This does not start or move a session.
+
 ## 0.34.0 — Due ticks on the tile
 
 - The floor tile updates the amount due with the session clock, using the rate and increment saved on that session.

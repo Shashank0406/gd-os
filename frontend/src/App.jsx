@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 
 import { api } from "./api.js"
-import { formatPlayClock, isOvertime, playedSeconds, tileLabel } from "./floorTile.js"
+import { formatPlayClock, isOvertime, playedSeconds, tileLabel, tileMatches } from "./floorTile.js"
 import { prepaidDue } from "./money.js"
 import { Office } from "./Office.jsx"
 
@@ -110,6 +110,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [role, setRole] = useState("")
   const [screen, setScreen] = useState("floor")
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const [floorQuery, setFloorQuery] = useState("")
 
   async function reload() {
     try {
@@ -178,6 +179,16 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             <h1>{screen === "office" ? "Office" : "Floor"}</h1>
             {screen === "floor" && takings ? <p className="takings">{takingsLine(takings)}</p> : null}
             {screen === "floor" && utilisation ? <p className="takings">Used today {formatUse(utilisation.occupied_seconds)}</p> : null}
+            {screen === "floor" ? (
+              <label>
+                Find on floor
+                <input
+                  value={floorQuery}
+                  onChange={(event) => setFloorQuery(event.target.value)}
+                  placeholder="Name or station"
+                />
+              </label>
+            ) : null}
           </div>
           <div className="choices">
             {canOffice ? (
@@ -229,7 +240,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
                       )
                         ? "overtime"
                         : ""
-                    }`}
+                    } ${tileMatches(station, sessions, floorQuery) ? "" : "dim"}`}
                     disabled={!station.is_billable}
                     onClick={() => {
                       setSelectedCode(station.code)

@@ -21,6 +21,8 @@ class StationOut(BaseModel):
     maintenance_reason: str | None
     last_heartbeat_at: datetime | None = None
     agent_desired: str | None = None
+    mac_address: str | None = None
+    hardware_uuid: str | None = None
 
 
 class PricingPlanOut(BaseModel):

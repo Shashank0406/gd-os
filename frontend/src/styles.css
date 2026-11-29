@@ -126,6 +126,14 @@ label {
   margin-top: 0.5rem;
 }
 
+.pair-row {
+  display: grid;
+  grid-template-columns: 8rem minmax(7rem, 1fr) minmax(9rem, 1.2fr) auto auto;
+  gap: 0.6rem;
+  align-items: center;
+  margin-top: 0.45rem;
+}
+
 .override-row {
   display: grid;
   grid-template-columns: 7rem 8rem auto auto;

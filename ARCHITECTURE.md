@@ -23,7 +23,7 @@ GD OS API                  ------->  PostgreSQL (Docker volume)
 CCBoot                     ------->  diskless boot only
 ```
 
-A paired gaming PC opens `/play` and identifies itself with the same MAC address and hardware id as the agent. That screen follows the cashier session on that station, including a guest with no login. A registered customer can still sign in on `/play` from another browser. Staff still start and end every session.
+A manager pairs a gaming PC from Office. That PC opens `/play` and identifies itself with the same MAC address and hardware id as the agent. That screen follows the cashier session on that station, including a guest with no login. A registered customer can still sign in on `/play` from another browser. Staff still start and end every session.
 
 PS5 consoles and racing simulators have no agent. Staff start and end those sessions from the cashier UI. The software does not power them off.
 

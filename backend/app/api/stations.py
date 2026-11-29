@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
 from app.db.session import get_db
+from app.models.agent import StationAgent
 from app.models.enums import StationStatus
 from app.models.identity import User
 from app.models.station import Station
@@ -33,8 +34,31 @@ def _call(action):
 
 
 def _one(db: Session, station: Station) -> StationOut:
-    desired = desired_for_stations(db, [station])
-    return StationOut.model_validate(station).model_copy(update={"agent_desired": desired[station.id]})
+    return _many(db, [station])[0]
+
+
+def _many(db: Session, stations: list[Station]) -> list[StationOut]:
+    desired = desired_for_stations(db, stations)
+    agents = {}
+    ids = [station.id for station in stations]
+    if ids:
+        agents = {
+            row.station_id: row
+            for row in db.scalars(select(StationAgent).where(StationAgent.station_id.in_(ids)))
+        }
+    out = []
+    for station in stations:
+        agent = agents.get(station.id)
+        out.append(
+            StationOut.model_validate(station).model_copy(
+                update={
+                    "agent_desired": desired[station.id],
+                    "mac_address": None if agent is None else agent.mac_address,
+                    "hardware_uuid": None if agent is None else agent.hardware_uuid,
+                }
+            )
+        )
+    return out
 
 
 @router.get("", response_model=list[StationOut])
@@ -43,11 +67,7 @@ def list_stations(
     _: User = Depends(require_permission("stations.read")),
 ) -> list[StationOut]:
     stations = list(db.scalars(select(Station).order_by(Station.code)))
-    desired = desired_for_stations(db, stations)
-    return [
-        StationOut.model_validate(station).model_copy(update={"agent_desired": desired[station.id]})
-        for station in stations
-    ]
+    return _many(db, stations)
 
 
 @router.post("/{station_code}/agent", status_code=201)

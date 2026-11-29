@@ -64,9 +64,12 @@ def test_unpaired_pc_is_locked_out_and_a_session_unlocks_it(db) -> None:
         floor = client.get("/stations")
         pc = next(item for item in floor.json() if item["code"] == "PC-01")
         assert pc["agent_desired"] == "LOCK"
+        assert pc["mac_address"] == MAC
+        assert pc["hardware_uuid"] == HARDWARE
         assert pc["last_heartbeat_at"] is not None
         ps5 = next(item for item in floor.json() if item["code"] == "PS5-01")
         assert ps5["agent_desired"] is None
+        assert ps5["mac_address"] is None
 
 
 def test_cashier_cannot_pair_and_other_devices_cannot_run_an_agent(db) -> None:

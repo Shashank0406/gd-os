@@ -11,7 +11,7 @@ Migrations:
 - `0003_staff_auth` adds roles, permissions, users, and audit logs.
 - `0004_customers` adds customer accounts. Login is username and password. Mobile is stored for cashier lookup.
 - `0005_sessions` adds sessions, extensions, and payments. Active sessions are unique per station and per customer.
-- `0006_station_agents` pairs one gaming PC to a MAC address and a hardware id.
+- `0006_station_agents` pairs one gaming PC to a MAC address and a hardware id. A manager sets that pair from Office. `GET /stations` returns those values for a paired PC.
 - `0007_reservations` holds a station for a time range. Scheduled holds on one station cannot overlap.
 
 Tables in this migration:

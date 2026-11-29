@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0 — Pair PCs from Office
+
+- A manager or super admin pairs a gaming PC from Office with its MAC address and hardware id.
+- The floor still shows No agent, Lock, or Unlock. Office also shows the play link for that PC.
+- A cashier cannot pair a PC.
+
 ## 0.22.0 — Station play view
 
 - A paired gaming PC opens `/play` and follows the cashier session on that station, including a guest with no login.

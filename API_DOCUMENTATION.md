@@ -91,7 +91,7 @@ Requires a staff token. Returns the username and role.
 
 ## POST /stations/{code}/agent
 
-Requires `stations.manage`. A manager pairs a gaming PC. PS5s, simulators, and `CASHIER-01` are rejected. The MAC address and hardware id must not already belong to another station.
+Requires `stations.manage`. A manager pairs a gaming PC from Office. PS5s, simulators, and `CASHIER-01` are rejected. The MAC address and hardware id must not already belong to another station. `GET /stations` includes those values for a paired PC.
 
 ## POST /agent/heartbeat
 

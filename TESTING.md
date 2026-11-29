@@ -46,6 +46,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | A customer sees only their open session; staff and another customer cannot | Passed on the Mac, 29 Nov 2026. `pytest`: 61 passed. Postpaid on PC-12 showed due ₹2.50. | `backend/tests/test_play.py` |
 | `/play` is a customer sign-in, not the cashier floor | Passed on the Mac, 29 Nov 2026. The page title was GD OS Play, with Username, Password, and Sign in. No station tiles. | `http://localhost:8000/play` |
 | Station play waits, then shows a guest session, then waits again | Passed on the Mac, 29 Nov 2026. `pytest`: 62 passed. PC-01 showed Waiting, then Play guest ₹2.50 pay at the end, then Waiting after cash close. | `http://localhost:8000/play` and `backend/tests/test_play.py` |
+| GET /stations returns the paired MAC on PC-01, cashier cannot pair | Passed on the Mac, 29 Nov 2026. `pytest`: 62 passed. | `backend/tests/test_agent.py` |
+| Office lists PC-01 as paired with a Play link, and PC-02 as no agent | Passed on the Mac, 29 Nov 2026. PC agents showed PC-01 · lock with Play, and PC-02 · no agent. Live pairing was not changed. | `http://localhost:8000` |
 
 ## Not run
 

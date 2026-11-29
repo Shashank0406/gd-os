@@ -5,6 +5,7 @@ import { api } from "./api.js"
 export function Office({ token, role, staffName, pricing, stations, onReload, onUnauthorized }) {
   const canWriteStaff = role === "SUPER_ADMIN"
   const canWritePrice = role === "SUPER_ADMIN"
+  const canPair = role === "SUPER_ADMIN" || role === "MANAGER"
   const [people, setPeople] = useState([])
   const [audit, setAudit] = useState([])
   const [error, setError] = useState("")
@@ -41,6 +42,18 @@ export function Office({ token, role, staffName, pricing, stations, onReload, on
         pricing={pricing}
         stations={stations}
         canWrite={canWritePrice}
+        onReload={async () => {
+          await onReload()
+          await reloadOffice()
+        }}
+        onUnauthorized={onUnauthorized}
+        onNotice={setNotice}
+        onError={setError}
+      />
+      <PcPairing
+        token={token}
+        stations={stations}
+        canWrite={canPair}
         onReload={async () => {
           await onReload()
           await reloadOffice()
@@ -407,6 +420,87 @@ async function savePrice(path, body, token, onReload, onUnauthorized, onNotice, 
   try {
     await api(path, { method: "PATCH", token, body })
     onNotice("Price saved. New sessions use it.")
+    await onReload()
+  } catch (err) {
+    if (err.status === 401) {
+      onUnauthorized()
+      return
+    }
+    onError(err.message)
+  }
+}
+
+function PcPairing({ token, stations, canWrite, onReload, onUnauthorized, onNotice, onError }) {
+  const pcs = (stations || []).filter((station) => station.device_type === "PC")
+  return (
+    <div className="group">
+      <h2>PC agents</h2>
+      <p className="takings">Pair a diskless PC. That PC opens /play with the same MAC address and hardware id.</p>
+      {pcs.map((station) => (
+        <PairRow
+          key={station.id}
+          station={station}
+          canWrite={canWrite}
+          onSave={(body) => pairPc(station.code, body, token, onReload, onUnauthorized, onNotice, onError)}
+        />
+      ))}
+    </div>
+  )
+}
+
+function PairRow({ station, canWrite, onSave }) {
+  const [mac, setMac] = useState(station.mac_address || "")
+  const [hardware, setHardware] = useState(station.hardware_uuid || "")
+  const [busy, setBusy] = useState(false)
+  const paired = Boolean(station.mac_address)
+  const unchanged = mac === (station.mac_address || "") && hardware === (station.hardware_uuid || "")
+
+  useEffect(() => {
+    setMac(station.mac_address || "")
+    setHardware(station.hardware_uuid || "")
+  }, [station.id, station.mac_address, station.hardware_uuid])
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await onSave({ mac_address: mac, hardware_uuid: hardware })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const playPath =
+    paired && station.mac_address && station.hardware_uuid
+      ? `/play?mac=${encodeURIComponent(station.mac_address)}&hardware=${encodeURIComponent(station.hardware_uuid)}`
+      : null
+
+  return (
+    <form className="pair-row" onSubmit={submit}>
+      <strong>
+        {station.code}
+        {station.agent_desired === "UNPAIRED" ? " · no agent" : station.agent_desired ? ` · ${station.agent_desired.toLowerCase()}` : ""}
+      </strong>
+      <input value={mac} onChange={(event) => setMac(event.target.value)} placeholder="MAC" disabled={!canWrite || busy} />
+      <input value={hardware} onChange={(event) => setHardware(event.target.value)} placeholder="Hardware id" disabled={!canWrite || busy} />
+      {canWrite ? (
+        <button type="submit" disabled={busy || !mac || !hardware || unchanged}>
+          {paired ? "Save" : "Pair"}
+        </button>
+      ) : null}
+      {playPath ? (
+        <a className="takings" href={playPath}>
+          Play
+        </a>
+      ) : null}
+    </form>
+  )
+}
+
+async function pairPc(code, body, token, onReload, onUnauthorized, onNotice, onError) {
+  try {
+    const saved = await api(`/stations/${code}/agent`, { method: "POST", token, body })
+    onNotice(`${code} is paired. Open /play?mac=${saved.mac_address}&hardware=${saved.hardware_uuid} on that PC.`)
     await onReload()
   } catch (err) {
     if (err.status === 401) {

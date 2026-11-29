@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.40.0 — Unique floor search selects the station
+
+- When Find on floor matches one billable station, that tile is selected and the panel opens.
+- Several matches still only dim the rest. A blank search does not change the selection.
+
 ## 0.39.0 — Change who is playing
 
 - A cashier can rename a walk-in on an open session, or assign a customer, without ending the session.

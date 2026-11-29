@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { endButtonLabel, floorOccupancy, playClockLine, runningDue, tileLabel, tileMatches, tileShown } from "./floorTile.js"
+import { endButtonLabel, floorOccupancy, playClockLine, runningDue, tileLabel, tileMatches, tileShown, uniqueMatch } from "./floorTile.js"
 
 const start = "2026-11-29T11:00:00.000Z"
 const now = Date.parse("2026-11-29T11:05:00.000Z")
@@ -157,6 +157,11 @@ test("the floor finder matches a station code or a player name", () => {
   assert.equal(tileMatches(pc15, sessions, "RAV"), true)
   assert.equal(tileMatches(pc02, sessions, "ravi"), false)
   assert.equal(tileMatches(pc02, sessions, "pc-15"), false)
+  const desk = { code: "CASHIER-01", status: "AVAILABLE", is_billable: false }
+  assert.equal(uniqueMatch([pc15, pc02, desk], sessions, ""), null)
+  assert.equal(uniqueMatch([pc15, pc02, desk], sessions, "pc"), null)
+  assert.equal(uniqueMatch([pc15, pc02, desk], sessions, "pc-15"), "PC-15")
+  assert.equal(uniqueMatch([pc15, pc02, desk], sessions, "ravi"), "PC-15")
 })
 
 test("the floor can show occupancy and filter by play", () => {

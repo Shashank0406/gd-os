@@ -111,6 +111,14 @@ export function tileMatches(station, sessions, query) {
   return Boolean(play?.holder_name && play.holder_name.toLowerCase().includes(needle))
 }
 
+export function uniqueMatch(stations, sessions, query) {
+  if (!(query || "").trim()) {
+    return null
+  }
+  const hits = stations.filter((station) => station.is_billable && tileMatches(station, sessions, query))
+  return hits.length === 1 ? hits[0].code : null
+}
+
 export function isOvertime(play, nowMs = Date.now()) {
   return Boolean(play && play.purchased_seconds > 0 && playedSeconds(play, nowMs) >= play.purchased_seconds)
 }

@@ -12,6 +12,7 @@ import {
   tileLabel,
   tileMatches,
   tileShown,
+  uniqueMatch,
 } from "./floorTile.js"
 import { prepaidDue } from "./money.js"
 import { Office } from "./Office.jsx"
@@ -181,6 +182,19 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
       clearInterval(timer)
     }
   }, [token])
+
+  useEffect(() => {
+    if (screen !== "floor") {
+      return
+    }
+    const code = uniqueMatch(stations, sessions, floorQuery)
+    if (!code) {
+      return
+    }
+    setSelectedCode(code)
+    setNotice("")
+    setReceipt(null)
+  }, [floorQuery, stations, sessions, screen])
 
   const canManage = role === "SUPER_ADMIN" || role === "MANAGER"
   const canOffice = role === "SUPER_ADMIN" || role === "MANAGER"

@@ -44,6 +44,6 @@ Money is stored in rupees with two decimal places (`numeric(12,2)`). ₹150 is `
 
 ## Boundaries for later modules
 
-Sessions, payments, stations, and audit logs are the core. Food and beverage can attach a future order to a session id without changing the billing formula.
+A sold membership is a customer record with a start and end. New PC sessions for that customer snapshot the member hourly rate. Guests and sessions that already started keep the café rate. Membership sales are takings on the Asia/Kolkata day. Food and beverage can attach a future order to a session id without changing the billing formula.
 
 The server identifies a diskless PC by MAC and hardware id on every heartbeat, because a shared CCBoot image cannot store a unique secret per PC and write-back is discarded on reboot. The server returns lock or unlock. An active session is the only unlock. Lock and unlock on a physical PC stay unverified until one diskless PC test passes.

@@ -17,6 +17,7 @@ Migrations:
 - `0009_session_message` stores one cashier note on the open session for the play screen.
 - `0010_session_screen_lock` stores `screen_locked` on a session. The agent covers that PC while the bill keeps running.
 - `0011_session_stays` records each station a session occupied. A move closes the old stay and opens a new one.
+- `0012_memberships` stores membership plans and sold memberships. Seed `MEMBER` is 30 days, ₹999.00, PC ₹120.00 / hour.
 
 Tables in this migration:
 

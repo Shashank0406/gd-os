@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models.enums import DeviceType, StationStatus
 from app.services.access import ensure_access
+from app.models.membership import MembershipPlan
 from app.models.pricing import Package, PriceChangeLog, PricingPlan
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
@@ -51,15 +52,17 @@ class SeedResult:
     stations_inserted: int
     plans_inserted: int
     packages_inserted: int
+    memberships_inserted: int
 
 
 def seed(session: Session) -> SeedResult:
     stations_inserted = _seed_stations(session)
     plans_inserted = _seed_plans(session)
     packages_inserted = _seed_packages(session)
+    memberships_inserted = _seed_memberships(session)
     ensure_access(session)
     session.commit()
-    return SeedResult(stations_inserted, plans_inserted, packages_inserted)
+    return SeedResult(stations_inserted, plans_inserted, packages_inserted, memberships_inserted)
 
 
 def _seed_stations(session: Session) -> int:
@@ -132,6 +135,24 @@ def _seed_packages(session: Session) -> int:
     return inserted
 
 
+def _seed_memberships(session: Session) -> int:
+    exists = session.scalar(select(MembershipPlan.id).where(MembershipPlan.code == "MEMBER"))
+    if exists is not None:
+        return 0
+    plan = MembershipPlan(
+        code="MEMBER",
+        name="Member",
+        duration_days=30,
+        price_rupees=rupees("999"),
+        pc_hourly_rate_rupees=rupees("120"),
+        is_active=True,
+    )
+    session.add(plan)
+    session.flush()
+    _log_initial_price(session, "membership_plan", plan.id, "price_rupees", rupees("999"))
+    return 1
+
+
 def _log_initial_price(session: Session, entity_type: str, entity_id, field_name: str, value: Decimal) -> None:
     session.add(
         PriceChangeLog(
@@ -155,7 +176,8 @@ def main() -> None:
         "seed complete "
         f"stations={result.stations_inserted} "
         f"plans={result.plans_inserted} "
-        f"packages={result.packages_inserted}"
+        f"packages={result.packages_inserted} "
+        f"memberships={result.memberships_inserted}"
     )
 
 

@@ -11,6 +11,7 @@ from app.api.agent import router as agent_router
 from app.api.audit import router as audit_router
 from app.api.auth import router as auth_router
 from app.api.customers import router as customers_router
+from app.api.memberships import router as memberships_router
 from app.api.pricing import router as pricing_router
 from app.api.reservations import router as reservations_router
 from app.api.reports import router as reports_router
@@ -25,10 +26,11 @@ settings = get_settings()
 app = FastAPI(
     title="GD OS",
     summary="Gamers District Operating System",
-    version="0.44.0",
+    version="0.45.0",
 )
 app.include_router(auth_router)
 app.include_router(customers_router)
+app.include_router(memberships_router)
 app.include_router(sessions_router)
 app.include_router(staff_router)
 app.include_router(audit_router)

@@ -65,6 +65,15 @@ def start_session(
         hourly_rate, schedule_label = hourly_rate_at(db, plan, started_at)
     except PricingError as exc:
         raise SessionError(exc.status_code, exc.detail) from exc
+    membership_code = None
+    if customer is not None and station.device_type == DeviceType.PC:
+        from app.services.memberships import active_membership
+
+        membership = active_membership(db, customer.id, started_at)
+        if membership is not None:
+            hourly_rate = rupees(membership.pc_hourly_rate_rupees)
+            schedule_label = membership.plan_name
+            membership_code = membership.plan_code
     package = _package_for(db, station, package_code) if package_code else None
     purchased, due_now = _opening_quote(billing_mode, plan, package, duration_seconds, hourly_rate)
     if due_now > 0 and payment_method not in {PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD}:
@@ -87,6 +96,7 @@ def start_session(
         "package_price_rupees": None if package is None else rupees_text(package.price_rupees),
         "purchased_seconds": purchased,
         "billing_mode": billing_mode.value,
+        "membership_code": membership_code,
     }
     play = PlaySession(
         station_id=station.id,

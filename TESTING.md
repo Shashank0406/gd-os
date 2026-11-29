@@ -88,6 +88,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor locks PC-01, heartbeat stays LOCK, then unlock and cash close | Passed on the Mac, 29 Nov 2026. Tile showed Locked and 0m 19s with Unlock PC. Heartbeat LOCK while billed, UNLOCK after Unlock PC, LOCK after close ₹2.50. Live pairing was not changed. | `http://localhost:8000` |
 | Utilisation splits occupied time across a move | Passed on the Mac, 29 Nov 2026. `pytest`: 77 passed. `npm test`: 23 passed. Forty seconds on PC-05 and sixty on PC-06. | `backend/tests/test_reports.py` |
 | Floor move PC-15 to PC-14 splits use, then cash close | Passed on the Mac, 29 Nov 2026. Stays were PC-15 13s and PC-14 13s. Close paid ₹2.50. Both PCs were free. Live pairing was not changed. | `http://localhost:8000` |
+| Member PC sessions use the saved member rate | Passed on the Mac, 29 Nov 2026. `pytest`: 81 passed. `npm test`: 23 passed. Guest still ₹2.50. Member PC minute ₹2.00. Cashier cannot patch the plan. | `backend/tests/test_memberships.py` |
+| Floor sells Member and bills PC-15 at ₹120 / hour | Passed on the Mac, 29 Nov 2026. Membership ₹999.00 cash. PC-15 member session closed ₹2.00. Office listed Member · 30 days · ₹999.00 · PC ₹120.00 / hour. Live café rates and pairing were not changed. | `http://localhost:8000` |
 
 ## Not run
 

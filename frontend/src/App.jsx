@@ -128,6 +128,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [takings, setTakings] = useState(null)
   const [utilisation, setUtilisation] = useState(null)
   const [reservations, setReservations] = useState([])
+  const [memberships, setMemberships] = useState([])
   const [role, setRole] = useState("")
   const [screen, setScreen] = useState("floor")
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -137,13 +138,14 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
 
   async function reload() {
     try {
-      const [nextStations, nextSessions, nextPricing, nextTakings, nextReservations, nextUse] = await Promise.all([
+      const [nextStations, nextSessions, nextPricing, nextTakings, nextReservations, nextUse, nextMemberships] = await Promise.all([
         api("/stations", { token }),
         api("/sessions/active", { token }),
         api("/pricing", { token }),
         api("/reports/takings", { token }),
         api("/reservations", { token }),
         api("/reports/utilisation", { token }),
+        api("/memberships", { token }),
       ])
       setStations(nextStations)
       setSessions(nextSessions)
@@ -151,6 +153,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
       setTakings(nextTakings)
       setReservations(nextReservations)
       setUtilisation(nextUse)
+      setMemberships(nextMemberships)
       setError("")
     } catch (err) {
       if (err.status === 401) {
@@ -284,6 +287,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             role={role}
             staffName={staffName}
             pricing={pricing}
+            memberships={memberships}
             stations={stations}
             onReload={reload}
             onUnauthorized={onUnauthorized}
@@ -355,6 +359,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             token={token}
             station={selected}
             pricing={pricing}
+            memberships={memberships}
             reservations={reservations.filter((item) => item.station_code === selected.code)}
             onStarted={reload}
             onUnauthorized={onUnauthorized}
@@ -384,7 +389,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   )
 }
 
-function StartPanel({ token, station, pricing, reservations, utilisation, onStarted, onUnauthorized, onNotice }) {
+function StartPanel({ token, station, pricing, memberships, reservations, utilisation, onStarted, onUnauthorized, onNotice }) {
   const [who, setWho] = useState("guest")
   const [guestLabel, setGuestLabel] = useState("")
   const [lookup, setLookup] = useState("")
@@ -402,9 +407,16 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
   const plan = useMemo(() => planFor(pricing.plans, station), [pricing.plans, station])
   const packages = pricing.packages.filter((item) => item.device_type === station.device_type && item.is_active)
   const usesPackage = mode === "PACKAGE_NOW" || mode === "PACKAGE_LATER"
+  const memberPlan = (memberships || []).find((item) => item.code === "MEMBER")
+  const hourlyShown =
+    who === "customer" && customer?.membership_pc_hourly_rate_rupees && station.device_type === "PC"
+      ? customer.membership_pc_hourly_rate_rupees
+      : plan
+        ? shownRate(plan)
+        : ""
   const dueNow =
     mode === "PREPAID" && plan
-      ? prepaidDue(shownRate(plan), duration, plan.billing_increment_seconds, plan.minimum_duration_seconds)
+      ? prepaidDue(hourlyShown, duration, plan.billing_increment_seconds, plan.minimum_duration_seconds)
       : mode === "PACKAGE_NOW"
         ? packages.find((item) => item.code === packageCode)?.price_rupees || ""
         : "0.00"
@@ -452,6 +464,34 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
         body: { display_name: walkInName, mobile: lookup },
       })
       setCustomer(created)
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function sellMembership() {
+    setBusy(true)
+    setError("")
+    try {
+      const sold = await api(`/customers/${customer.id}/memberships`, {
+        method: "POST",
+        token,
+        body: { plan_code: memberPlan.code, payment_method: method },
+      })
+      setCustomer({
+        ...customer,
+        membership_name: sold.plan_name,
+        membership_ends_at_utc: sold.ends_at_utc,
+        membership_pc_hourly_rate_rupees: sold.pc_hourly_rate_rupees,
+      })
+      onNotice(`Sold ${sold.plan_name} to ${customer.display_name} for ₹${sold.price_rupees}.`)
+      await onStarted()
     } catch (err) {
       if (err.status === 401) {
         onUnauthorized()
@@ -557,8 +597,9 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
         <p className="eyebrow">{station.code}</p>
         <h2>Start session</h2>
         <p>
-          {plan ? `₹${shownRate(plan)} / hour` : "No hourly price"}
-          {plan?.effective_label ? ` · ${plan.effective_label}` : ""}
+          {hourlyShown ? `₹${hourlyShown} / hour` : "No hourly price"}
+          {customer?.membership_name && station.device_type === "PC" ? ` · ${customer.membership_name}` : ""}
+          {plan?.effective_label && !customer?.membership_name ? ` · ${plan.effective_label}` : ""}
         </p>
         <p>Used today {formatUse(usedSeconds(utilisation, station.code))}</p>
         {held ? <p>Reserved now for {held.holder_name}.</p> : null}
@@ -609,9 +650,20 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
             >
               {row.display_name}
               {row.username ? ` · ${row.username}` : ""}
+              {row.membership_name ? " · Member" : ""}
             </button>
           ))}
-          {customer ? <p>{customer.display_name}</p> : null}
+          {customer ? (
+            <p>
+              {customer.display_name}
+              {customer.membership_name ? ` · ${customer.membership_name}` : ""}
+            </p>
+          ) : null}
+          {customer && !customer.membership_name && memberPlan && station.device_type === "PC" ? (
+            <button className="secondary" type="button" onClick={sellMembership} disabled={busy}>
+              Sell {memberPlan.name} · ₹{memberPlan.price_rupees}
+            </button>
+          ) : null}
           {!customer ? (
             <>
               <label>
@@ -678,6 +730,9 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
       ) : (
         <p>Collected at the end, from the price saved when this session starts.</p>
       )}
+      {customer && !customer.membership_name && memberPlan && station.device_type === "PC" && Number(dueNow) <= 0 ? (
+        <MethodPicker method={method} onChange={setMethod} />
+      ) : null}
       {error ? <p className="error">{error}</p> : null}
       <button type="submit" disabled={busy || (who === "guest" ? !guestLabel.trim() : !customer) || (usesPackage && !packageCode)}>
         Start

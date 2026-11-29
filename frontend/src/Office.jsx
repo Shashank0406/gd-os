@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
 
-export function Office({ token, role, staffName, pricing, stations, onReload, onUnauthorized }) {
+export function Office({ token, role, staffName, pricing, memberships, stations, onReload, onUnauthorized }) {
   const canWriteStaff = role === "SUPER_ADMIN"
   const canWritePrice = role === "SUPER_ADMIN"
   const canPair = role === "SUPER_ADMIN" || role === "MANAGER"
@@ -40,6 +40,7 @@ export function Office({ token, role, staffName, pricing, stations, onReload, on
       <Prices
         token={token}
         pricing={pricing}
+        memberships={memberships}
         stations={stations}
         canWrite={canWritePrice}
         onReload={async () => {
@@ -77,9 +78,10 @@ export function Office({ token, role, staffName, pricing, stations, onReload, on
   )
 }
 
-function Prices({ token, pricing, stations, canWrite, onReload, onUnauthorized, onNotice, onError }) {
+function Prices({ token, pricing, memberships, stations, canWrite, onReload, onUnauthorized, onNotice, onError }) {
   const plans = (pricing.plans || []).filter((plan) => !plan.station_id)
   const packages = pricing.packages || []
+  const memberPlans = memberships || []
   const billable = (stations || []).filter((station) => station.is_billable)
 
   return (
@@ -104,6 +106,12 @@ function Prices({ token, pricing, stations, canWrite, onReload, onUnauthorized, 
             onError={onError}
           />
         </div>
+      ))}
+      <h2>Membership</h2>
+      {memberPlans.map((item) => (
+        <p key={item.id} className="takings">
+          {item.name} · {item.duration_days} days · ₹{item.price_rupees} · PC ₹{item.pc_hourly_rate_rupees} / hour
+        </p>
       ))}
       {packages.map((item) => (
         <PriceRow

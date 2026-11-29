@@ -17,6 +17,7 @@ def test_seed_creates_the_cafe_catalog(db) -> None:
     assert result.stations_inserted == 21
     assert result.plans_inserted == 3
     assert result.packages_inserted == 3
+    assert result.memberships_inserted == 1
     assert db.scalar(select(func.count()).select_from(Station)) == 21
 
     codes = set(db.scalars(select(Station.code)))
@@ -57,7 +58,7 @@ def test_seed_creates_the_cafe_catalog(db) -> None:
         "PS5-3H": Decimal("600.00"),
     }
     assert db.scalar(select(func.count()).select_from(PricingSchedule)) == 0
-    assert db.scalar(select(func.count()).select_from(PriceChangeLog)) == 6
+    assert db.scalar(select(func.count()).select_from(PriceChangeLog)) == 7
 
 
 def test_seed_again_does_not_change_an_edited_price(db) -> None:
@@ -77,6 +78,7 @@ def test_seed_again_does_not_change_an_edited_price(db) -> None:
     assert second.stations_inserted == 0
     assert second.plans_inserted == 0
     assert second.packages_inserted == 0
+    assert second.memberships_inserted == 0
     db.refresh(plan)
     assert plan.hourly_rate_rupees == Decimal("180.00")
 

@@ -51,7 +51,19 @@ Requires `customers.write`. A cashier registers a walk-in with `display_name` an
 
 ## GET /customers/search
 
-Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404.
+Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404. Each row includes an active membership name and member PC rate when one is in force.
+
+## GET /memberships
+
+Requires `pricing.read`. Lists active membership plans, including the monthly price and the member PC hourly rate.
+
+## PATCH /memberships/{id}
+
+Requires `pricing.write`. Body may include `price_rupees`, `pc_hourly_rate_rupees`, and `duration_days`. A cashier is refused. Already sold memberships and open sessions keep the rates they saved.
+
+## POST /customers/{id}/memberships
+
+Requires `customers.write`. Body: `plan_code` and `payment_method`. Starts now and lasts the plan days. A customer who already has a membership is refused. The sale is recorded in daily takings.
 
 ## GET /sessions/mine
 
@@ -147,7 +159,7 @@ Requires `sessions.read`. Optional `date` is `YYYY-MM-DD` in Asia/Kolkata. Each 
 
 ## GET /reports/takings
 
-Requires `sessions.read`. Optional `date` is `YYYY-MM-DD`. When it is omitted, the date is today in Asia/Kolkata. The total is the sum of payments recorded on that local day. A payment just before midnight stays on that day, and one at midnight belongs to the next day.
+Requires `sessions.read`. Optional `date` is `YYYY-MM-DD`. When it is omitted, the date is today in Asia/Kolkata. The total is the sum of session payments and membership sales recorded on that local day. A payment just before midnight stays on that day, and one at midnight belongs to the next day. Membership sales use station code `MEMBER`.
 
 ## GET /stations
 

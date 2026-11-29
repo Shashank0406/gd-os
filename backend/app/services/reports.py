@@ -8,6 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import PaymentMethod
+from app.models.membership import CustomerMembership
 from app.models.play_session import Payment, PlaySession, SessionStay
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
@@ -49,6 +50,24 @@ def takings_for(db: Session, day: date) -> dict:
                 "session_id": str(payment.session_id),
             }
         )
+    sold_day = func.date(func.timezone("Asia/Kolkata", CustomerMembership.sold_at))
+    memberships = list(db.scalars(select(CustomerMembership).where(sold_day == day).order_by(CustomerMembership.sold_at)))
+    for sold in memberships:
+        amount = rupees(sold.price_rupees)
+        totals[sold.payment_method] = rupees(totals[sold.payment_method] + amount)
+        recorded = sold.sold_at
+        if recorded.tzinfo is None:
+            recorded = recorded.replace(tzinfo=ZoneInfo("UTC"))
+        payments.append(
+            {
+                "recorded_at_local": recorded.astimezone(KOLKATA).isoformat(),
+                "station_code": "MEMBER",
+                "method": sold.payment_method.value,
+                "amount_rupees": rupees_text(amount),
+                "session_id": str(sold.id),
+            }
+        )
+    payments.sort(key=lambda item: item["recorded_at_local"])
     total = rupees(sum(totals.values(), Decimal("0.00")))
     return {
         "date": day.isoformat(),

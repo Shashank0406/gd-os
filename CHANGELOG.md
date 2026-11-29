@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.45.0 — Member PC rate
+
+- Office lists the Member plan. A cashier sells it to a customer for cash, UPI, or card. That sale is in today's takings.
+- A new PC session for that customer uses the saved member hourly rate. Guests and an already open session keep the café rate. A cashier cannot change the plan.
+
 ## 0.44.0 — Use splits when a session moves
 
 - Occupied time stays on the station that was in use. After a move, later time counts on the new station.

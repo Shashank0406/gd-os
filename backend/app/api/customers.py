@@ -20,6 +20,9 @@ class CustomerOut(BaseModel):
     display_name: str
     mobile: str
     has_password: bool
+    membership_name: str | None = None
+    membership_ends_at_utc: str | None = None
+    membership_pc_hourly_rate_rupees: str | None = None
 
 
 class CustomerAuthOut(BaseModel):
@@ -48,19 +51,26 @@ class WalkInIn(BaseModel):
     password: str | None = None
 
 
-def _out(customer: Customer) -> CustomerOut:
+def _out(db: Session, customer: Customer) -> CustomerOut:
+    from app.schemas.money import rupees_text
+    from app.services.memberships import active_membership
+
+    membership = active_membership(db, customer.id)
     return CustomerOut(
         id=str(customer.id),
         username=customer.username,
         display_name=customer.display_name,
         mobile=customer.mobile,
         has_password=customer.password_hash is not None,
+        membership_name=None if membership is None else membership.plan_name,
+        membership_ends_at_utc=None if membership is None else membership.ends_at.isoformat(),
+        membership_pc_hourly_rate_rupees=None if membership is None else rupees_text(membership.pc_hourly_rate_rupees),
     )
 
 
-def _auth(customer: Customer) -> CustomerAuthOut:
+def _auth(db: Session, customer: Customer) -> CustomerAuthOut:
     token, expires_in = create_access_token(customer.id, kind="customer")
-    return CustomerAuthOut(access_token=token, token_type="bearer", expires_in=expires_in, customer=_out(customer))
+    return CustomerAuthOut(access_token=token, token_type="bearer", expires_in=expires_in, customer=_out(db, customer))
 
 
 @router.post("/register", response_model=CustomerAuthOut, status_code=201)
@@ -78,7 +88,7 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)) 
         )
     except CustomerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    return _auth(customer)
+    return _auth(db, customer)
 
 
 @router.post("/login", response_model=CustomerAuthOut)
@@ -100,7 +110,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)) -> Cus
         )
         db.commit()
         raise HTTPException(status_code=401, detail="Invalid username or password")
-    token_body = _auth(customer)
+    token_body = _auth(db, customer)
     record_audit(
         db,
         actor=None,
@@ -115,8 +125,8 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)) -> Cus
 
 
 @router.get("/me", response_model=CustomerOut)
-def me(customer: Customer = Depends(get_current_customer)) -> CustomerOut:
-    return _out(customer)
+def me(db: Session = Depends(get_db), customer: Customer = Depends(get_current_customer)) -> CustomerOut:
+    return _out(db, customer)
 
 
 @router.get("/search", response_model=list[CustomerOut])
@@ -133,7 +143,7 @@ def search(
         rows = search_customers(db, needle)
     except CustomerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    return [_out(row) for row in rows]
+    return [_out(db, row) for row in rows]
 
 
 @router.post("", response_model=CustomerOut, status_code=201)
@@ -153,7 +163,7 @@ def create_walk_in(
         )
     except CustomerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    return _out(customer)
+    return _out(db, customer)
 
 
 def _client(request: Request) -> str:

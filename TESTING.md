@@ -82,6 +82,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Find on floor PC-15 opens the PC-15 start panel | Passed on the Mac, 29 Nov 2026. Typing PC-15 selected that tile and showed Start session for PC-15. No session was started. | `http://localhost:8000` |
 | A paused tile uses a distinct stripe | Passed on the Mac, 29 Nov 2026. `pytest`: 74 passed. `npm test`: 20 passed. | `frontend/src/floorTile.test.js` |
 | Floor PC-15 pause uses the blue stripe, then cash close | Passed on the Mac, 29 Nov 2026. PC-15 class was `tile IN_SESSION selected paused` with inset `rgb(108, 180, 212)`. Receipt cash ₹2.50. PC-15 was free. | `http://localhost:8000` |
+| Overtime chime fires once when prepaid time runs out | Passed on the Mac, 29 Nov 2026. `pytest`: 74 passed. `npm test`: 21 passed. | `frontend/src/floorTile.test.js` |
+| Floor names PC-15 overtime after a one-minute prepaid, then cash close | Passed on the Mac, 29 Nov 2026. After 60 purchased seconds the tile showed Overtime and the notice PC-15 overtime. Close paid ₹5.00. PC-15 was free. | `http://localhost:8000` |
 
 ## Not run
 

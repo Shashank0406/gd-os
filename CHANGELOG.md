@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.42.0 — Overtime sounds on the floor
+
+- When prepaid time runs out, the floor plays a short chime and names the station.
+- The chime does not repeat for that session. A paused overtime session stays quiet until it is running again.
+
 ## 0.41.0 — Paused tiles use a distinct stripe
 
 - A paused floor tile uses a blue stripe, separate from in-session gold and overtime red.

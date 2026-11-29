@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { endButtonLabel, floorOccupancy, playClockLine, runningDue, tileLabel, tileMatches, tileShown, tileStripe, uniqueMatch } from "./floorTile.js"
+import { endButtonLabel, floorOccupancy, overtimeCue, playClockLine, playOvertimeChime, runningDue, tileLabel, tileMatches, tileShown, tileStripe, uniqueMatch } from "./floorTile.js"
 
 const start = "2026-11-29T11:00:00.000Z"
 const now = Date.parse("2026-11-29T11:05:00.000Z")
@@ -209,4 +209,26 @@ test("a paused tile uses the pause stripe instead of overtime", () => {
   assert.equal(tileStripe(pc15, [paused], later), "paused")
   assert.equal(tileStripe(ps5, [overtime], later), "overtime")
   assert.equal(tileStripe(free, [], later), "")
+})
+
+test("overtime sounds once when prepaid time runs out", () => {
+  const later = Date.parse("2026-11-29T12:05:00.000Z")
+  const play = {
+    id: "sess-1",
+    station_code: "PS5-01",
+    purchased_seconds: 3600,
+    paused: false,
+    started_at_utc: start,
+  }
+  const first = overtimeCue([play], later, null)
+  assert.deepEqual(first.alerts, [])
+  assert.deepEqual(first.seen, ["sess-1"])
+  const again = overtimeCue([play], later, first.seen)
+  assert.deepEqual(again.alerts, [])
+  const crossing = overtimeCue([play], later, [])
+  assert.deepEqual(crossing.alerts, ["sess-1"])
+  const paused = overtimeCue([{ ...play, paused: true }], later, [])
+  assert.deepEqual(paused.alerts, [])
+  const silent = playOvertimeChime({})
+  assert.equal(silent, false)
 })

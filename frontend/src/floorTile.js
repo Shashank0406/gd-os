@@ -137,6 +137,45 @@ export function isOvertime(play, nowMs = Date.now()) {
   return Boolean(play && play.purchased_seconds > 0 && playedSeconds(play, nowMs) >= play.purchased_seconds)
 }
 
+export function overtimeCue(sessions, nowMs, seenIds) {
+  const current = sessions
+    .filter((play) => play.id && !play.paused && isOvertime(play, nowMs))
+    .map((play) => play.id)
+  if (seenIds == null) {
+    return { alerts: [], seen: current }
+  }
+  const known = new Set(seenIds)
+  return { alerts: current.filter((id) => !known.has(id)), seen: current }
+}
+
+export function playOvertimeChime(audioWindow = globalThis) {
+  const Ctx = audioWindow.AudioContext || audioWindow.webkitAudioContext
+  if (!Ctx) {
+    return false
+  }
+  const ctx = new Ctx()
+  const startAt = ctx.currentTime
+  const beep = (at, freq) => {
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = "sine"
+    osc.frequency.value = freq
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.exponentialRampToValueAtTime(0.12, at + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.16)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(at)
+    osc.stop(at + 0.18)
+  }
+  beep(startAt, 880)
+  beep(startAt + 0.22, 1174)
+  if (typeof ctx.close === "function") {
+    audioWindow.setTimeout(() => ctx.close(), 500)
+  }
+  return true
+}
+
 export function playedSeconds(play, nowMs) {
   const started = Date.parse(play.started_at_utc)
   if (!Number.isFinite(started)) {

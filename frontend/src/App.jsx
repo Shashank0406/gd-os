@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { api } from "./api.js"
 import {
@@ -6,7 +6,9 @@ import {
   floorOccupancy,
   formatPlayClock,
   isOvertime,
+  overtimeCue,
   playedSeconds,
+  playOvertimeChime,
   runningCharge,
   runningDue,
   tileLabel,
@@ -131,6 +133,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [floorQuery, setFloorQuery] = useState("")
   const [floorFilter, setFloorFilter] = useState("all")
+  const overtimeSeen = useRef(null)
 
   async function reload() {
     try {
@@ -196,6 +199,20 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
     setNotice("")
     setReceipt(null)
   }, [floorQuery, stations, sessions, screen])
+
+  useEffect(() => {
+    if (screen !== "floor") {
+      return
+    }
+    const { alerts, seen } = overtimeCue(sessions, nowMs, overtimeSeen.current)
+    overtimeSeen.current = seen
+    if (alerts.length === 0) {
+      return
+    }
+    playOvertimeChime()
+    const codes = sessions.filter((play) => alerts.includes(play.id)).map((play) => play.station_code)
+    setNotice(`${codes.join(", ")} overtime`)
+  }, [sessions, nowMs, screen])
 
   const canManage = role === "SUPER_ADMIN" || role === "MANAGER"
   const canOffice = role === "SUPER_ADMIN" || role === "MANAGER"

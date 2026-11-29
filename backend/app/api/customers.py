@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -7,6 +9,7 @@ from app.core.login_limit import login_limiter
 from app.core.security import create_access_token, dummy_password_hash, verify_password
 from app.db.session import get_db
 from app.models.customer import Customer
+from app.models.enums import PaymentMethod
 from app.models.identity import User
 from app.services.access import record_audit
 from app.services.customers import CustomerError, find_for_login, register_customer, register_walk_in, search_customers
@@ -23,6 +26,7 @@ class CustomerOut(BaseModel):
     membership_name: str | None = None
     membership_ends_at_utc: str | None = None
     membership_pc_hourly_rate_rupees: str | None = None
+    wallet_balance_rupees: str = "0.00"
 
 
 class CustomerAuthOut(BaseModel):
@@ -67,6 +71,7 @@ def _out(db: Session, customer: Customer) -> CustomerOut:
         membership_name=None if membership is None else membership.plan_name,
         membership_ends_at_utc=None if ends is None else ends.isoformat(),
         membership_pc_hourly_rate_rupees=None if membership is None else rupees_text(membership.pc_hourly_rate_rupees),
+        wallet_balance_rupees=rupees_text(customer.wallet_balance_rupees),
     )
 
 
@@ -146,6 +151,33 @@ def search(
     except CustomerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     return [_out(db, row) for row in rows]
+
+
+class WalletTopUpIn(BaseModel):
+    amount_rupees: str
+    payment_method: PaymentMethod
+
+
+@router.post("/{customer_id}/wallet", response_model=CustomerOut)
+def top_up_wallet(
+    customer_id: uuid.UUID,
+    body: WalletTopUpIn,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("customers.write")),
+) -> CustomerOut:
+    from app.services.wallet import WalletError, top_up
+
+    try:
+        customer = top_up(
+            db,
+            customer_id=str(customer_id),
+            staff=staff,
+            amount_rupees=body.amount_rupees,
+            payment_method=body.payment_method,
+        )
+    except WalletError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return _out(db, customer)
 
 
 @router.post("", response_model=CustomerOut, status_code=201)

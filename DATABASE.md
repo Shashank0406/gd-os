@@ -18,6 +18,7 @@ Migrations:
 - `0010_session_screen_lock` stores `screen_locked` on a session. The agent covers that PC while the bill keeps running.
 - `0011_session_stays` records each station a session occupied. A move closes the old stay and opens a new one.
 - `0012_memberships` stores membership plans and sold memberships. Seed `MEMBER` is 30 days, ₹999.00, PC ₹120.00 / hour.
+- `0013_wallets` stores `customers.wallet_balance_rupees` and `wallet_entries`. A top-up is takings. A spend is not.
 
 Tables in this migration:
 

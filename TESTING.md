@@ -94,6 +94,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor renews Member for Member live | Passed on the Mac, 29 Nov 2026. Notice Renewed Member to Member live for ₹999.00. Today became ₹2052.50 cash. Coverage end 28 Jan 2027. PC-15 stayed free. Live café rates and pairing were not changed. | `http://localhost:8000` |
 | Office membership plan change applies to new sales only | Passed on the Mac, 29 Nov 2026. `pytest`: 84 passed. `npm test`: 23 passed. New sale uses the new plan. Already sold memberships keep ₹999.00 and ₹120.00. Cashier and manager cannot patch. | `backend/tests/test_memberships.py` |
 | Office saves Member then restores ₹999.00 | Passed on the Mac, 29 Nov 2026. Saved ₹888.00, then ₹999.00. Audit showed price 999.00 -> 888.00 and 888.00 -> 999.00. Days 30, PC ₹120.00, increment 60, PC-01 pairing unchanged. | `http://localhost:8000` |
+| Wallet top-up is takings and session spend is not | Passed on the Mac, 29 Nov 2026. `pytest`: 86 passed. `npm test`: 23 passed. Top-up ₹100.00 cash. Prepaid minute from wallet ₹2.50. Takings count the top-up, not the spend. Guest cannot use wallet. | `backend/tests/test_wallet.py` |
+| Floor tops up Wallet live and closes PC-15 from the wallet | Passed on the Mac, 29 Nov 2026. Top-up ₹100.00 cash. Close ₹2.50 from wallet. Balance ₹97.50. Today ₹2152.50 cash. WALLET takings line ₹100.00. No WALLET session line. PC-15 free. Pairing unchanged. | `http://localhost:8000` |
 
 ## Not run
 

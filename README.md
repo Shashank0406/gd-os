@@ -64,9 +64,10 @@ Working now:
 - A cashier can sell a membership. New PC sessions for that customer use the member hourly rate
 - A cashier can renew a membership. Extra days start when the current membership ends
 - Super admin sets the Member sale price and PC rate from Office. New sales use it
+- A cashier tops up a customer wallet. Play can be paid from that balance. Top-ups are takings; wallet spend is not
 - One station can use its own hourly rate from Office, without changing the default
 
-The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.
+The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`. Food and beverage, and loyalty, are later.
 
 ## Run the health check on this Mac
 

@@ -51,7 +51,7 @@ Requires `customers.write`. A cashier registers a walk-in with `display_name` an
 
 ## GET /customers/search
 
-Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404. Each row includes an active membership name and member PC rate when one is in force. The end date is the last queued day when the cashier has already renewed.
+Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404. Each row includes an active membership name and member PC rate when one is in force. The end date is the last queued day when the cashier has already renewed. Each row includes the wallet balance.
 
 ## GET /memberships
 
@@ -65,13 +65,17 @@ Requires `pricing.write`. Body may include `price_rupees`, `pc_hourly_rate_rupee
 
 Requires `customers.write`. Body: `plan_code` and `payment_method`. Starts now and lasts the plan days. If the customer already has a membership, the new days start when that membership ends. An expired membership starts from now. Each sale is recorded in daily takings.
 
+## POST /customers/{id}/wallet
+
+Requires `customers.write`. Body: `amount_rupees` and `payment_method` as cash, UPI, or card. Adds that amount to the wallet. The top-up is in daily takings as station code `WALLET`. Zero or a guest is refused.
+
 ## GET /sessions/mine
 
 Requires a customer token. Returns the customer's open session, the amount due, and prepaid time left when there is a purchased duration. The row includes the saved increment and start time so `/play` can step the clock. No open session returns `404`. A staff token is rejected. The customer cannot start or end the session from this route.
 
 ## POST /sessions
 
-Requires `sessions.operate`. Starts a session on an available customer station. `CASHIER-01` is rejected. `billing_mode` is `POSTPAID`, `PREPAID`, or `FREE_PLAY`. Prepaid hourly needs `duration_seconds` and a payment method. A package needs `package_code`. If a reservation covers the start time, `reservation_id` is required. The response includes the saved hourly rate and the start time in UTC and Asia/Kolkata.
+Requires `sessions.operate`. Starts a session on an available customer station. `CASHIER-01` is rejected. `billing_mode` is `POSTPAID`, `PREPAID`, or `FREE_PLAY`. Prepaid hourly needs `duration_seconds` and a payment method. A package needs `package_code`. `payment_method` may be `WALLET` when a customer has enough balance. A guest cannot use the wallet. If a reservation covers the start time, `reservation_id` is required. The response includes the saved hourly rate and the start time in UTC and Asia/Kolkata.
 
 ## GET /sessions/{id}/due
 
@@ -159,7 +163,7 @@ Requires `sessions.read`. Optional `date` is `YYYY-MM-DD` in Asia/Kolkata. Each 
 
 ## GET /reports/takings
 
-Requires `sessions.read`. Optional `date` is `YYYY-MM-DD`. When it is omitted, the date is today in Asia/Kolkata. The total is the sum of session payments and membership sales recorded on that local day. A payment just before midnight stays on that day, and one at midnight belongs to the next day. Membership sales use station code `MEMBER`.
+Requires `sessions.read`. Optional `date` is `YYYY-MM-DD`. When it is omitted, the date is today in Asia/Kolkata. The total is the sum of session payments, membership sales, and wallet top-ups recorded on that local day. A payment just before midnight stays on that day, and one at midnight belongs to the next day. Membership sales use station code `MEMBER`. Wallet top-ups use station code `WALLET`. Spending from a wallet is not counted again.
 
 ## GET /stations
 

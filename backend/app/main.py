@@ -26,7 +26,7 @@ settings = get_settings()
 app = FastAPI(
     title="GD OS",
     summary="Gamers District Operating System",
-    version="0.47.0",
+    version="0.48.0",
 )
 app.include_router(auth_router)
 app.include_router(customers_router)

@@ -139,6 +139,7 @@ class SessionOut(BaseModel):
     started_at_utc: str
     started_at_local: str
     ended_at_utc: str | None
+    wallet_balance_rupees: str | None = None
 
 
 def _local(moment: datetime) -> str:
@@ -154,6 +155,8 @@ def _holder_name(db: Session, play: PlaySession) -> str:
 
 def _out(db: Session, play: PlaySession) -> SessionOut:
     station = db.get(Station, play.station_id)
+    holder_customer = db.get(Customer, play.customer_id) if play.customer_id else None
+    customer_wallet = None if holder_customer is None else holder_customer.wallet_balance_rupees
     paid = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == play.id))
     paid_total = sum(paid, 0)
     moment = datetime.now(timezone.utc)
@@ -195,6 +198,7 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         started_at_utc=play.started_at.isoformat(),
         started_at_local=_local(play.started_at),
         ended_at_utc=None if play.ended_at is None else play.ended_at.isoformat(),
+        wallet_balance_rupees=None if customer_wallet is None else rupees_text(customer_wallet),
     )
 
 

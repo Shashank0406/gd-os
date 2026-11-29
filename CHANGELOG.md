@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.48.0 — Customer wallet
+
+- A cashier tops up a customer wallet with cash, UPI, or card. That money is in today's takings.
+- Prepaid play and the remaining bill can use the wallet. Spending from the wallet is not a second sale. A guest has no wallet.
+
 ## 0.47.0 — Membership plan from Office
 
 - Super admin saves the Member sale price, days, and PC hourly rate from Office. New sales use those values.

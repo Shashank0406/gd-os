@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.models.enums import PaymentMethod
 from app.models.membership import CustomerMembership
+from app.models.wallet import WalletEntry
+from app.models.enums import WalletEntryKind
 from app.models.play_session import Payment, PlaySession, SessionStay
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
@@ -30,7 +32,7 @@ def takings_for(db: Session, day: date) -> dict:
         select(Payment, Station.code)
         .join(PlaySession, PlaySession.id == Payment.session_id)
         .join(Station, Station.id == PlaySession.station_id)
-        .where(local_day == day)
+        .where(local_day == day, Payment.method != PaymentMethod.WALLET)
         .order_by(Payment.recorded_at, Payment.id)
     ).all()
     totals = {method: Decimal("0.00") for method in METHODS}
@@ -65,6 +67,27 @@ def takings_for(db: Session, day: date) -> dict:
                 "method": sold.payment_method.value,
                 "amount_rupees": rupees_text(amount),
                 "session_id": str(sold.id),
+            }
+        )
+    wallet_day = func.date(func.timezone("Asia/Kolkata", WalletEntry.recorded_at))
+    topups = list(
+        db.scalars(
+            select(WalletEntry).where(wallet_day == day, WalletEntry.kind == WalletEntryKind.TOPUP).order_by(WalletEntry.recorded_at)
+        )
+    )
+    for topup in topups:
+        amount = rupees(topup.amount_rupees)
+        totals[topup.payment_method] = rupees(totals[topup.payment_method] + amount)
+        recorded = topup.recorded_at
+        if recorded.tzinfo is None:
+            recorded = recorded.replace(tzinfo=ZoneInfo("UTC"))
+        payments.append(
+            {
+                "recorded_at_local": recorded.astimezone(KOLKATA).isoformat(),
+                "station_code": "WALLET",
+                "method": topup.payment_method.value,
+                "amount_rupees": rupees_text(amount),
+                "session_id": str(topup.id),
             }
         )
     payments.sort(key=lambda item: item["recorded_at_local"])

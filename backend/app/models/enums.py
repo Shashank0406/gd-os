@@ -39,3 +39,9 @@ class PaymentMethod(str, Enum):
     UPI = "UPI"
     CARD = "CARD"
     FREE = "FREE"
+    WALLET = "WALLET"
+
+
+class WalletEntryKind(str, Enum):
+    TOPUP = "TOPUP"
+    SPEND = "SPEND"

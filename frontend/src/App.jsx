@@ -403,6 +403,7 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [holdName, setHoldName] = useState("")
+  const [topUpAmount, setTopUpAmount] = useState("100.00")
 
   const plan = useMemo(() => planFor(pricing.plans, station), [pricing.plans, station])
   const packages = pricing.packages.filter((item) => item.device_type === station.device_type && item.is_active)
@@ -493,6 +494,29 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
       onNotice(
         `${customer.membership_name ? "Renewed" : "Sold"} ${sold.plan_name} to ${customer.display_name} for ₹${sold.price_rupees}.`,
       )
+      await onStarted()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function topUpWallet() {
+    setBusy(true)
+    setError("")
+    try {
+      const updated = await api(`/customers/${customer.id}/wallet`, {
+        method: "POST",
+        token,
+        body: { amount_rupees: topUpAmount, payment_method: method === "WALLET" ? "CASH" : method },
+      })
+      setCustomer({ ...customer, wallet_balance_rupees: updated.wallet_balance_rupees })
+      onNotice(`Wallet for ${customer.display_name} is ₹${updated.wallet_balance_rupees}.`)
       await onStarted()
     } catch (err) {
       if (err.status === 401) {
@@ -659,7 +683,19 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
             <p>
               {customer.display_name}
               {customer.membership_name ? ` · ${customer.membership_name}` : ""}
+              {` · Wallet ₹${customer.wallet_balance_rupees || "0.00"}`}
             </p>
+          ) : null}
+          {customer ? (
+            <>
+              <label>
+                Top up
+                <input value={topUpAmount} onChange={(event) => setTopUpAmount(event.target.value)} />
+              </label>
+              <button className="secondary" type="button" onClick={topUpWallet} disabled={busy || !Number(topUpAmount)}>
+                Top up wallet
+              </button>
+            </>
           ) : null}
           {customer && memberPlan && station.device_type === "PC" ? (
             <button className="secondary" type="button" onClick={sellMembership} disabled={busy}>
@@ -727,13 +763,13 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
       {Number(dueNow) > 0 ? (
         <>
           <p className="money">Due now ₹{dueNow}</p>
-          <MethodPicker method={method} onChange={setMethod} />
+          <MethodPicker method={method} onChange={setMethod} wallet={Number(customer?.wallet_balance_rupees) > 0} />
         </>
       ) : (
         <p>Collected at the end, from the price saved when this session starts.</p>
       )}
-      {customer && memberPlan && station.device_type === "PC" && Number(dueNow) <= 0 ? (
-        <MethodPicker method={method} onChange={setMethod} />
+      {customer && (memberPlan && station.device_type === "PC" || Number(topUpAmount) > 0) && Number(dueNow) <= 0 ? (
+        <MethodPicker method={method} onChange={setMethod} wallet={Number(customer.wallet_balance_rupees) > 0} />
       ) : null}
       {error ? <p className="error">{error}</p> : null}
       <button type="submit" disabled={busy || (who === "guest" ? !guestLabel.trim() : !customer) || (usesPackage && !packageCode)}>
@@ -1117,6 +1153,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
           {session.package_code ? ` · ${session.package_code}` : ""}
         </p>
         <p>Used today {formatUse(usedSeconds(utilisation, session.station_code))}</p>
+        {session.wallet_balance_rupees ? <p>Wallet ₹{session.wallet_balance_rupees}</p> : null}
       </div>
       {balance ? (
         <p className="money">
@@ -1132,7 +1169,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         </select>
       </label>
       {Number(extensionDue) > 0 || Number(balance) > 0 ? (
-        <MethodPicker method={method} onChange={setMethod} />
+        <MethodPicker method={method} onChange={setMethod} wallet={Number(session.wallet_balance_rupees) > 0} />
       ) : null}
       {destinations.length > 0 ? (
         <label>
@@ -1217,10 +1254,11 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
   )
 }
 
-function MethodPicker({ method, onChange }) {
+function MethodPicker({ method, onChange, wallet }) {
+  const options = wallet ? [...METHODS, ["WALLET", "Wallet"]] : METHODS
   return (
     <div className="choices">
-      {METHODS.map(([value, label]) => (
+      {options.map(([value, label]) => (
         <button key={value} type="button" className={method === value ? "selected" : ""} onClick={() => onChange(value)}>
           {label}
         </button>

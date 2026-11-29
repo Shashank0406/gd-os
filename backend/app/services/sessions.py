@@ -17,6 +17,7 @@ from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
 from app.services.access import record_audit
 from app.services.pricing import PricingError, hourly_rate_at
+from app.services.wallet import CASH_IN, WalletError, spend as spend_wallet
 from app.services.billing import (
     charge_rupees,
     extension_seconds,
@@ -76,8 +77,13 @@ def start_session(
             membership_code = membership.plan_code
     package = _package_for(db, station, package_code) if package_code else None
     purchased, due_now = _opening_quote(billing_mode, plan, package, duration_seconds, hourly_rate)
-    if due_now > 0 and payment_method not in {PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD}:
-        raise SessionError(422, "Choose cash, UPI, or card for the amount due now")
+    if due_now > 0 and payment_method not in CASH_IN and payment_method != PaymentMethod.WALLET:
+        raise SessionError(422, "Choose cash, UPI, card, or wallet for the amount due now")
+    if due_now > 0 and payment_method == PaymentMethod.WALLET:
+        if customer is None:
+            raise SessionError(422, "Wallet is only for a customer account")
+        if rupees(customer.wallet_balance_rupees) < due_now:
+            raise SessionError(409, "Wallet does not cover this amount")
 
     claimed = db.execute(
         update(Station)
@@ -121,7 +127,7 @@ def start_session(
         if reservation is not None:
             mark_started(reservation, play.id)
         if due_now > 0 and payment_method is not None:
-            _record_payment(db, play, due_now, payment_method, staff, started_at)
+            _take_payment(db, play, due_now, payment_method, staff, started_at)
         elif billing_mode == BillingMode.FREE_PLAY:
             _record_payment(db, play, ZERO, PaymentMethod.FREE, staff, started_at)
         _open_stay(db, play, station.id, started_at)
@@ -154,8 +160,8 @@ def extend_session(
     play = _active(db, session_id)
     added = extension_seconds(duration_seconds, play.billing_increment_seconds)
     amount = ZERO if play.billing_mode == BillingMode.POSTPAID or play.billing_mode == BillingMode.FREE_PLAY else charge_rupees(play.hourly_rate_rupees, added)
-    if amount > 0 and payment_method not in {PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD}:
-        raise SessionError(422, "Choose cash, UPI, or card for the extension")
+    if amount > 0 and payment_method not in CASH_IN and payment_method != PaymentMethod.WALLET:
+        raise SessionError(422, "Choose cash, UPI, card, or wallet for the extension")
     if play.billing_mode == BillingMode.PREPAID:
         play.purchased_seconds += added
         base = play.started_at
@@ -173,7 +179,7 @@ def extend_session(
         )
     )
     if amount > 0 and payment_method is not None:
-        _record_payment(db, play, amount, payment_method, staff, moment)
+        _take_payment(db, play, amount, payment_method, staff, moment)
     record_audit(
         db,
         actor=staff,
@@ -425,14 +431,14 @@ def end_session(
     balance = rupees(final_amount - paid)
     if balance < 0:
         balance = ZERO
-    if balance > 0 and payment_method not in {PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD}:
-        raise SessionError(422, "Choose cash, UPI, or card for the remaining amount")
+    if balance > 0 and payment_method not in CASH_IN and payment_method != PaymentMethod.WALLET:
+        raise SessionError(422, "Choose cash, UPI, card, or wallet for the remaining amount")
     play.status = SessionStatus.ENDED
     play.ended_at = ended_at
     play.final_amount_rupees = final_amount
     _close_stay(db, play, ended_at)
     if balance > 0 and payment_method is not None:
-        _record_payment(db, play, balance, payment_method, staff, ended_at)
+        _take_payment(db, play, balance, payment_method, staff, ended_at)
     db.execute(
         update(Station)
         .where(Station.id == play.station_id, Station.status == StationStatus.IN_SESSION)
@@ -580,6 +586,22 @@ def _active(db: Session, session_id: str) -> PlaySession:
 def _paid(db: Session, session_id) -> Decimal:
     amounts = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == session_id))
     return rupees(sum(amounts, ZERO))
+
+
+def _take_payment(db: Session, play: PlaySession, amount: Decimal, method: PaymentMethod, staff: User, moment: datetime) -> None:
+    if method == PaymentMethod.WALLET:
+        try:
+            spend_wallet(
+                db,
+                customer_id=play.customer_id,
+                staff=staff,
+                amount_rupees=amount,
+                session_id=play.id,
+                now=moment,
+            )
+        except WalletError as exc:
+            raise SessionError(exc.status_code, exc.detail) from exc
+    _record_payment(db, play, amount, method, staff, moment)
 
 
 def _record_payment(db: Session, play: PlaySession, amount: Decimal, method: PaymentMethod, staff: User, moment: datetime) -> None:

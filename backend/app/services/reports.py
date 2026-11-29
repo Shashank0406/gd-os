@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import PaymentMethod
-from app.models.play_session import Payment, PlaySession
+from app.models.play_session import Payment, PlaySession, SessionStay
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
 
@@ -65,33 +65,33 @@ def utilisation_for(db: Session, day: date, now: datetime | None = None) -> dict
     day_end = day_start + timedelta(days=1)
     stations = list(db.scalars(select(Station).where(Station.is_billable.is_(True)).order_by(Station.code)))
     station_ids = [station.id for station in stations]
-    sessions = []
+    occupied = {station.id: 0 for station in stations}
+    counted: dict = {station.id: set() for station in stations}
+    stays = []
     if station_ids:
-        sessions = list(
+        stays = list(
             db.scalars(
-                select(PlaySession).where(
-                    PlaySession.station_id.in_(station_ids),
-                    PlaySession.started_at < day_end,
-                    or_(PlaySession.ended_at.is_(None), PlaySession.ended_at > day_start),
+                select(SessionStay).where(
+                    SessionStay.station_id.in_(station_ids),
+                    SessionStay.started_at < day_end,
+                    or_(SessionStay.ended_at.is_(None), SessionStay.ended_at > day_start),
                 )
             )
         )
-    occupied = {station.id: 0 for station in stations}
-    counts = {station.id: 0 for station in stations}
-    for play in sessions:
-        begin = _utc(play.started_at)
-        stop = _utc(play.ended_at) if play.ended_at is not None else moment
+    for stay in stays:
+        begin = _utc(stay.started_at)
+        stop = _utc(stay.ended_at) if stay.ended_at is not None else moment
         clip_start = max(begin, day_start)
         clip_end = min(stop, day_end, moment)
         if clip_end <= clip_start:
             continue
-        occupied[play.station_id] += int((clip_end - clip_start).total_seconds())
-        counts[play.station_id] += 1
+        occupied[stay.station_id] += int((clip_end - clip_start).total_seconds())
+        counted[stay.station_id].add(stay.session_id)
     rows = [
         {
             "station_code": station.code,
             "occupied_seconds": occupied[station.id],
-            "session_count": counts[station.id],
+            "session_count": len(counted[station.id]),
         }
         for station in stations
     ]

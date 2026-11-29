@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.customer import Customer
 from app.models.enums import BillingMode, DeviceType, PaymentMethod, ReservationStatus, SessionStatus, StationStatus
 from app.models.identity import User
-from app.models.play_session import Payment, PlaySession, SessionExtension
+from app.models.play_session import Payment, PlaySession, SessionExtension, SessionStay
 from app.models.reservation import Reservation
 from app.models.pricing import Package, PricingPlan
 from app.models.station import Station
@@ -114,6 +114,7 @@ def start_session(
             _record_payment(db, play, due_now, payment_method, staff, started_at)
         elif billing_mode == BillingMode.FREE_PLAY:
             _record_payment(db, play, ZERO, PaymentMethod.FREE, staff, started_at)
+        _open_stay(db, play, station.id, started_at)
         record_audit(
             db,
             actor=staff,
@@ -216,7 +217,9 @@ def move_session(
         .where(Station.id == source.id, Station.status == StationStatus.IN_SESSION)
         .values(status=StationStatus.AVAILABLE)
     )
+    _close_stay(db, play, moment)
     play.station_id = target.id
+    _open_stay(db, play, target.id, moment)
     record_audit(
         db,
         actor=staff,
@@ -417,6 +420,7 @@ def end_session(
     play.status = SessionStatus.ENDED
     play.ended_at = ended_at
     play.final_amount_rupees = final_amount
+    _close_stay(db, play, ended_at)
     if balance > 0 and payment_method is not None:
         _record_payment(db, play, balance, payment_method, staff, ended_at)
     db.execute(
@@ -525,6 +529,33 @@ def _customer(db: Session, customer_id: str) -> Customer:
     if customer is None or not customer.is_active:
         raise SessionError(404, "Customer not found")
     return customer
+
+
+def _open_stay(db: Session, play: PlaySession, station_id, started_at: datetime) -> None:
+    db.add(
+        SessionStay(
+            session_id=play.id,
+            station_id=station_id,
+            started_at=started_at,
+        )
+    )
+
+
+def _close_stay(db: Session, play: PlaySession, ended_at: datetime) -> None:
+    stay = db.scalar(
+        select(SessionStay).where(SessionStay.session_id == play.id, SessionStay.ended_at.is_(None))
+    )
+    if stay is None:
+        db.add(
+            SessionStay(
+                session_id=play.id,
+                station_id=play.station_id,
+                started_at=play.started_at,
+                ended_at=ended_at,
+            )
+        )
+        return
+    stay.ended_at = ended_at
 
 
 def _active(db: Session, session_id: str) -> PlaySession:

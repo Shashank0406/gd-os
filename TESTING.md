@@ -86,6 +86,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor names PC-15 overtime after a one-minute prepaid, then cash close | Passed on the Mac, 29 Nov 2026. After 60 purchased seconds the tile showed Overtime and the notice PC-15 overtime. Close paid ₹5.00. PC-15 was free. | `http://localhost:8000` |
 | Cashier lock covers a PC without pausing | Passed on the Mac, 29 Nov 2026. `pytest`: 76 passed. `npm test`: 23 passed. | `backend/tests/test_sessions.py` and `backend/tests/test_agent.py` |
 | Floor locks PC-01, heartbeat stays LOCK, then unlock and cash close | Passed on the Mac, 29 Nov 2026. Tile showed Locked and 0m 19s with Unlock PC. Heartbeat LOCK while billed, UNLOCK after Unlock PC, LOCK after close ₹2.50. Live pairing was not changed. | `http://localhost:8000` |
+| Utilisation splits occupied time across a move | Passed on the Mac, 29 Nov 2026. `pytest`: 77 passed. `npm test`: 23 passed. Forty seconds on PC-05 and sixty on PC-06. | `backend/tests/test_reports.py` |
+| Floor move PC-15 to PC-14 splits use, then cash close | Passed on the Mac, 29 Nov 2026. Stays were PC-15 13s and PC-14 13s. Close paid ₹2.50. Both PCs were free. Live pairing was not changed. | `http://localhost:8000` |
 
 ## Not run
 

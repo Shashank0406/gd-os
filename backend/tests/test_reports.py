@@ -9,7 +9,7 @@ from app.main import app
 from app.models.enums import BillingMode, PaymentMethod
 from app.services.access import create_user
 from app.services.reports import utilisation_for
-from app.services.sessions import end_session, start_session
+from app.services.sessions import end_session, move_session, start_session
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 IST_MIDNIGHT_UTC = datetime(2026, 11, 21, 18, 30, tzinfo=timezone.utc)
@@ -146,6 +146,41 @@ def test_utilisation_is_time_in_use_and_splits_at_kolkata_midnight(db) -> None:
     body = report.json()
     assert body["timezone"] == "Asia/Kolkata"
     assert body["occupied_seconds"] == 630
+
+
+def test_utilisation_splits_when_a_session_moves(db) -> None:
+    seed(db)
+    cashier = create_user(
+        db,
+        username="move-use-desk",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    play = start_session(
+        db,
+        station_code="PC-05",
+        staff=cashier,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="Split use",
+        now=MORNING_UTC,
+    )
+    move_session(db, session_id=str(play.id), staff=cashier, station_code="PC-06", now=MORNING_UTC + timedelta(seconds=40))
+    end_session(
+        db,
+        session_id=str(play.id),
+        staff=cashier,
+        payment_method=PaymentMethod.CASH,
+        now=MORNING_UTC + timedelta(seconds=100),
+    )
+    report = utilisation_for(db, date(2026, 11, 22), now=MORNING_UTC + timedelta(minutes=10))
+    by_code = {row["station_code"]: row for row in report["stations"]}
+    assert by_code["PC-05"]["occupied_seconds"] == 40
+    assert by_code["PC-06"]["occupied_seconds"] == 60
+    assert by_code["PC-05"]["session_count"] == 1
+    assert by_code["PC-06"]["session_count"] == 1
+    assert report["occupied_seconds"] == 100
 
 
 def test_customer_cannot_read_takings(db) -> None:

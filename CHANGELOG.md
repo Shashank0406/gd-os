@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.44.0 — Use splits when a session moves
+
+- Occupied time stays on the station that was in use. After a move, later time counts on the new station.
+- The bill and the saved rate do not change. `CASHIER-01` is still omitted.
+
 ## 0.43.0 — Lock a PC from the floor
 
 - A cashier locks a gaming PC on an open session. The agent covers that desktop. Billable time keeps running.

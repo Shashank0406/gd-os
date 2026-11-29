@@ -143,7 +143,7 @@ Requires `sessions.operate`. Cancels a scheduled hold.
 
 ## GET /reports/utilisation
 
-Requires `sessions.read`. Optional `date` is `YYYY-MM-DD` in Asia/Kolkata. Each billable station has `occupied_seconds` for that day. An open session is counted up to the server clock. A session that crosses midnight is split. `CASHIER-01` is omitted. Occupied time is not the billed duration.
+Requires `sessions.read`. Optional `date` is `YYYY-MM-DD` in Asia/Kolkata. Each billable station has `occupied_seconds` for that day. An open session is counted up to the server clock. A session that crosses midnight is split. A move splits occupied time across the stations that were used. `CASHIER-01` is omitted. Occupied time is not the billed duration.
 
 ## GET /reports/takings
 

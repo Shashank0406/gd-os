@@ -16,6 +16,7 @@ Migrations:
 - `0008_session_pause` adds `pause_seconds` and `paused_at` on a session. Billable time is wall time minus pause.
 - `0009_session_message` stores one cashier note on the open session for the play screen.
 - `0010_session_screen_lock` stores `screen_locked` on a session. The agent covers that PC while the bill keeps running.
+- `0011_session_stays` records each station a session occupied. A move closes the old stay and opens a new one.
 
 Tables in this migration:
 

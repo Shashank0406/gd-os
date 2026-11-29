@@ -13,6 +13,7 @@ Migrations:
 - `0005_sessions` adds sessions, extensions, and payments. Active sessions are unique per station and per customer. A cashier may change `station_id` on an open session when moving play to another station of the same kind.
 - `0006_station_agents` pairs one gaming PC to a MAC address and a hardware id. A manager sets that pair from Office. `GET /stations` returns those values for a paired PC.
 - `0007_reservations` holds a station for a time range. Scheduled holds on one station cannot overlap.
+- `0008_session_pause` adds `pause_seconds` and `paused_at` on a session. Billable time is wall time minus pause.
 
 Tables in this migration:
 

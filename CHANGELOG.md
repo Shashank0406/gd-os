@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.0 — Pause a session
+
+- A cashier pauses an open session. Billable time stops. The PC locks. Play shows that the session is paused.
+- Resume starts the clock again. Ending while paused still charges only the time that was played.
+- A session cannot be paused twice.
+
 ## 0.28.0 — Time on the floor tile
 
 - A postpaid tile shows elapsed time. A prepaid tile shows time left.

@@ -20,6 +20,25 @@ test("a postpaid tile shows the guest and elapsed time", () => {
   assert.equal(label, "IN SESSION · Unlock · Tile name · 5m 00s")
 })
 
+test("a paused tile freezes elapsed time", () => {
+  const label = tileLabel(
+    { code: "PC-15", status: "IN_SESSION", is_billable: true, agent_desired: "LOCK" },
+    [
+      {
+        station_code: "PC-15",
+        holder_name: "Pause check",
+        purchased_seconds: 0,
+        started_at_utc: start,
+        paused: true,
+        pause_seconds: 0,
+        paused_at_utc: "2026-11-29T11:02:00.000Z",
+      },
+    ],
+    now,
+  )
+  assert.equal(label, "IN SESSION · Lock · Pause check · Paused · 2m 00s")
+})
+
 test("a prepaid tile shows time left", () => {
   const label = tileLabel(
     { code: "PS5-01", status: "IN_SESSION", is_billable: true, agent_desired: null },

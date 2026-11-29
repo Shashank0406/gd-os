@@ -73,6 +73,14 @@ Requires `sessions.read`. Returns the station, guest or customer, local start an
 
 Requires `sessions.operate`. Moves an open session to another free billable station of the same device type. The start time and saved rate do not change. A reserved, busy, or cashier station is rejected.
 
+## POST /sessions/{id}/pause
+
+Requires `sessions.operate`. Stops billable time and locks that PC. Play shows that the session is paused. A second pause is rejected.
+
+## POST /sessions/{id}/resume
+
+Requires `sessions.operate`. Starts billable time again and unlocks the PC if that station has this session.
+
 ## POST /sessions/{id}/extend
 
 Adds time. A prepaid extension is charged immediately from the saved hourly rate. A postpaid extension only moves the planned end.

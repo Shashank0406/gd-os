@@ -9,12 +9,15 @@ export function stationScreen({ view, unreachable }) {
     }
   }
   if (!view) {
-    return { station: null, waiting: false, session: null, notice: null }
+    return { station: null, waiting: false, paused: false, session: null, notice: null }
+  }
+  if (view.paused) {
+    return { station, waiting: false, paused: true, session: view, notice: null }
   }
   if (view.desired === "LOCK") {
-    return { station, waiting: true, session: null, notice: null }
+    return { station, waiting: true, paused: false, session: null, notice: null }
   }
-  return { station, waiting: false, session: view, notice: null }
+  return { station, waiting: false, paused: false, session: view, notice: null }
 }
 
 export function pairFromLocation(search) {

@@ -234,6 +234,56 @@ def move_session(
     return play
 
 
+def pause_session(
+    db: Session,
+    *,
+    session_id: str,
+    staff: User,
+    now: datetime | None = None,
+) -> PlaySession:
+    moment = _utc(now)
+    play = _active(db, session_id)
+    if play.paused_at is not None:
+        raise SessionError(409, "The session is already paused")
+    play.paused_at = moment
+    record_audit(
+        db,
+        actor=staff,
+        action="session.paused",
+        entity_type="session",
+        entity_id=str(play.id),
+        detail="paused",
+    )
+    db.commit()
+    db.refresh(play)
+    return play
+
+
+def resume_session(
+    db: Session,
+    *,
+    session_id: str,
+    staff: User,
+    now: datetime | None = None,
+) -> PlaySession:
+    moment = _utc(now)
+    play = _active(db, session_id)
+    if play.paused_at is None:
+        raise SessionError(409, "The session is not paused")
+    _fold_pause(play, moment)
+    record_audit(
+        db,
+        actor=staff,
+        action="session.resumed",
+        entity_type="session",
+        entity_id=str(play.id),
+        detail=f"pause_seconds={play.pause_seconds}",
+    )
+    db.commit()
+    db.refresh(play)
+    return play
+
+
 def end_session(
     db: Session,
     *,
@@ -246,6 +296,7 @@ def end_session(
     play = _active(db, session_id)
     if ended_at < play.started_at:
         raise SessionError(422, "End time is before the session start")
+    _fold_pause(play, ended_at)
     final_amount = amount_due_at(play, ended_at)
     paid = _paid(db, play.id)
     balance = rupees(final_amount - paid)
@@ -276,8 +327,18 @@ def end_session(
     return play
 
 
+def played_seconds(play: PlaySession, moment: datetime) -> int:
+    now = _utc(moment)
+    started = _aware(play.started_at)
+    wall = max(0, int((now - started).total_seconds()))
+    paused = play.pause_seconds or 0
+    if play.paused_at is not None:
+        paused += max(0, int((now - _aware(play.paused_at)).total_seconds()))
+    return max(0, wall - paused)
+
+
 def amount_due_at(play: PlaySession, ended_at: datetime) -> Decimal:
-    elapsed = int((ended_at - play.started_at).total_seconds())
+    elapsed = played_seconds(play, ended_at)
     if play.billing_mode == BillingMode.FREE_PLAY:
         return ZERO
     if play.billing_mode == BillingMode.POSTPAID and play.package_price_rupees is None:
@@ -380,6 +441,20 @@ def _record_payment(db: Session, play: PlaySession, amount: Decimal, method: Pay
             recorded_at=moment,
         )
     )
+
+
+def _fold_pause(play: PlaySession, moment: datetime) -> None:
+    if play.paused_at is None:
+        return
+    extra = max(0, int((_utc(moment) - _aware(play.paused_at)).total_seconds()))
+    play.pause_seconds = (play.pause_seconds or 0) + extra
+    play.paused_at = None
+
+
+def _aware(moment: datetime) -> datetime:
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
 
 
 def _utc(moment: datetime | None) -> datetime:

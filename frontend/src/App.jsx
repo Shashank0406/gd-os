@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 
 import { api } from "./api.js"
-import { formatPlayClock, tileLabel } from "./floorTile.js"
+import { formatPlayClock, playedSeconds, tileLabel } from "./floorTile.js"
 import { prepaidDue } from "./money.js"
 import { Office } from "./Office.jsx"
 
@@ -681,7 +681,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
   )
 
   useEffect(() => {
-    const tick = () => setElapsed(formatElapsed(session.started_at_utc))
+    const tick = () => setElapsed(formatPlayClock(playedSeconds(session, Date.now())))
     tick()
     const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
@@ -720,6 +720,42 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         },
       })
       onNotice(`Added time on ${session.station_code}. Paid ₹${updated.amount_paid_rupees}.`)
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function pauseSession() {
+    setBusy(true)
+    setError("")
+    try {
+      await api(`/sessions/${session.id}/pause`, { method: "POST", token })
+      onNotice(`Paused ${session.station_code}.`)
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function resumeSession() {
+    setBusy(true)
+    setError("")
+    try {
+      await api(`/sessions/${session.id}/resume`, { method: "POST", token })
+      onNotice(`Resumed ${session.station_code}.`)
       await onChanged()
     } catch (err) {
       if (err.status === 401) {
@@ -786,6 +822,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         <p className="eyebrow">{session.station_code}</p>
         <h2>{session.holder_name || session.billing_mode.replaceAll("_", " ")}</h2>
         {session.holder_name ? <p>{session.billing_mode.replaceAll("_", " ")}</p> : null}
+        {session.paused ? <p>Paused. Time is not billed.</p> : null}
         <p>
           {elapsed} · ₹{session.hourly_rate_rupees}/hour
           {session.package_code ? ` · ${session.package_code}` : ""}
@@ -827,6 +864,15 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
           Move session
         </button>
       ) : null}
+      {session.paused ? (
+        <button className="secondary" type="button" onClick={resumeSession} disabled={busy}>
+          Resume
+        </button>
+      ) : (
+        <button className="secondary" type="button" onClick={pauseSession} disabled={busy}>
+          Pause
+        </button>
+      )}
       <button className="secondary" type="button" onClick={extendSession} disabled={busy}>
         {Number(extensionDue) > 0 ? `Add time · ₹${extensionDue}` : "Add time"}
       </button>
@@ -887,6 +933,3 @@ function planFor(plans, station) {
   return plans.find((plan) => plan.device_type === station.device_type && !plan.station_id && plan.is_active) || null
 }
 
-function formatElapsed(startedAtUtc) {
-  return formatPlayClock(Math.max(0, Math.floor((Date.now() - Date.parse(startedAtUtc)) / 1000)))
-}

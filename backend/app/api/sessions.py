@@ -15,7 +15,17 @@ from app.models.identity import User
 from app.models.play_session import Payment, PlaySession
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
-from app.services.sessions import SessionError, amount_due_at, end_session, extend_session, move_session, start_session
+from app.services.sessions import (
+    SessionError,
+    amount_due_at,
+    end_session,
+    extend_session,
+    move_session,
+    pause_session,
+    played_seconds,
+    resume_session,
+    start_session,
+)
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 KOLKATA = ZoneInfo("Asia/Kolkata")
@@ -94,6 +104,9 @@ class SessionOut(BaseModel):
     package_code: str | None
     purchased_seconds: int
     remaining_seconds: int | None
+    paused: bool
+    pause_seconds: int
+    paused_at_utc: str | None
     final_amount_rupees: str | None
     amount_paid_rupees: str
     started_at_utc: str
@@ -117,10 +130,7 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
     paid = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == play.id))
     paid_total = sum(paid, 0)
     moment = datetime.now(timezone.utc)
-    started = play.started_at
-    if started.tzinfo is None:
-        started = started.replace(tzinfo=timezone.utc)
-    elapsed = max(0, int((moment - started).total_seconds()))
+    elapsed = played_seconds(play, moment)
     remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
     return SessionOut(
         id=str(play.id),
@@ -132,6 +142,9 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         package_code=play.package_code,
         purchased_seconds=play.purchased_seconds,
         remaining_seconds=remaining,
+        paused=play.paused_at is not None,
+        pause_seconds=play.pause_seconds or 0,
+        paused_at_utc=None if play.paused_at is None else play.paused_at.isoformat(),
         final_amount_rupees=None if play.final_amount_rupees is None else rupees_text(play.final_amount_rupees),
         amount_paid_rupees=rupees_text(paid_total),
         started_at_utc=play.started_at.isoformat(),
@@ -309,6 +322,26 @@ def move(
             station_code=body.station_code,
         ),
     )
+    return _out(db, play)
+
+
+@router.post("/{session_id}/pause", response_model=SessionOut)
+def pause(
+    session_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("sessions.operate")),
+) -> SessionOut:
+    play = _call(db, lambda: pause_session(db, session_id=str(session_id), staff=staff))
+    return _out(db, play)
+
+
+@router.post("/{session_id}/resume", response_model=SessionOut)
+def resume(
+    session_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("sessions.operate")),
+) -> SessionOut:
+    play = _call(db, lambda: resume_session(db, session_id=str(session_id), staff=staff))
     return _out(db, play)
 
 

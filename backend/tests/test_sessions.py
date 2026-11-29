@@ -14,7 +14,7 @@ from app.models.pricing import Package, PricingPlan
 from app.models.station import Station
 from app.services.access import create_user
 from app.services.customers import register_customer
-from app.services.sessions import SessionError, end_session, extend_session, move_session, start_session
+from app.services.sessions import SessionError, end_session, extend_session, move_session, pause_session, resume_session, start_session
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 START = datetime(2026, 11, 22, 4, 0, tzinfo=timezone.utc)
@@ -318,6 +318,53 @@ def test_prepaid_session_reports_time_left(db) -> None:
     assert row["purchased_seconds"] == 3600
     assert row["remaining_seconds"] is not None
     assert 3500 <= row["remaining_seconds"] <= 3600
+
+
+def test_a_pause_is_not_billed(db) -> None:
+    seed(db)
+    staff = _cashier(db)
+    play = start_session(
+        db,
+        station_code="PC-09",
+        staff=staff,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="Pause check",
+        now=START,
+    )
+    pause_session(db, session_id=str(play.id), staff=staff, now=START + timedelta(seconds=60))
+    with pytest.raises(SessionError) as raised:
+        pause_session(db, session_id=str(play.id), staff=staff, now=START + timedelta(seconds=90))
+    assert raised.value.status_code == 409
+    resume_session(db, session_id=str(play.id), staff=staff, now=START + timedelta(seconds=120))
+    ended = end_session(
+        db,
+        session_id=str(play.id),
+        staff=staff,
+        payment_method=PaymentMethod.CASH,
+        now=START + timedelta(seconds=180),
+    )
+    assert ended.final_amount_rupees == Decimal("5.00")
+    assert ended.pause_seconds == 60
+    assert ended.paused_at is None
+
+
+def test_cashier_can_pause_and_resume_from_the_api(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "desk-pause") as client:
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-10", "billing_mode": "POSTPAID", "guest_label": "Hold"},
+        )
+        paused = client.post(f"/sessions/{started.json()['id']}/pause")
+        again = client.post(f"/sessions/{started.json()['id']}/pause")
+        resumed = client.post(f"/sessions/{started.json()['id']}/resume")
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+    assert paused.status_code == 200, paused.text
+    assert paused.json()["paused"] is True
+    assert again.status_code == 409
+    assert resumed.json()["paused"] is False
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["final_amount_rupees"] == "2.50"
 
 
 def test_customer_cannot_start_a_session(db) -> None:

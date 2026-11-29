@@ -15,7 +15,7 @@ from app.models.play_session import Payment, PlaySession
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
 from app.services.access import record_audit
-from app.services.sessions import amount_due_at
+from app.services.sessions import amount_due_at, played_seconds
 
 
 class AgentError(Exception):
@@ -93,7 +93,7 @@ def heartbeat(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
         moment = moment.replace(tzinfo=timezone.utc)
     station.last_heartbeat_at = moment.astimezone(timezone.utc)
     play = _active_play(db, station)
-    desired = "UNLOCK" if play is not None else "LOCK"
+    desired = "UNLOCK" if play is not None and play.paused_at is None else "LOCK"
     db.commit()
     db.refresh(station)
     return station, desired, None if play is None else str(play.id)
@@ -112,6 +112,7 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
             "package_code": None,
             "purchased_seconds": None,
             "remaining_seconds": None,
+            "paused": False,
             "final_amount_rupees": None,
             "amount_paid_rupees": None,
             "balance_rupees": None,
@@ -119,8 +120,9 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
     moment = now or datetime.now(timezone.utc)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
-    elapsed = max(0, int((moment - play.started_at).total_seconds()))
+    elapsed = played_seconds(play, moment)
     remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
+    paused = play.paused_at is not None
     final_amount = amount_due_at(play, moment)
     paid = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == play.id))
     paid_total = rupees(sum(paid, 0))
@@ -131,8 +133,9 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
     holder = play.guest_label or (None if customer is None else customer.display_name)
     return {
         "station_code": station.code,
-        "desired": "UNLOCK",
+        "desired": "LOCK" if paused else "UNLOCK",
         "holder_name": holder,
+        "paused": paused,
         "billing_mode": play.billing_mode.value,
         "hourly_rate_rupees": rupees_text(play.hourly_rate_rupees),
         "package_code": play.package_code,
@@ -158,21 +161,22 @@ def desired_for_stations(db: Session, stations: list[Station]) -> dict[uuid.UUID
     if not pc_ids:
         return {station.id: None for station in stations}
     paired = set(db.scalars(select(StationAgent.station_id).where(StationAgent.station_id.in_(pc_ids))))
-    active = set(
+    plays = list(
         db.scalars(
-            select(PlaySession.station_id).where(
+            select(PlaySession).where(
                 PlaySession.station_id.in_(pc_ids),
                 PlaySession.status == SessionStatus.ACTIVE,
             )
         )
     )
+    unlocked = {play.station_id for play in plays if play.paused_at is None}
     result: dict[uuid.UUID, str | None] = {}
     for station in stations:
         if station.device_type != DeviceType.PC:
             result[station.id] = None
         elif station.id not in paired:
             result[station.id] = "UNPAIRED"
-        elif station.id in active:
+        elif station.id in unlocked:
             result[station.id] = "UNLOCK"
         else:
             result[station.id] = "LOCK"

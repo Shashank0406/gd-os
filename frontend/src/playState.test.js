@@ -21,6 +21,16 @@ test("an unreachable server waits and does not keep the session on screen", () =
   assert.equal(screen.station, "PC-01")
 })
 
+test("a paused station tells the player to wait for the cashier", () => {
+  const screen = stationScreen({
+    view: { station_code: "PC-01", desired: "LOCK", paused: true, holder_name: "Guest" },
+    unreachable: false,
+  })
+  assert.equal(screen.paused, true)
+  assert.equal(screen.waiting, false)
+  assert.equal(screen.session.holder_name, "Guest")
+})
+
 test("a play link from the query is a kiosk pair", () => {
   const pair = pairFromLocation("?mac=aa:bb:cc:dd:ee:11&hardware=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
   assert.equal(pair.kiosk, true)

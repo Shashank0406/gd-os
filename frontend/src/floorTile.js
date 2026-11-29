@@ -33,11 +33,23 @@ export function tileLabel(station, sessions, nowMs = Date.now()) {
   if (play.holder_name) {
     parts.push(play.holder_name)
   }
-  const elapsed = Math.max(0, Math.floor((nowMs - Date.parse(play.started_at_utc)) / 1000))
+  const elapsed = playedSeconds(play, nowMs)
+  if (play.paused) {
+    parts.push("Paused")
+  }
   if (play.purchased_seconds > 0) {
     parts.push(`${formatPlayClock(Math.max(0, play.purchased_seconds - elapsed))} left`)
   } else {
     parts.push(formatPlayClock(elapsed))
   }
   return parts.join(" · ")
+}
+
+export function playedSeconds(play, nowMs) {
+  const wall = Math.max(0, Math.floor((nowMs - Date.parse(play.started_at_utc)) / 1000))
+  let paused = play.pause_seconds || 0
+  if (play.paused_at_utc) {
+    paused += Math.max(0, Math.floor((nowMs - Date.parse(play.paused_at_utc)) / 1000))
+  }
+  return Math.max(0, wall - paused)
 }

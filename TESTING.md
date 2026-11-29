@@ -59,6 +59,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor tile shows elapsed time on a postpaid session | Passed on the Mac, 29 Nov 2026. PC-15 showed IN SESSION · No agent · Clock check · 0m 10s, then cash close ₹2.50. | `http://localhost:8000` |
 | A 60-second pause in three minutes of wall time bills ₹5.00 | Passed on the Mac, 29 Nov 2026. `pytest`: 69 passed. `npm test`: 13 passed. | `backend/tests/test_sessions.py` |
 | Floor pauses PC-15, then resume, then cash close | Passed on the Mac, 29 Nov 2026. The tile showed Pause check · Paused · 0m 00s and Resume. After Resume it showed 0m 06s and Pause. Cash close ₹2.50. PC-15 was free. | `http://localhost:8000` |
+| Cashier note is stored, trimmed, and rejected when too long | Passed on the Mac, 29 Nov 2026. `pytest`: 70 passed. | `backend/tests/test_sessions.py` and `backend/tests/test_play.py` |
+| Play on PC-01 shows the cashier note, then the session closes | Passed on the Mac, 29 Nov 2026. Play showed Come to the desk. and Desk note. Cash close ₹2.50. Live pairing was not changed. | `http://localhost:8000/play` |
 
 ## Not run
 

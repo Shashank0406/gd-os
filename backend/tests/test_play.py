@@ -8,7 +8,7 @@ from app.main import app
 from app.models.enums import BillingMode, PaymentMethod
 from app.services.access import create_user
 from app.services.customers import register_customer
-from app.services.sessions import end_session, move_session, pause_session, start_session
+from app.services.sessions import end_session, move_session, pause_session, set_player_message, start_session
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 PLAYER_PASSWORD = "player-pass-1"
@@ -135,6 +135,8 @@ def test_station_play_follows_a_guest_session(db) -> None:
             now=datetime.now(timezone.utc),
         )
         open_play = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
+        set_player_message(db, session_id=str(play.id), staff=cashier, text="Come to the desk.")
+        noted = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
         pause_session(db, session_id=str(play.id), staff=cashier)
         paused_play = probe.post("/agent/play", json={"mac_address": MAC, "hardware_uuid": HARDWARE})
         move_session(db, session_id=str(play.id), staff=cashier, station_code="PC-02")
@@ -153,6 +155,7 @@ def test_station_play_follows_a_guest_session(db) -> None:
     assert open_play.json()["desired"] == "UNLOCK"
     assert open_play.json()["holder_name"] == "Floor guest"
     assert open_play.json()["balance_rupees"] == "2.50"
+    assert noted.json()["player_message"] == "Come to the desk."
     assert paused_play.json()["desired"] == "LOCK"
     assert paused_play.json()["paused"] is True
     assert paused_play.json()["holder_name"] == "Floor guest"

@@ -14,7 +14,7 @@ from app.models.pricing import Package, PricingPlan
 from app.models.station import Station
 from app.services.access import create_user
 from app.services.customers import register_customer
-from app.services.sessions import SessionError, end_session, extend_session, move_session, pause_session, resume_session, start_session
+from app.services.sessions import SessionError, end_session, extend_session, move_session, pause_session, resume_session, set_player_message, start_session
 from tests.staff_client import TEST_PASSWORD, staff_client
 
 START = datetime(2026, 11, 22, 4, 0, tzinfo=timezone.utc)
@@ -365,6 +365,23 @@ def test_cashier_can_pause_and_resume_from_the_api(db) -> None:
     assert resumed.json()["paused"] is False
     assert ended.status_code == 200, ended.text
     assert ended.json()["final_amount_rupees"] == "2.50"
+
+
+def test_cashier_can_send_a_note_to_the_pc(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "desk-note") as client:
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-11", "billing_mode": "POSTPAID", "guest_label": "Note check"},
+        )
+        sent = client.post(f"/sessions/{started.json()['id']}/message", json={"text": "  Come to the desk.  "})
+        too_long = client.post(f"/sessions/{started.json()['id']}/message", json={"text": "x" * 201})
+        cleared = client.post(f"/sessions/{started.json()['id']}/message", json={"text": "  "})
+        client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["player_message"] == "Come to the desk."
+    assert too_long.status_code == 422
+    assert cleared.json()["player_message"] is None
 
 
 def test_customer_cannot_start_a_session(db) -> None:

@@ -32,6 +32,7 @@ class PlayViewOut(BaseModel):
     purchased_seconds: int | None
     remaining_seconds: int | None
     paused: bool
+    player_message: str | None
     final_amount_rupees: str | None
     amount_paid_rupees: str | None
     balance_rupees: str | None

@@ -49,6 +49,8 @@ class PlaySession(Base):
     purchased_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     pause_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    player_message: Mapped[str | None] = mapped_column(String(200))
+    player_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     package_code: Mapped[str | None] = mapped_column(String(32))
     package_price_rupees: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     final_amount_rupees: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))

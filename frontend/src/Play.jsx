@@ -190,6 +190,7 @@ function StationPlay({ pair, kiosk, onClear }) {
         {screen.station ? <p className="money">{screen.station}</p> : null}
         {screen.waiting ? <p>Waiting for the cashier.</p> : null}
         {screen.paused ? <p>Paused. Ask the cashier.</p> : null}
+        {screen.session?.player_message ? <p className="money">{screen.session.player_message}</p> : null}
         {screen.session && !screen.paused ? <SessionCard session={screen.session} name={screen.session.holder_name} /> : null}
         {screen.notice ? <p className="error">{screen.notice}</p> : null}
         {!unreachable && error ? <p className="error">{error}</p> : null}

@@ -284,6 +284,34 @@ def resume_session(
     return play
 
 
+def set_player_message(
+    db: Session,
+    *,
+    session_id: str,
+    staff: User,
+    text: str | None,
+    now: datetime | None = None,
+) -> PlaySession:
+    moment = _utc(now)
+    play = _active(db, session_id)
+    note = (text or "").strip()
+    if len(note) > 200:
+        raise SessionError(422, "Keep the note under 200 characters")
+    play.player_message = note or None
+    play.player_message_at = None if not note else moment
+    record_audit(
+        db,
+        actor=staff,
+        action="session.message_cleared" if not note else "session.message_sent",
+        entity_type="session",
+        entity_id=str(play.id),
+        detail="cleared" if not note else note,
+    )
+    db.commit()
+    db.refresh(play)
+    return play
+
+
 def end_session(
     db: Session,
     *,

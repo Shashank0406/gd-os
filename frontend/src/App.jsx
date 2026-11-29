@@ -666,6 +666,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
   const [extendFor, setExtendFor] = useState(1800)
   const [method, setMethod] = useState("CASH")
   const [moveTo, setMoveTo] = useState("")
+  const [note, setNote] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [elapsed, setElapsed] = useState("")
@@ -720,6 +721,29 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         },
       })
       onNotice(`Added time on ${session.station_code}. Paid ₹${updated.amount_paid_rupees}.`)
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function sendNote() {
+    setBusy(true)
+    setError("")
+    try {
+      const updated = await api(`/sessions/${session.id}/message`, {
+        method: "POST",
+        token,
+        body: { text: note },
+      })
+      onNotice(updated.player_message ? `Note on ${session.station_code}.` : `Note cleared on ${session.station_code}.`)
+      setNote("")
       await onChanged()
     } catch (err) {
       if (err.status === 401) {
@@ -823,6 +847,7 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         <h2>{session.holder_name || session.billing_mode.replaceAll("_", " ")}</h2>
         {session.holder_name ? <p>{session.billing_mode.replaceAll("_", " ")}</p> : null}
         {session.paused ? <p>Paused. Time is not billed.</p> : null}
+        {session.player_message ? <p>{session.player_message}</p> : null}
         <p>
           {elapsed} · ₹{session.hourly_rate_rupees}/hour
           {session.package_code ? ` · ${session.package_code}` : ""}
@@ -858,7 +883,14 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
           </select>
         </label>
       ) : null}
+      <label>
+        Note to this PC
+        <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} />
+      </label>
       {error ? <p className="error">{error}</p> : null}
+      <button className="secondary" type="button" onClick={sendNote} disabled={busy || (!note.trim() && !session.player_message)}>
+        {note.trim() ? "Send note" : "Clear note"}
+      </button>
       {destinations.length > 0 ? (
         <button className="secondary" type="button" onClick={moveSession} disabled={busy || !moveTo}>
           Move session

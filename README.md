@@ -46,6 +46,7 @@ Working now:
 - Floor tiles show the guest or customer name on an open session
 - Floor tiles show elapsed time, or time left on a prepaid session
 - A cashier can pause a session so billable time stops and the PC locks
+- A cashier can send a short note to the play screen on that PC
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.0 — Note on the PC
+
+- A cashier sends a short note to the open session. The paired play screen shows it.
+- An empty note clears it. The note is not a price and does not change the bill.
+
 ## 0.29.0 — Pause a session
 
 - A cashier pauses an open session. Billable time stops. The PC locks. Play shows that the session is paused.

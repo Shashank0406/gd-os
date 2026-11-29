@@ -81,6 +81,10 @@ Requires `sessions.operate`. Stops billable time and locks that PC. Play shows t
 
 Requires `sessions.operate`. Starts billable time again and unlocks the PC if that station has this session.
 
+## POST /sessions/{id}/message
+
+Requires `sessions.operate`. Sets a short note on the open session, shown on `/play` for that PC. Whitespace is trimmed. Empty text clears the note. More than 200 characters is rejected.
+
 ## POST /sessions/{id}/extend
 
 Adds time. A prepaid extension is charged immediately from the saved hourly rate. A postpaid extension only moves the planned end.

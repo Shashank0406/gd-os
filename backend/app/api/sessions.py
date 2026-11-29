@@ -24,6 +24,7 @@ from app.services.sessions import (
     pause_session,
     played_seconds,
     resume_session,
+    set_player_message,
     start_session,
 )
 
@@ -53,6 +54,10 @@ class EndIn(BaseModel):
 
 class MoveIn(BaseModel):
     station_code: str
+
+
+class MessageIn(BaseModel):
+    text: str | None = None
 
 
 class PaymentLine(BaseModel):
@@ -107,6 +112,7 @@ class SessionOut(BaseModel):
     paused: bool
     pause_seconds: int
     paused_at_utc: str | None
+    player_message: str | None
     final_amount_rupees: str | None
     amount_paid_rupees: str
     started_at_utc: str
@@ -145,6 +151,7 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         paused=play.paused_at is not None,
         pause_seconds=play.pause_seconds or 0,
         paused_at_utc=None if play.paused_at is None else play.paused_at.isoformat(),
+        player_message=play.player_message,
         final_amount_rupees=None if play.final_amount_rupees is None else rupees_text(play.final_amount_rupees),
         amount_paid_rupees=rupees_text(paid_total),
         started_at_utc=play.started_at.isoformat(),
@@ -342,6 +349,20 @@ def resume(
     staff: User = Depends(require_permission("sessions.operate")),
 ) -> SessionOut:
     play = _call(db, lambda: resume_session(db, session_id=str(session_id), staff=staff))
+    return _out(db, play)
+
+
+@router.post("/{session_id}/message", response_model=SessionOut)
+def message(
+    session_id: uuid.UUID,
+    body: MessageIn,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("sessions.operate")),
+) -> SessionOut:
+    play = _call(
+        db,
+        lambda: set_player_message(db, session_id=str(session_id), staff=staff, text=body.text),
+    )
     return _out(db, play)
 
 

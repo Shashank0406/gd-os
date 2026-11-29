@@ -1,0 +1,30 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import { tileLabel } from "./floorTile.js"
+
+const start = "2026-11-29T11:00:00.000Z"
+const now = Date.parse("2026-11-29T11:05:00.000Z")
+
+test("a free PC stays a status line", () => {
+  const label = tileLabel({ code: "PC-02", status: "AVAILABLE", is_billable: true, agent_desired: "UNPAIRED" }, [])
+  assert.equal(label, "AVAILABLE · No agent")
+})
+
+test("a postpaid tile shows the guest and elapsed time", () => {
+  const label = tileLabel(
+    { code: "PC-15", status: "IN_SESSION", is_billable: true, agent_desired: "UNLOCK" },
+    [{ station_code: "PC-15", holder_name: "Tile name", purchased_seconds: 0, started_at_utc: start }],
+    now,
+  )
+  assert.equal(label, "IN SESSION · Unlock · Tile name · 5m 00s")
+})
+
+test("a prepaid tile shows time left", () => {
+  const label = tileLabel(
+    { code: "PS5-01", status: "IN_SESSION", is_billable: true, agent_desired: null },
+    [{ station_code: "PS5-01", holder_name: "Ravi", purchased_seconds: 3600, started_at_utc: start }],
+    now,
+  )
+  assert.equal(label, "IN SESSION · Ravi · 55m 00s left")
+})

@@ -55,6 +55,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor moves PC-15 onto PC-14, then cash close | Passed on the Mac, 29 Nov 2026. PC-15 went IN SESSION, Move session sent it to PC-14, receipt PC-14 · Move check cash ₹2.50. Both PCs were free again. | `http://localhost:8000` |
 | Active sessions name the guest and the customer | Passed on the Mac, 29 Nov 2026. `pytest`: 66 passed. | `backend/tests/test_sessions.py` |
 | Floor tile shows the guest name, then clears it after close | Passed on the Mac, 29 Nov 2026. PC-15 showed IN SESSION · No agent · Tile name, then AVAILABLE · No agent after cash close. | `http://localhost:8000` |
+| Postpaid remaining is null; prepaid remaining is the unused package time | Passed on the Mac, 29 Nov 2026. `pytest`: 67 passed. `npm test`: 11 passed. | `backend/tests/test_sessions.py` and `frontend/src/floorTile.test.js` |
+| Floor tile shows elapsed time on a postpaid session | Passed on the Mac, 29 Nov 2026. PC-15 showed IN SESSION · No agent · Clock check · 0m 10s, then cash close ₹2.50. | `http://localhost:8000` |
 
 ## Not run
 

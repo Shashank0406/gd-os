@@ -170,6 +170,7 @@ def test_cashier_can_start_and_end_from_the_api(db) -> None:
         body = started.json()
         assert body["hourly_rate_rupees"] == "150.00"
         assert body["holder_name"] == "Walk up"
+        assert body["remaining_seconds"] is None
         assert body["started_at_local"].endswith("+05:30")
         ended = client.post(f"/sessions/{body['id']}/end", json={"payment_method": "CASH"})
     assert ended.status_code == 200, ended.text
@@ -294,6 +295,29 @@ def test_active_sessions_name_the_player(db) -> None:
     names = {row["station_code"]: row["holder_name"] for row in listed.json()}
     assert names["PC-06"] == "Floor name"
     assert names["PC-07"] == "Named Player"
+
+
+def test_prepaid_session_reports_time_left(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "desk-left") as client:
+        started = client.post(
+            "/sessions",
+            json={
+                "station_code": "PS5-01",
+                "billing_mode": "PREPAID",
+                "guest_label": "Hour left",
+                "package_code": "PS5-1H",
+                "payment_method": "CASH",
+            },
+        )
+        assert started.status_code == 201, started.text
+        listed = client.get("/sessions/active")
+        client.post(f"/sessions/{started.json()['id']}/end", json={})
+    row = next(item for item in listed.json() if item["station_code"] == "PS5-01")
+    assert row["holder_name"] == "Hour left"
+    assert row["purchased_seconds"] == 3600
+    assert row["remaining_seconds"] is not None
+    assert 3500 <= row["remaining_seconds"] <= 3600
 
 
 def test_customer_cannot_start_a_session(db) -> None:

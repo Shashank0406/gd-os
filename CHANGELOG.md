@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.28.0 — Time on the floor tile
+
+- A postpaid tile shows elapsed time. A prepaid tile shows time left.
+- The clock on the floor updates every second. Open sessions also return remaining seconds from the API.
+
 ## 0.27.0 — Name on the floor tile
 
 - An open session includes the guest or customer name.

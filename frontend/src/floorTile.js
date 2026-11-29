@@ -1,0 +1,43 @@
+export function formatPlayClock(seconds) {
+  const total = Math.max(0, seconds || 0)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const rest = total % 60
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`
+  }
+  return `${minutes}m ${String(rest).padStart(2, "0")}s`
+}
+
+export function stationLabel(station) {
+  const status = station.is_billable ? station.status.replaceAll("_", " ") : "Not billed"
+  if (station.agent_desired === "UNPAIRED") {
+    return `${status} · No agent`
+  }
+  if (station.agent_desired === "LOCK") {
+    return `${status} · Lock`
+  }
+  if (station.agent_desired === "UNLOCK") {
+    return `${status} · Unlock`
+  }
+  return status
+}
+
+export function tileLabel(station, sessions, nowMs = Date.now()) {
+  const play = sessions.find((item) => item.station_code === station.code)
+  const base = stationLabel(station)
+  if (!play) {
+    return base
+  }
+  const parts = [base]
+  if (play.holder_name) {
+    parts.push(play.holder_name)
+  }
+  const elapsed = Math.max(0, Math.floor((nowMs - Date.parse(play.started_at_utc)) / 1000))
+  if (play.purchased_seconds > 0) {
+    parts.push(`${formatPlayClock(Math.max(0, play.purchased_seconds - elapsed))} left`)
+  } else {
+    parts.push(formatPlayClock(elapsed))
+  }
+  return parts.join(" · ")
+}

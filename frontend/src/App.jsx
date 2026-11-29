@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 
 import { api } from "./api.js"
+import { formatPlayClock, tileLabel } from "./floorTile.js"
 import { prepaidDue } from "./money.js"
 import { Office } from "./Office.jsx"
 
@@ -108,6 +109,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [reservations, setReservations] = useState([])
   const [role, setRole] = useState("")
   const [screen, setScreen] = useState("floor")
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
   async function reload() {
     try {
@@ -134,6 +136,11 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
       setError(err.status === 0 ? "The café server is unreachable." : err.message)
     }
   }
+
+  useEffect(() => {
+    const clock = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(clock)
+  }, [])
 
   useEffect(() => {
     let stopped = false
@@ -224,7 +231,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
                     }}
                   >
                     <strong>{station.code}</strong>
-                    <small>{tileLabel(station, sessions)}</small>
+                    <small>{tileLabel(station, sessions, nowMs)}</small>
                   </button>
                 ))}
               </div>
@@ -868,29 +875,6 @@ function takingsLine(takings) {
   return `Today ₹${takings.total_rupees} · Cash ₹${amounts.CASH} · UPI ₹${amounts.UPI} · Card ₹${amounts.CARD}`
 }
 
-function tileLabel(station, sessions) {
-  const play = sessions.find((item) => item.station_code === station.code)
-  const base = stationLabel(station)
-  if (play && play.holder_name) {
-    return `${base} · ${play.holder_name}`
-  }
-  return base
-}
-
-function stationLabel(station) {
-  const status = station.is_billable ? station.status.replaceAll("_", " ") : "Not billed"
-  if (station.agent_desired === "UNPAIRED") {
-    return `${status} · No agent`
-  }
-  if (station.agent_desired === "LOCK") {
-    return `${status} · Lock`
-  }
-  if (station.agent_desired === "UNLOCK") {
-    return `${status} · Unlock`
-  }
-  return status
-}
-
 function shownRate(plan) {
   return plan.effective_hourly_rate_rupees || plan.hourly_rate_rupees
 }
@@ -904,12 +888,5 @@ function planFor(plans, station) {
 }
 
 function formatElapsed(startedAtUtc) {
-  const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(startedAtUtc)) / 1000))
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const rest = seconds % 60
-  if (hours > 0) {
-    return `${hours}h ${minutes}m`
-  }
-  return `${minutes}m ${String(rest).padStart(2, "0")}s`
+  return formatPlayClock(Math.max(0, Math.floor((Date.now() - Date.parse(startedAtUtc)) / 1000)))
 }

@@ -93,6 +93,7 @@ class SessionOut(BaseModel):
     hourly_rate_rupees: str
     package_code: str | None
     purchased_seconds: int
+    remaining_seconds: int | None
     final_amount_rupees: str | None
     amount_paid_rupees: str
     started_at_utc: str
@@ -115,6 +116,12 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
     station = db.get(Station, play.station_id)
     paid = db.scalars(select(Payment.amount_rupees).where(Payment.session_id == play.id))
     paid_total = sum(paid, 0)
+    moment = datetime.now(timezone.utc)
+    started = play.started_at
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=timezone.utc)
+    elapsed = max(0, int((moment - started).total_seconds()))
+    remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
     return SessionOut(
         id=str(play.id),
         station_code="" if station is None else station.code,
@@ -124,6 +131,7 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         hourly_rate_rupees=rupees_text(play.hourly_rate_rupees),
         package_code=play.package_code,
         purchased_seconds=play.purchased_seconds,
+        remaining_seconds=remaining,
         final_amount_rupees=None if play.final_amount_rupees is None else rupees_text(play.final_amount_rupees),
         amount_paid_rupees=rupees_text(paid_total),
         started_at_utc=play.started_at.isoformat(),

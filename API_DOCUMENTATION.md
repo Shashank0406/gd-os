@@ -51,7 +51,7 @@ Requires `customers.write`. A cashier registers a walk-in with `display_name` an
 
 ## GET /customers/search
 
-Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404. Each row includes an active membership name and member PC rate when one is in force.
+Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404. Each row includes an active membership name and member PC rate when one is in force. The end date is the last queued day when the cashier has already renewed.
 
 ## GET /memberships
 
@@ -63,7 +63,7 @@ Requires `pricing.write`. Body may include `price_rupees`, `pc_hourly_rate_rupee
 
 ## POST /customers/{id}/memberships
 
-Requires `customers.write`. Body: `plan_code` and `payment_method`. Starts now and lasts the plan days. A customer who already has a membership is refused. The sale is recorded in daily takings.
+Requires `customers.write`. Body: `plan_code` and `payment_method`. Starts now and lasts the plan days. If the customer already has a membership, the new days start when that membership ends. An expired membership starts from now. Each sale is recorded in daily takings.
 
 ## GET /sessions/mine
 

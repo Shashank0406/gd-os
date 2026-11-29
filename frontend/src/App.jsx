@@ -488,9 +488,11 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
         ...customer,
         membership_name: sold.plan_name,
         membership_ends_at_utc: sold.ends_at_utc,
-        membership_pc_hourly_rate_rupees: sold.pc_hourly_rate_rupees,
+        membership_pc_hourly_rate_rupees: customer.membership_pc_hourly_rate_rupees || sold.pc_hourly_rate_rupees,
       })
-      onNotice(`Sold ${sold.plan_name} to ${customer.display_name} for ₹${sold.price_rupees}.`)
+      onNotice(
+        `${customer.membership_name ? "Renewed" : "Sold"} ${sold.plan_name} to ${customer.display_name} for ₹${sold.price_rupees}.`,
+      )
       await onStarted()
     } catch (err) {
       if (err.status === 401) {
@@ -659,9 +661,9 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
               {customer.membership_name ? ` · ${customer.membership_name}` : ""}
             </p>
           ) : null}
-          {customer && !customer.membership_name && memberPlan && station.device_type === "PC" ? (
+          {customer && memberPlan && station.device_type === "PC" ? (
             <button className="secondary" type="button" onClick={sellMembership} disabled={busy}>
-              Sell {memberPlan.name} · ₹{memberPlan.price_rupees}
+              {customer.membership_name ? "Renew" : "Sell"} {memberPlan.name} · ₹{memberPlan.price_rupees}
             </button>
           ) : null}
           {!customer ? (
@@ -730,7 +732,7 @@ function StartPanel({ token, station, pricing, memberships, reservations, utilis
       ) : (
         <p>Collected at the end, from the price saved when this session starts.</p>
       )}
-      {customer && !customer.membership_name && memberPlan && station.device_type === "PC" && Number(dueNow) <= 0 ? (
+      {customer && memberPlan && station.device_type === "PC" && Number(dueNow) <= 0 ? (
         <MethodPicker method={method} onChange={setMethod} />
       ) : null}
       {error ? <p className="error">{error}</p> : null}

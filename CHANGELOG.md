@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.46.0 — Renew a membership
+
+- A cashier can sell Member again. Time is added from the current end. Today's takings include that sale.
+- An expired membership starts from now. A PC session still uses the membership that covers the start.
+
 ## 0.45.0 — Member PC rate
 
 - Office lists the Member plan. A cashier sells it to a customer for cash, UPI, or card. That sale is in today's takings.

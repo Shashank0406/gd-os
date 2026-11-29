@@ -36,6 +36,23 @@ def active_membership(db: Session, customer_id, now: datetime | None = None) -> 
     )
 
 
+def coverage_end(db: Session, customer_id, now: datetime | None = None) -> CustomerMembership | None:
+    moment = _utc(now)
+    return db.scalar(
+        select(CustomerMembership)
+        .where(CustomerMembership.customer_id == customer_id, CustomerMembership.ends_at > moment)
+        .order_by(CustomerMembership.ends_at.desc())
+    )
+
+
+def latest_membership(db: Session, customer_id) -> CustomerMembership | None:
+    return db.scalar(
+        select(CustomerMembership)
+        .where(CustomerMembership.customer_id == customer_id)
+        .order_by(CustomerMembership.ends_at.desc())
+    )
+
+
 def sell_membership(
     db: Session,
     *,
@@ -54,8 +71,14 @@ def sell_membership(
     plan = db.scalar(select(MembershipPlan).where(MembershipPlan.code == plan_code, MembershipPlan.is_active.is_(True)))
     if plan is None:
         raise MembershipError(404, "Membership plan not found")
-    if active_membership(db, customer.id, moment) is not None:
-        raise MembershipError(409, "This customer already has a membership")
+    latest = latest_membership(db, customer.id)
+    starts_at = moment
+    if latest is not None:
+        latest_end = latest.ends_at
+        if latest_end.tzinfo is None:
+            latest_end = latest_end.replace(tzinfo=timezone.utc)
+        if latest_end > moment:
+            starts_at = latest_end
     sold = CustomerMembership(
         customer_id=customer.id,
         plan_id=plan.id,
@@ -65,8 +88,8 @@ def sell_membership(
         pc_hourly_rate_rupees=rupees(plan.pc_hourly_rate_rupees),
         payment_method=payment_method,
         staff_user_id=staff.id,
-        starts_at=moment,
-        ends_at=moment + timedelta(days=plan.duration_days),
+        starts_at=starts_at,
+        ends_at=starts_at + timedelta(days=plan.duration_days),
         sold_at=moment,
     )
     db.add(sold)

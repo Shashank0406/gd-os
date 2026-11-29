@@ -53,9 +53,11 @@ class WalkInIn(BaseModel):
 
 def _out(db: Session, customer: Customer) -> CustomerOut:
     from app.schemas.money import rupees_text
-    from app.services.memberships import active_membership
+    from app.services.memberships import active_membership, coverage_end
 
     membership = active_membership(db, customer.id)
+    horizon = coverage_end(db, customer.id)
+    ends = None if horizon is None else horizon.ends_at
     return CustomerOut(
         id=str(customer.id),
         username=customer.username,
@@ -63,7 +65,7 @@ def _out(db: Session, customer: Customer) -> CustomerOut:
         mobile=customer.mobile,
         has_password=customer.password_hash is not None,
         membership_name=None if membership is None else membership.plan_name,
-        membership_ends_at_utc=None if membership is None else membership.ends_at.isoformat(),
+        membership_ends_at_utc=None if ends is None else ends.isoformat(),
         membership_pc_hourly_rate_rupees=None if membership is None else rupees_text(membership.pc_hourly_rate_rupees),
     )
 

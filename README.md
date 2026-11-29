@@ -62,6 +62,7 @@ Working now:
 - A cashier can lock a paired PC from the floor without pausing the bill
 - Station use splits across the old and new station when a session moves
 - A cashier can sell a membership. New PC sessions for that customer use the member hourly rate
+- A cashier can renew a membership. Extra days start when the current membership ends
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

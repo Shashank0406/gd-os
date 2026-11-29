@@ -1,8 +1,15 @@
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from app.db.seed import seed
+from app.models.enums import BillingMode, PaymentMethod
+from app.services.access import create_user
 from app.services.customers import register_customer
+from app.services.memberships import sell_membership
+from app.services.sessions import end_session, start_session
 from tests.staff_client import TEST_PASSWORD, staff_client
+
+START = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
 
 
 def test_a_member_pc_session_uses_the_saved_member_rate(db) -> None:
@@ -20,10 +27,6 @@ def test_a_member_pc_session_uses_the_saved_member_rate(db) -> None:
             f"/customers/{customer.id}/memberships",
             json={"plan_code": "MEMBER", "payment_method": "CASH"},
         )
-        again = client.post(
-            f"/customers/{customer.id}/memberships",
-            json={"plan_code": "MEMBER", "payment_method": "CASH"},
-        )
         found = client.get("/customers/search", params={"q": "Member One"})
     assert plans.status_code == 200, plans.text
     member = next(item for item in plans.json() if item["code"] == "MEMBER")
@@ -31,7 +34,6 @@ def test_a_member_pc_session_uses_the_saved_member_rate(db) -> None:
     assert member["pc_hourly_rate_rupees"] == "120.00"
     assert sold.status_code == 201, sold.text
     assert sold.json()["plan_code"] == "MEMBER"
-    assert again.status_code == 409
     row = found.json()[0]
     assert row["membership_name"] == "Member"
     assert row["membership_pc_hourly_rate_rupees"] == "120.00"
@@ -110,3 +112,96 @@ def test_an_open_session_keeps_its_rate_after_membership_is_sold(db) -> None:
         ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
     assert started.json()["hourly_rate_rupees"] == "150.00"
     assert ended.json()["final_amount_rupees"] == "2.50"
+
+
+def test_renewing_a_membership_extends_from_the_current_end(db) -> None:
+    seed(db)
+    customer = register_customer(
+        db,
+        username="member.renew",
+        password=TEST_PASSWORD,
+        display_name="Renew One",
+        mobile="9000044444",
+    )
+    with staff_client(db, "CASHIER", "member-renew") as client:
+        first = client.post(
+            f"/customers/{customer.id}/memberships",
+            json={"plan_code": "MEMBER", "payment_method": "CASH"},
+        )
+        second = client.post(
+            f"/customers/{customer.id}/memberships",
+            json={"plan_code": "MEMBER", "payment_method": "UPI"},
+        )
+        found = client.get("/customers/search", params={"q": "Renew One"})
+        takings = client.get("/reports/takings")
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-07", "billing_mode": "POSTPAID", "customer_id": str(customer.id)},
+        )
+        ended = client.post(f"/sessions/{started.json()['id']}/end", json={"payment_method": "CASH"})
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    assert second.json()["starts_at_utc"] == first.json()["ends_at_utc"]
+    row = found.json()[0]
+    assert row["membership_name"] == "Member"
+    assert row["membership_ends_at_utc"] == second.json()["ends_at_utc"]
+    assert row["membership_pc_hourly_rate_rupees"] == "120.00"
+    member_lines = [item for item in takings.json()["payments"] if item["station_code"] == "MEMBER"]
+    assert [item["amount_rupees"] for item in member_lines] == ["999.00", "999.00"]
+    assert started.json()["hourly_rate_rupees"] == "120.00"
+    assert ended.json()["final_amount_rupees"] == "2.00"
+
+
+def test_an_expired_membership_starts_again_from_now(db) -> None:
+    seed(db)
+    customer = register_customer(
+        db,
+        username="member.expired",
+        password=TEST_PASSWORD,
+        display_name="Expired One",
+        mobile="9000055555",
+    )
+    cashier = create_user(
+        db,
+        username="member-gap",
+        password=TEST_PASSWORD,
+        display_name="Gap desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    first = sell_membership(
+        db,
+        customer_id=str(customer.id),
+        staff=cashier,
+        plan_code="MEMBER",
+        payment_method=PaymentMethod.CASH,
+        now=START,
+    )
+    later = START + timedelta(days=31)
+    second = sell_membership(
+        db,
+        customer_id=str(customer.id),
+        staff=cashier,
+        plan_code="MEMBER",
+        payment_method=PaymentMethod.CASH,
+        now=later,
+    )
+    play = start_session(
+        db,
+        station_code="PC-08",
+        staff=cashier,
+        billing_mode=BillingMode.POSTPAID,
+        customer_id=str(customer.id),
+        now=later,
+    )
+    ended = end_session(
+        db,
+        session_id=str(play.id),
+        staff=cashier,
+        payment_method=PaymentMethod.CASH,
+        now=later + timedelta(minutes=1),
+    )
+    assert first.ends_at < later
+    assert second.starts_at == later
+    assert play.hourly_rate_rupees == Decimal("120.00")
+    assert ended.final_amount_rupees == Decimal("2.00")

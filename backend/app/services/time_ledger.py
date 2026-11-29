@@ -25,6 +25,84 @@ class TimeLedgerError(Exception):
         self.detail = detail
 
 
+def update_product(
+    db: Session,
+    *,
+    actor: User,
+    product_id,
+    price_rupees: Decimal | None = None,
+    happy_hour_price_rupees: Decimal | None = None,
+    happy_hour_days: str | None = None,
+    happy_hour_start_local: str | None = None,
+    happy_hour_end_local: str | None = None,
+    fields: set[str] | None = None,
+) -> TimeProduct:
+    from app.models.pricing import PriceChangeLog
+
+    product = db.get(TimeProduct, product_id)
+    if product is None:
+        raise TimeLedgerError(404, "Time product not found")
+    changed = fields or set()
+    notes: list[str] = []
+    if "price_rupees" in changed and price_rupees is not None:
+        old = rupees(product.price_rupees)
+        new = rupees(price_rupees)
+        if old != new:
+            product.price_rupees = new
+            db.add(
+                PriceChangeLog(
+                    entity_type="time_product",
+                    entity_id=product.id,
+                    field_name="price_rupees",
+                    old_value=rupees_text(old),
+                    new_value=rupees_text(new),
+                    actor_label=actor.username,
+                    note="price updated",
+                )
+            )
+            notes.append(f"price {rupees_text(old)} -> {rupees_text(new)}")
+    if "happy_hour_price_rupees" in changed and happy_hour_price_rupees is None:
+        product.happy_hour_price_rupees = None
+        product.happy_hour_days = None
+        product.happy_hour_start_local = None
+        product.happy_hour_end_local = None
+        notes.append("happy hour cleared")
+    elif any(
+        key in changed
+        for key in ("happy_hour_price_rupees", "happy_hour_days", "happy_hour_start_local", "happy_hour_end_local")
+    ):
+        if "happy_hour_price_rupees" in changed and happy_hour_price_rupees is not None:
+            product.happy_hour_price_rupees = rupees(happy_hour_price_rupees)
+            notes.append(f"happy hour {rupees_text(product.happy_hour_price_rupees)}")
+        if "happy_hour_days" in changed:
+            product.happy_hour_days = _days(happy_hour_days)
+        if "happy_hour_start_local" in changed:
+            product.happy_hour_start_local = _clock(happy_hour_start_local, "Start")
+        if "happy_hour_end_local" in changed:
+            product.happy_hour_end_local = _clock(happy_hour_end_local, "End")
+        if product.happy_hour_price_rupees is not None:
+            if not product.happy_hour_days:
+                product.happy_hour_days = "1,2,3,4"
+            if product.happy_hour_start_local is None:
+                product.happy_hour_start_local = time(11, 0)
+            if product.happy_hour_end_local is None:
+                product.happy_hour_end_local = time(16, 0)
+            if product.happy_hour_start_local >= product.happy_hour_end_local:
+                raise TimeLedgerError(422, "Happy hour must end after it starts")
+    if notes:
+        record_audit(
+            db,
+            actor=actor,
+            action="pricing.time_product_updated",
+            entity_type="time_product",
+            entity_id=str(product.id),
+            detail=f"{product.code}: {'; '.join(notes)}",
+        )
+        db.commit()
+        db.refresh(product)
+    return product
+
+
 def list_products(db: Session) -> list[TimeProduct]:
     return list(db.scalars(select(TimeProduct).where(TimeProduct.is_active.is_(True)).order_by(TimeProduct.sort_order, TimeProduct.code)))
 
@@ -166,6 +244,35 @@ def _expires_at(product: TimeProduct, moment: datetime) -> datetime:
         return next_midnight.astimezone(timezone.utc)
     days = product.validity_days or 30
     return moment + timedelta(days=days)
+
+
+def _days(value: str | None) -> str:
+    if not value or not value.strip():
+        raise TimeLedgerError(422, "Choose at least one happy-hour day")
+    parts = []
+    for part in value.split(","):
+        day = part.strip()
+        if not day:
+            continue
+        if not day.isdigit() or int(day) < 1 or int(day) > 7:
+            raise TimeLedgerError(422, "Happy-hour days must be 1 (Monday) through 7 (Sunday)")
+        if day not in parts:
+            parts.append(day)
+    if not parts:
+        raise TimeLedgerError(422, "Choose at least one happy-hour day")
+    return ",".join(sorted(parts, key=int))
+
+
+def _clock(value: str | None, label: str) -> time:
+    if not value or not value.strip():
+        raise TimeLedgerError(422, f"{label} time is required")
+    text = value.strip()
+    for fmt in ("%H:%M", "%H:%M:%S"):
+        try:
+            return datetime.strptime(text, fmt).time()
+        except ValueError:
+            continue
+    raise TimeLedgerError(422, f"{label} time must be HH:MM")
 
 
 def _utc(moment: datetime | None) -> datetime:

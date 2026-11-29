@@ -115,16 +115,24 @@ function Prices({ token, pricing, stations, canWrite, onReload, onUnauthorized, 
       <h2>PC time</h2>
       <p className="takings">A recharge credits the GD account. Play is not billed by the minute.</p>
       {(pricing.time_products || []).map((item) => (
-        <PriceRow
-          key={item.id}
-          label={item.name}
-          amount={item.price_rupees}
-          suffix=""
-          canWrite={canWrite}
-          onSave={(value) =>
-            savePrice(`/time-products/${item.id}`, { price_rupees: value }, token, onReload, onUnauthorized, onNotice, onError)
-          }
-        />
+        <div key={item.id}>
+          <PriceRow
+            label={item.name}
+            amount={item.price_rupees}
+            suffix=""
+            canWrite={canWrite}
+            onSave={(value) =>
+              savePrice(`/time-products/${item.id}`, { price_rupees: value }, token, onReload, onUnauthorized, onNotice, onError)
+            }
+          />
+          {item.code === "PC-1H" || item.happy_hour_price_rupees ? (
+            <HappyHourRow
+              item={item}
+              canWrite={canWrite}
+              onSave={(body) => savePrice(`/time-products/${item.id}`, body, token, onReload, onUnauthorized, onNotice, onError)}
+            />
+          ) : null}
+        </div>
       ))}
       <h2>Packages</h2>
       {packages.map((item) => (
@@ -510,6 +518,99 @@ function PeakWindows({ token, plan, schedules, canWrite, onReload, onUnauthorize
           <button type="submit" disabled={busy || !label.trim() || !rate.trim()}>
             Save peak window
           </button>
+        </form>
+      ) : null}
+    </div>
+  )
+}
+
+function HappyHourRow({ item, canWrite, onSave }) {
+  const [price, setPrice] = useState(item.happy_hour_price_rupees || "150.00")
+  const [days, setDays] = useState(item.happy_hour_days || "1,2,3,4")
+  const [start, setStart] = useState(item.happy_hour_start_local || "11:00")
+  const [end, setEnd] = useState(item.happy_hour_end_local || "16:00")
+  const [busy, setBusy] = useState(false)
+  const active = Boolean(item.happy_hour_price_rupees)
+  const unchanged =
+    price === (item.happy_hour_price_rupees || "150.00") &&
+    days === (item.happy_hour_days || "1,2,3,4") &&
+    start === (item.happy_hour_start_local || "11:00") &&
+    end === (item.happy_hour_end_local || "16:00")
+
+  useEffect(() => {
+    setPrice(item.happy_hour_price_rupees || "150.00")
+    setDays(item.happy_hour_days || "1,2,3,4")
+    setStart(item.happy_hour_start_local || "11:00")
+    setEnd(item.happy_hour_end_local || "16:00")
+  }, [item.id, item.happy_hour_price_rupees, item.happy_hour_days, item.happy_hour_start_local, item.happy_hour_end_local])
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await onSave({
+        happy_hour_price_rupees: price,
+        happy_hour_days: days,
+        happy_hour_start_local: start,
+        happy_hour_end_local: end,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="peak-block">
+      <p className="takings">
+        {active
+          ? `${item.code} happy hour ₹${item.happy_hour_price_rupees} · ${item.happy_hour_start_local}–${item.happy_hour_end_local} Asia/Kolkata`
+          : `${item.code} has no happy hour. A recharge in the window uses this price.`}
+      </p>
+      {canWrite ? (
+        <form className="stack peak-form" onSubmit={submit}>
+          <div className="choices">
+            {[
+              ["1,2,3,4", "Mon–Thu"],
+              ["1,2,3,4,5", "Weekdays"],
+              ["1,2,3,4,5,6,7", "Every day"],
+            ].map(([value, name]) => (
+              <button key={value} type="button" className={days === value ? "selected" : ""} onClick={() => setDays(value)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <label>
+            From
+            <input type="time" value={start} onChange={(event) => setStart(event.target.value)} />
+          </label>
+          <label>
+            Until
+            <input type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
+          </label>
+          <label>
+            Happy hour ₹
+            <input value={price} onChange={(event) => setPrice(event.target.value)} />
+          </label>
+          <button type="submit" disabled={busy || unchanged}>
+            Save happy hour
+          </button>
+          {active ? (
+            <button
+              className="secondary"
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  await onSave({ happy_hour_price_rupees: null })
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              Remove
+            </button>
+          ) : null}
         </form>
       ) : null}
     </div>

@@ -10,11 +10,9 @@ from app.models.enums import PaymentMethod
 from app.models.identity import User
 from decimal import Decimal
 
-from app.models.pricing import PriceChangeLog
-from app.models.time_ledger import AccountTimeLot, TimeProduct
-from app.schemas.money import rupees, rupees_text
-from app.services.access import record_audit
-from app.services.time_ledger import TimeLedgerError, list_products, recharge, remaining_seconds
+from app.models.time_ledger import TimeProduct
+from app.schemas.money import rupees_text
+from app.services.time_ledger import TimeLedgerError, list_products, recharge, remaining_seconds, update_product
 
 router = APIRouter(tags=["time"])
 
@@ -26,6 +24,9 @@ class TimeProductOut(BaseModel):
     duration_seconds: int
     price_rupees: str
     happy_hour_price_rupees: str | None
+    happy_hour_days: str | None
+    happy_hour_start_local: str | None
+    happy_hour_end_local: str | None
     validity: str
     validity_days: int | None
 
@@ -52,6 +53,9 @@ def _product_out(product: TimeProduct) -> TimeProductOut:
         duration_seconds=product.duration_seconds,
         price_rupees=rupees_text(product.price_rupees),
         happy_hour_price_rupees=None if product.happy_hour_price_rupees is None else rupees_text(product.happy_hour_price_rupees),
+        happy_hour_days=product.happy_hour_days,
+        happy_hour_start_local=None if product.happy_hour_start_local is None else product.happy_hour_start_local.strftime("%H:%M"),
+        happy_hour_end_local=None if product.happy_hour_end_local is None else product.happy_hour_end_local.strftime("%H:%M"),
         validity=product.validity.value if hasattr(product.validity, "value") else str(product.validity),
         validity_days=product.validity_days,
     )
@@ -66,7 +70,11 @@ def products(
 
 
 class TimePriceIn(BaseModel):
-    price_rupees: Decimal
+    price_rupees: Decimal | None = None
+    happy_hour_price_rupees: Decimal | None = None
+    happy_hour_days: str | None = None
+    happy_hour_start_local: str | None = None
+    happy_hour_end_local: str | None = None
 
 
 @router.patch("/time-products/{product_id}", response_model=TimeProductOut)
@@ -76,34 +84,20 @@ def update_time_product(
     db: Session = Depends(get_db),
     actor: User = Depends(require_permission("pricing.write")),
 ) -> TimeProductOut:
-    product = db.get(TimeProduct, product_id)
-    if product is None:
-        raise HTTPException(status_code=404, detail="Time product not found")
-    old = rupees(product.price_rupees)
-    new = rupees(body.price_rupees)
-    if old != new:
-        product.price_rupees = new
-        db.add(
-            PriceChangeLog(
-                entity_type="time_product",
-                entity_id=product.id,
-                field_name="price_rupees",
-                old_value=rupees_text(old),
-                new_value=rupees_text(new),
-                actor_label=actor.username,
-                note="price updated",
-            )
-        )
-        record_audit(
+    try:
+        product = update_product(
             db,
             actor=actor,
-            action="pricing.time_product_updated",
-            entity_type="time_product",
-            entity_id=str(product.id),
-            detail=f"{product.code}: {rupees_text(old)} -> {rupees_text(new)}",
+            product_id=product_id,
+            price_rupees=body.price_rupees,
+            happy_hour_price_rupees=body.happy_hour_price_rupees,
+            happy_hour_days=body.happy_hour_days,
+            happy_hour_start_local=body.happy_hour_start_local,
+            happy_hour_end_local=body.happy_hour_end_local,
+            fields=set(body.model_fields_set),
         )
-        db.commit()
-        db.refresh(product)
+    except TimeLedgerError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     return _product_out(product)
 
 

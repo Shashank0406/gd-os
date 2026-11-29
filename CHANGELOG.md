@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.60.0 — Office sets PC happy hour
+
+- Super admin sets the PC-1H happy-hour price, days, and Asia/Kolkata window from Office. A cashier cannot. A recharge inside that window uses the happy-hour price; outside it uses the usual price. Remove clears the window.
+
 ## 0.59.0 — Play warns before PC time runs out
 
 - Home shows a desk recharge warning at 15, 10, 5, and 1 minute left. A recharge above 15 minutes clears it. The Windows client uses the same marks as `/play`.

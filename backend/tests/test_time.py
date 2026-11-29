@@ -154,6 +154,75 @@ def test_recharge_while_waiting_starts_the_clock(db) -> None:
     assert play.clock_started_at is not None
 
 
+def test_office_sets_pc1h_happy_hour(db) -> None:
+    seed(db)
+    customer = _player(db, username="time.hh", mobile="9000088897")
+    with staff_client(db, "CASHIER", "time-hh-till") as till:
+        blocked = till.patch(
+            "/time-products/00000000-0000-4000-8000-000000000001",
+            json={"happy_hour_price_rupees": "140.00"},
+        )
+        listed = till.get("/time-products")
+    assert blocked.status_code == 403
+    pc1h = next(item for item in listed.json() if item["code"] == "PC-1H")
+    assert pc1h["happy_hour_price_rupees"] == "150.00"
+    assert pc1h["happy_hour_days"] == "1,2,3,4"
+    assert pc1h["happy_hour_start_local"] == "11:00"
+
+    with staff_client(db, "SUPER_ADMIN", "time-hh-office") as office:
+        saved = office.patch(
+            f"/time-products/{pc1h['id']}",
+            json={
+                "happy_hour_price_rupees": "140.00",
+                "happy_hour_days": "1,2,3,4",
+                "happy_hour_start_local": "11:00",
+                "happy_hour_end_local": "16:00",
+            },
+        )
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["happy_hour_price_rupees"] == "140.00"
+        assert saved.json()["happy_hour_start_local"] == "11:00"
+
+    staff = create_user(
+        db,
+        username="time-hh-cash",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    monday_open = datetime(2026, 11, 30, 6, 0, tzinfo=timezone.utc)
+    monday_closed = datetime(2026, 11, 30, 11, 30, tzinfo=timezone.utc)
+    friday_noon = datetime(2026, 12, 4, 6, 30, tzinfo=timezone.utc)
+    during = recharge(
+        db,
+        customer_id=str(customer.id),
+        staff=staff,
+        product_code="PC-1H",
+        payment_method=PaymentMethod.UPI,
+        now=monday_open,
+    )
+    after = recharge(
+        db,
+        customer_id=str(customer.id),
+        staff=staff,
+        product_code="PC-1H",
+        payment_method=PaymentMethod.CASH,
+        now=monday_closed,
+    )
+    friday = recharge(
+        db,
+        customer_id=str(customer.id),
+        staff=staff,
+        product_code="PC-1H",
+        payment_method=PaymentMethod.CARD,
+        now=friday_noon,
+    )
+    assert during.amount_rupees == Decimal("140.00")
+    assert after.amount_rupees == Decimal("200.00")
+    assert friday.amount_rupees == Decimal("200.00")
+
+
 def test_wrong_account_on_an_assigned_pc_is_refused(db) -> None:
     seed(db)
     holder = _player(db, username="time.hold", mobile="9000088895")

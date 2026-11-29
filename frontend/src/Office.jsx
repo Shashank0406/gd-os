@@ -74,12 +74,23 @@ function Prices({ token, pricing, stations, canWrite, onReload, onUnauthorized, 
       <h2>Prices</h2>
       <p className="takings">A change applies to new sessions. Open sessions keep the rate they started with.</p>
       {plans.map((plan) => (
-        <PlanRow
-          key={plan.id}
-          plan={plan}
-          canWrite={canWrite}
-          onSave={(body) => savePrice(`/pricing/plans/${plan.id}`, body, token, onReload, onUnauthorized, onNotice, onError)}
-        />
+        <div key={plan.id}>
+          <PlanRow
+            plan={plan}
+            canWrite={canWrite}
+            onSave={(body) => savePrice(`/pricing/plans/${plan.id}`, body, token, onReload, onUnauthorized, onNotice, onError)}
+          />
+          <PeakWindows
+            token={token}
+            plan={plan}
+            schedules={(pricing.schedules || []).filter((item) => item.pricing_plan_id === plan.id && item.is_active)}
+            canWrite={canWrite}
+            onReload={onReload}
+            onUnauthorized={onUnauthorized}
+            onNotice={onNotice}
+            onError={onError}
+          />
+        </div>
       ))}
       {packages.map((item) => (
         <PriceRow
@@ -185,6 +196,113 @@ function PlanRow({ plan, canWrite, onSave }) {
         </button>
       ) : null}
     </form>
+  )
+}
+
+function PeakWindows({ token, plan, schedules, canWrite, onReload, onUnauthorized, onNotice, onError }) {
+  const [label, setLabel] = useState("Weekday peak")
+  const [days, setDays] = useState("1,2,3,4,5")
+  const [start, setStart] = useState("18:00")
+  const [end, setEnd] = useState("23:00")
+  const [rate, setRate] = useState("200.00")
+  const [busy, setBusy] = useState(false)
+
+  async function addWindow(event) {
+    event.preventDefault()
+    setBusy(true)
+    onError("")
+    try {
+      await api(`/pricing/plans/${plan.id}/schedules`, {
+        method: "POST",
+        token,
+        body: {
+          label,
+          days_of_week: days.split(",").map((day) => Number(day)),
+          start_local_time: start,
+          end_local_time: end,
+          hourly_rate_rupees: rate,
+        },
+      })
+      onNotice("Peak window saved. New sessions use it while it is open.")
+      await onReload()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      onError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeWindow(schedule) {
+    setBusy(true)
+    onError("")
+    try {
+      await api(`/pricing/schedules/${schedule.id}/deactivate`, { method: "POST", token })
+      onNotice(`${schedule.label} was removed. New sessions use the default rate.`)
+      await onReload()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      onError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="peak-block">
+      {schedules.map((schedule) => (
+        <p key={schedule.id} className="staff-row">
+          <span>
+            {schedule.label} · {schedule.start_local_time}–{schedule.end_local_time} · ₹{schedule.hourly_rate_rupees}
+          </span>
+          {canWrite ? (
+            <button className="secondary" type="button" disabled={busy} onClick={() => removeWindow(schedule)}>
+              Remove
+            </button>
+          ) : null}
+        </p>
+      ))}
+      {canWrite ? (
+        <form className="stack peak-form" onSubmit={addWindow}>
+          <label>
+            Peak name
+            <input value={label} onChange={(event) => setLabel(event.target.value)} />
+          </label>
+          <div className="choices">
+            {[
+              ["1,2,3,4,5", "Weekdays"],
+              ["6,7", "Weekend"],
+              ["1,2,3,4,5,6,7", "Every day"],
+            ].map(([value, name]) => (
+              <button key={value} type="button" className={days === value ? "selected" : ""} onClick={() => setDays(value)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <label>
+            From
+            <input type="time" value={start} onChange={(event) => setStart(event.target.value)} />
+          </label>
+          <label>
+            Until
+            <input type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
+          </label>
+          <label>
+            Peak ₹ / hour
+            <input value={rate} onChange={(event) => setRate(event.target.value)} />
+          </label>
+          <button type="submit" disabled={busy || !label.trim() || !rate.trim()}>
+            Save peak window
+          </button>
+        </form>
+      ) : null}
+    </div>
   )
 }
 

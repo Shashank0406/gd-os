@@ -111,6 +111,14 @@ label {
   margin-top: 0.6rem;
 }
 
+.peak-block {
+  margin: 0.35rem 0 1rem;
+}
+
+.peak-form {
+  margin-top: 0.5rem;
+}
+
 .override-row {
   display: grid;
   grid-template-columns: 7rem 8rem auto auto;

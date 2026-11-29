@@ -157,7 +157,6 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   }, [token])
 
   const canManage = role === "SUPER_ADMIN" || role === "MANAGER"
-  const canPrice = role === "SUPER_ADMIN"
   const canOffice = role === "SUPER_ADMIN" || role === "MANAGER"
 
   const selected = stations.find((station) => station.code === selectedCode) || null
@@ -274,15 +273,6 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             {selected.code} is {selected.status.replaceAll("_", " ").toLowerCase()}.
             {selected.maintenance_reason ? ` ${selected.maintenance_reason}` : ""}
           </p>
-        ) : null}
-        {selected && selected.is_billable && canPrice ? (
-          <SchedulePanel
-            token={token}
-            station={selected}
-            pricing={pricing}
-            onChanged={reload}
-            onUnauthorized={onUnauthorized}
-          />
         ) : null}
         {receipt ? <Receipt slip={receipt} /> : null}
         {notice ? <div className="receipt">{notice}</div> : null}
@@ -638,114 +628,6 @@ function StatusControls({ token, station, onChanged, onUnauthorized }) {
       </div>
       {error ? <p className="error">{error}</p> : null}
     </div>
-  )
-}
-
-function SchedulePanel({ token, station, pricing, onChanged, onUnauthorized }) {
-  const plan = planFor(pricing.plans, station)
-  const schedules = (pricing.schedules || []).filter((item) => item.pricing_plan_id === plan?.id)
-  const [label, setLabel] = useState("Weekday peak")
-  const [days, setDays] = useState("1,2,3,4,5")
-  const [start, setStart] = useState("18:00")
-  const [end, setEnd] = useState("23:00")
-  const [rate, setRate] = useState("200.00")
-  const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
-
-  async function addSchedule(event) {
-    event.preventDefault()
-    if (!plan) {
-      return
-    }
-    setBusy(true)
-    setError("")
-    try {
-      await api(`/pricing/plans/${plan.id}/schedules`, {
-        method: "POST",
-        token,
-        body: {
-          label,
-          days_of_week: days.split(",").map((day) => Number(day)),
-          start_local_time: start,
-          end_local_time: end,
-          hourly_rate_rupees: rate,
-        },
-      })
-      await onChanged()
-    } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-        return
-      }
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function deactivate(schedule) {
-    setBusy(true)
-    setError("")
-    try {
-      await api(`/pricing/schedules/${schedule.id}/deactivate`, { method: "POST", token })
-      await onChanged()
-    } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-        return
-      }
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (!plan) {
-    return null
-  }
-  return (
-    <form className="stack" onSubmit={addSchedule}>
-      <p className="eyebrow">Peak rate</p>
-      <label>
-        Name
-        <input value={label} onChange={(event) => setLabel(event.target.value)} />
-      </label>
-      <div className="choices">
-        {[
-          ["1,2,3,4,5", "Weekdays"],
-          ["6,7", "Weekend"],
-          ["1,2,3,4,5,6,7", "Every day"],
-        ].map(([value, name]) => (
-          <button key={value} type="button" className={days === value ? "selected" : ""} onClick={() => setDays(value)}>
-            {name}
-          </button>
-        ))}
-      </div>
-      <label>
-        From
-        <input type="time" value={start} onChange={(event) => setStart(event.target.value)} />
-      </label>
-      <label>
-        Until
-        <input type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
-      </label>
-      <label>
-        Hourly rate
-        <input value={rate} onChange={(event) => setRate(event.target.value)} />
-      </label>
-      <button type="submit" disabled={busy || !label.trim() || !rate.trim()}>
-        Save rate window
-      </button>
-      {schedules.map((schedule) => (
-        <p key={schedule.id}>
-          {schedule.label} · {schedule.start_local_time}–{schedule.end_local_time} · ₹{schedule.hourly_rate_rupees}{" "}
-          <button className="secondary" type="button" disabled={busy} onClick={() => deactivate(schedule)}>
-            Remove
-          </button>
-        </p>
-      ))}
-      {error ? <p className="error">{error}</p> : null}
-    </form>
   )
 }
 

@@ -32,7 +32,7 @@ Working now:
 - A receipt for each closed session, shown after payment
 - Maintenance and disabled stations, which stay out of play until a manager returns them
 - A Windows PC agent that covers the desktop when the server says lock, and hides that cover when a session is active
-- Peak and off-peak hourly rates for new sessions, in Asia/Kolkata time
+- Peak and off-peak hourly rates for new sessions, set from Office, in Asia/Kolkata time
 - Station use for the Asia/Kolkata day, separate from the amount billed
 - An office screen for staff, prices, and the audit log
 - Billing increment and minimum duration, changed from Office for new sessions only

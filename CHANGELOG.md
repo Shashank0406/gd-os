@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 — Peak windows in Office
+
+- Super admin adds and removes peak rate windows from Office, not from the floor.
+- A cashier on the floor still starts sessions. They cannot change a peak window.
+- A new session uses the window only while it is open. Clearing it leaves the live café on the default rate.
+
 ## 0.19.0 — Station rates
 
 - Super admin can set an hourly rate for one station from Office. Other stations keep the default.

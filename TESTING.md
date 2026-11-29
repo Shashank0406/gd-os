@@ -42,6 +42,7 @@ Evidence for the current milestone only. A passing health check is not productio
 | Office lists admin as Active and does not offer Deactivate on that row | Passed on the Mac, 29 Nov 2026. Staff showed Super Admin · admin · SUPER ADMIN · Active, with no Deactivate button. Live staff accounts were not changed. | `http://localhost:8000` |
 | Station override ₹180.00 bills ₹3.00 on that PC only, an open session keeps ₹2.50, cashier and CASHIER-01 are refused | Passed on the Mac, 29 Nov 2026. `pytest`: 60 passed. | `backend/tests/test_office.py` |
 | Office sets PC-15 to ₹180.00, then Use default restores the café default | Passed on the Mac, 29 Nov 2026. Audit showed pricing.override_set PC-15: 180.00, then PC-15 uses the default rate again. Live PC-15 is not left on 180. | `http://localhost:8000` |
+| Office adds a weekday peak then removes it; the floor has no peak form | Passed on the Mac, 29 Nov 2026. PC-15 on the floor showed ₹150.00 / hour and no peak panel. Office listed Weekday peak · 18:00–23:00 · ₹200.00, then Remove left no window. | `http://localhost:8000` |
 
 ## Not run
 

@@ -123,7 +123,7 @@ Requires `pricing.read`. `hourly_rate_rupees` and `price_rupees` are rupee strin
 
 ## POST /pricing/plans/{id}/schedules
 
-Requires `pricing.write`. Body: `label`, `days_of_week` as Monday `1` through Sunday `7`, `start_local_time`, `end_local_time`, and `hourly_rate_rupees`. Times are Asia/Kolkata and the end is exclusive. An overlap on the same plan returns 409. A cashier returns 403.
+Requires `pricing.write`. Body: `label`, `days_of_week` as Monday `1` through Sunday `7`, `start_local_time`, `end_local_time`, and `hourly_rate_rupees`. Times are Asia/Kolkata and the end is exclusive. An overlap on the same plan returns 409. A cashier returns 403. Super admin sets these from Office.
 
 A new session uses the matching schedule rate. Outside every window it uses the plan rate. A session that has already started keeps its saved rate. Package prices are unchanged.
 

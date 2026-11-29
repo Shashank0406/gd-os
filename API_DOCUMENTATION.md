@@ -139,6 +139,14 @@ Requires `pricing.write`. Body may include `hourly_rate_rupees`, `billing_increm
 
 Requires `pricing.write`. Body: `{"price_rupees": "275.00"}`. New sessions use the new package price. A session that already started keeps the saved package price. A cashier or manager receives `403`.
 
+## POST /pricing/stations/{id}/override
+
+Requires `pricing.write`. Body: `{"hourly_rate_rupees": "180.00"}`. That station uses this rate for new sessions. Other stations keep the default. `CASHIER-01` is rejected. A cashier or manager receives `403`.
+
+## POST /pricing/stations/{id}/override/clear
+
+Requires `pricing.write`. New sessions on that station use the default rate again.
+
 ## GET /staff
 
 Requires `staff.read`. Super admins and managers can list staff. Cashiers cannot. The response does not include passwords.

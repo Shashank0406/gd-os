@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 — Station rates
+
+- Super admin can set an hourly rate for one station from Office. Other stations keep the default.
+- A session that has already started keeps the rate it started with. Clearing the override puts new sessions back on the default.
+- The cashier workstation cannot have a rate. A cashier cannot set one.
+
 ## 0.18.0 — Staff deactivate
 
 - Super admin can deactivate a cashier or manager from Office. That person cannot sign in, and an old token stops working.

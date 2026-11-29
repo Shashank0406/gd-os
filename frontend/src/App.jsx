@@ -197,6 +197,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             role={role}
             staffName={staffName}
             pricing={pricing}
+            stations={stations}
             onReload={reload}
             onUnauthorized={onUnauthorized}
           />

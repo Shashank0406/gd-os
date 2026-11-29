@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
 
-export function Office({ token, role, staffName, pricing, onReload, onUnauthorized }) {
+export function Office({ token, role, staffName, pricing, stations, onReload, onUnauthorized }) {
   const canWriteStaff = role === "SUPER_ADMIN"
   const canWritePrice = role === "SUPER_ADMIN"
   const [people, setPeople] = useState([])
@@ -39,6 +39,7 @@ export function Office({ token, role, staffName, pricing, onReload, onUnauthoriz
       <Prices
         token={token}
         pricing={pricing}
+        stations={stations}
         canWrite={canWritePrice}
         onReload={async () => {
           await onReload()
@@ -63,9 +64,10 @@ export function Office({ token, role, staffName, pricing, onReload, onUnauthoriz
   )
 }
 
-function Prices({ token, pricing, canWrite, onReload, onUnauthorized, onNotice, onError }) {
+function Prices({ token, pricing, stations, canWrite, onReload, onUnauthorized, onNotice, onError }) {
   const plans = (pricing.plans || []).filter((plan) => !plan.station_id)
   const packages = pricing.packages || []
+  const billable = (stations || []).filter((station) => station.is_billable)
 
   return (
     <div className="group">
@@ -88,6 +90,43 @@ function Prices({ token, pricing, canWrite, onReload, onUnauthorized, onNotice, 
           canWrite={canWrite}
           onSave={(value) =>
             savePrice(`/pricing/packages/${item.id}`, { price_rupees: value }, token, onReload, onUnauthorized, onNotice, onError)
+          }
+        />
+      ))}
+      <h2>Station rates</h2>
+      <p className="takings">A station can use its own hourly rate. Clear it to use the default again.</p>
+      {billable.map((station) => (
+        <StationRateRow
+          key={station.id}
+          station={station}
+          plan={(pricing.plans || []).find((item) => item.station_id === station.id && item.is_active)}
+          fallback={plans.find((item) => item.device_type === station.device_type)}
+          canWrite={canWrite}
+          onSave={(value) =>
+            saveOverride(
+              `/pricing/stations/${station.id}/override`,
+              { hourly_rate_rupees: value },
+              token,
+              onReload,
+              onUnauthorized,
+              onNotice,
+              onError,
+            )
+          }
+          onClear={
+            canWrite
+              ? () =>
+                  saveOverride(
+                    `/pricing/stations/${station.id}/override/clear`,
+                    undefined,
+                    token,
+                    onReload,
+                    onUnauthorized,
+                    onNotice,
+                    onError,
+                    `${station.code} uses the default rate again.`,
+                  )
+              : null
           }
         />
       ))}
@@ -181,6 +220,69 @@ function PriceRow({ label, amount, suffix, canWrite, onSave }) {
       ) : null}
     </form>
   )
+}
+
+function StationRateRow({ station, plan, fallback, canWrite, onSave, onClear }) {
+  const current = plan ? plan.hourly_rate_rupees : fallback ? fallback.hourly_rate_rupees : ""
+  const [value, setValue] = useState(current)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    setValue(current)
+  }, [current])
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await onSave(value)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function clear() {
+    setBusy(true)
+    try {
+      await onClear()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="override-row" onSubmit={submit}>
+      <span>
+        {station.code}
+        {plan ? " · override" : ""}
+      </span>
+      <input value={value} onChange={(event) => setValue(event.target.value)} disabled={!canWrite || busy} />
+      {canWrite ? (
+        <button type="submit" disabled={busy || (plan ? value === plan.hourly_rate_rupees : value === current)}>
+          Save
+        </button>
+      ) : null}
+      {canWrite && plan && onClear ? (
+        <button className="secondary" type="button" onClick={clear} disabled={busy}>
+          Use default
+        </button>
+      ) : null}
+    </form>
+  )
+}
+
+async function saveOverride(path, body, token, onReload, onUnauthorized, onNotice, onError, notice) {
+  try {
+    await api(path, { method: "POST", token, body })
+    onNotice(notice || "Price saved. New sessions use it.")
+    await onReload()
+  } catch (err) {
+    if (err.status === 401) {
+      onUnauthorized()
+      return
+    }
+    onError(err.message)
+  }
 }
 
 async function savePrice(path, body, token, onReload, onUnauthorized, onNotice, onError) {

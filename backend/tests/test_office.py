@@ -9,6 +9,7 @@ from app.db.session import get_db
 from app.main import app
 from app.models.enums import BillingMode, DeviceType, PaymentMethod
 from app.models.pricing import Package, PricingPlan
+from app.models.station import Station
 from app.services.access import create_user
 from app.services.sessions import end_session, start_session
 from tests.staff_client import TEST_PASSWORD, staff_client
@@ -242,3 +243,111 @@ def test_deactivated_staff_cannot_sign_in_or_use_a_token(db) -> None:
     assert restored.status_code == 200
     assert restored.json()["is_active"] is True
     assert back.status_code == 200
+
+
+def test_station_override_applies_only_to_new_sessions_on_that_station(db) -> None:
+    seed(db)
+    target = db.scalar(select(Station).where(Station.code == "PC-10"))
+    other = db.scalar(select(Station).where(Station.code == "PC-11"))
+    cashier_desk = db.scalar(select(Station).where(Station.code == "CASHIER-01"))
+    assert target is not None and other is not None and cashier_desk is not None
+    cashier = create_user(
+        db,
+        username="override-desk",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    play = start_session(
+        db,
+        station_code="PC-10",
+        staff=cashier,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="Old rate",
+        now=START,
+    )
+    with staff_client(db, "SUPER_ADMIN", "override-admin") as client:
+        set_rate = client.post(
+            f"/pricing/stations/{target.id}/override",
+            json={"hourly_rate_rupees": "180.00"},
+        )
+        denied_desk = None
+        audit = client.get("/audit")
+    with staff_client(db, "CASHIER", "override-till") as client:
+        denied_desk = client.post(
+            f"/pricing/stations/{target.id}/override",
+            json={"hourly_rate_rupees": "200.00"},
+        )
+        blocked = client.post(f"/pricing/stations/{cashier_desk.id}/override", json={"hourly_rate_rupees": "10.00"})
+    assert set_rate.status_code == 200, set_rate.text
+    assert set_rate.json()["hourly_rate_rupees"] == "180.00"
+    assert set_rate.json()["station_id"] == str(target.id)
+    assert denied_desk.status_code == 403
+    assert blocked.status_code == 403
+    with staff_client(db, "SUPER_ADMIN", "override-admin-two") as client:
+        cashier_blocked = client.post(
+            f"/pricing/stations/{cashier_desk.id}/override",
+            json={"hourly_rate_rupees": "10.00"},
+        )
+    assert cashier_blocked.status_code == 422
+    ended = end_session(
+        db,
+        session_id=str(play.id),
+        staff=cashier,
+        payment_method=PaymentMethod.CASH,
+        now=START,
+    )
+    assert ended.final_amount_rupees == Decimal("2.50")
+    later = start_session(
+        db,
+        station_code="PC-10",
+        staff=cashier,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="New override",
+        now=START + timedelta(minutes=5),
+    )
+    later_end = end_session(
+        db,
+        session_id=str(later.id),
+        staff=cashier,
+        payment_method=PaymentMethod.CASH,
+        now=START + timedelta(minutes=5),
+    )
+    neighbour = start_session(
+        db,
+        station_code="PC-11",
+        staff=cashier,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="Default still",
+        now=START + timedelta(minutes=6),
+    )
+    neighbour_end = end_session(
+        db,
+        session_id=str(neighbour.id),
+        staff=cashier,
+        payment_method=PaymentMethod.CASH,
+        now=START + timedelta(minutes=6),
+    )
+    assert later_end.final_amount_rupees == Decimal("3.00")
+    assert neighbour_end.final_amount_rupees == Decimal("2.50")
+    assert any(item["action"] == "pricing.override_set" for item in audit.json())
+    with staff_client(db, "SUPER_ADMIN", "override-clear") as client:
+        cleared = client.post(f"/pricing/stations/{target.id}/override/clear")
+    assert cleared.status_code == 204
+    restored = start_session(
+        db,
+        station_code="PC-10",
+        staff=cashier,
+        billing_mode=BillingMode.POSTPAID,
+        guest_label="Back to default",
+        now=START + timedelta(minutes=7),
+    )
+    restored_end = end_session(
+        db,
+        session_id=str(restored.id),
+        staff=cashier,
+        payment_method=PaymentMethod.CASH,
+        now=START + timedelta(minutes=7),
+    )
+    assert restored_end.final_amount_rupees == Decimal("2.50")

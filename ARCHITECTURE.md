@@ -29,7 +29,7 @@ PS5 consoles and racing simulators have no agent. Staff start and end those sess
 
 Money is stored in rupees with two decimal places (`numeric(12,2)`). ₹150 is `150.00`. Decimal arithmetic is used so amounts are not binary floats. A session copies the hourly rate, increment, minimum, and package price at start.
 
-- A price edit affects new sessions only. A peak or off-peak window does the same: the rate is chosen from Asia/Kolkata time at the start, then copied onto the session.
+- A price edit affects new sessions only. A station override does the same for that station only. A peak or off-peak window does the same: the rate is chosen from Asia/Kolkata time at the start, then copied onto the session.
 - `started_at` and `ended_at` come from the server clock in UTC.
 - Screens show Asia/Kolkata.
 - Postpaid amount is computed once at the end: round elapsed time up to the billing increment, apply the minimum duration, then round half-up to `0.01` rupee.

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, time, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,7 +14,14 @@ from app.models.pricing import Package, PriceChangeLog, PricingPlan, PricingSche
 from app.schemas.catalog import CatalogOut, PackageOut, PricingPlanOut, ScheduleOut
 from app.schemas.money import rupees, rupees_text
 from app.services.access import record_audit
-from app.services.pricing import PricingError, create_schedule, deactivate_schedule, hourly_rate_at
+from app.services.pricing import (
+    PricingError,
+    clear_station_override,
+    create_schedule,
+    deactivate_schedule,
+    hourly_rate_at,
+    upsert_station_override,
+)
 
 router = APIRouter(tags=["pricing"])
 
@@ -62,6 +69,20 @@ class PackagePriceIn(BaseModel):
         amount = rupees(value)
         if amount < 0 or amount > Decimal("1000000.00"):
             raise ValueError("Package price must be from 0.00 to 1000000.00 rupees")
+        return amount
+
+
+class StationOverrideIn(BaseModel):
+    hourly_rate_rupees: Decimal
+    billing_increment_seconds: int | None = None
+    minimum_duration_seconds: int | None = None
+
+    @field_validator("hourly_rate_rupees")
+    @classmethod
+    def override_rate(cls, value: Decimal) -> Decimal:
+        amount = rupees(value)
+        if amount < 0 or amount > Decimal("1000000.00"):
+            raise ValueError("Hourly rate must be from 0.00 to 1000000.00 rupees")
         return amount
 
 
@@ -198,6 +219,35 @@ def update_package_price(
         db.commit()
         db.refresh(package)
     return package
+
+
+@router.post("/pricing/stations/{station_id}/override", response_model=PricingPlanOut)
+def set_station_override(
+    station_id: uuid.UUID,
+    body: StationOverrideIn,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("pricing.write")),
+) -> PricingPlan:
+    return _call(
+        lambda: upsert_station_override(
+            db,
+            station_id=str(station_id),
+            hourly_rate_rupees=body.hourly_rate_rupees,
+            billing_increment_seconds=body.billing_increment_seconds,
+            minimum_duration_seconds=body.minimum_duration_seconds,
+            staff=staff,
+        )
+    )
+
+
+@router.post("/pricing/stations/{station_id}/override/clear", status_code=204)
+def remove_station_override(
+    station_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("pricing.write")),
+) -> Response:
+    _call(lambda: clear_station_override(db, station_id=str(station_id), staff=staff))
+    return Response(status_code=204)
 
 
 @router.post("/pricing/plans/{plan_id}/schedules", response_model=ScheduleOut, status_code=201)

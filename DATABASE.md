@@ -33,7 +33,7 @@ Amounts are `numeric(12,2)` rupees. Seeded once, and not overwritten if you run 
 
 PS5 packages: 1 hour ₹250, 2 hours ₹450, 3 hours ₹600. The seeded billing increment and minimum duration are 60 seconds. Hourly rates, package prices, the increment, and the minimum can be changed from Office. A session copies those values at start.
 
-`CASHIER-01` fails a database check if it is marked billable or as a customer station. A pricing plan cannot use the admin workstation device type. Each device type has one active default plan. A station may have one override plan.
+`CASHIER-01` fails a database check if it is marked billable or as a customer station. A pricing plan cannot use the admin workstation device type. Each device type has one active default plan. A station may have one override plan, set from Office. Clearing it sets `is_active` false so new sessions read the default again.
 
 Staff roles are `SUPER_ADMIN`, `MANAGER`, and `CASHIER`. A user has one role. Permissions are rows, so a manager can read staff and audit records without changing prices. `users.is_active` is set false when a super admin deactivates an account. Login and staff tokens check that flag. The last active super admin cannot be turned off.
 

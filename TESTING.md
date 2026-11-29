@@ -40,6 +40,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Office shows 60-second increment and minimum, saves 120, then restores 60 | Passed on the Mac, 29 Nov 2026. The PC plan fields were 60, a save to 120 showed "Price saved", then 60 was saved again so the live café stayed on one minute. | `http://localhost:8000` |
 | Deactivated cashier cannot log in or use an old token, manager is refused, own account cannot be turned off | Passed on the Mac, 29 Nov 2026. `pytest`: 59 passed. | `backend/tests/test_office.py` |
 | Office lists admin as Active and does not offer Deactivate on that row | Passed on the Mac, 29 Nov 2026. Staff showed Super Admin · admin · SUPER ADMIN · Active, with no Deactivate button. Live staff accounts were not changed. | `http://localhost:8000` |
+| Station override ₹180.00 bills ₹3.00 on that PC only, an open session keeps ₹2.50, cashier and CASHIER-01 are refused | Passed on the Mac, 29 Nov 2026. `pytest`: 60 passed. | `backend/tests/test_office.py` |
+| Office sets PC-15 to ₹180.00, then Use default restores the café default | Passed on the Mac, 29 Nov 2026. Audit showed pricing.override_set PC-15: 180.00, then PC-15 uses the default rate again. Live PC-15 is not left on 180. | `http://localhost:8000` |
 
 ## Not run
 

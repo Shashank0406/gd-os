@@ -6,6 +6,7 @@ Evidence for the current milestone only. A passing health check is not productio
 
 | Check | Result | Evidence |
 |---|---|---|
+| Windows play is native GD client software, not a browser | Passed on the Mac, 29 Nov 2026. Agent tests cover login, home tiles, and play-link identity. `dotnet test` was not run: this Mac has no .NET 8 SDK on PATH. Live PC-01 pairing was not changed. | `agent/windows/GdOs.Agent.Tests/PlayClientTests.cs`, `agent/windows/GdOs.Agent/WindowsPlayScreen.cs` |
 | After boot, play is a fullscreen GD client (Home / Games / Apps) | Passed on the Mac, 29 Nov 2026. `npm test`: 23 passed. Live `/play` on PC-01 showed Sign in with your GD account, GAMERS DISTRICT, and PC-01. Pairing was not changed. `dotnet test` was not run: this Mac has no .NET 8 SDK. | `frontend/src/playCatalog.test.js`, `http://localhost:8000/play`, `agent/windows/GdOs.Agent.Tests/AgentLoopTests.cs` |
 | Agent heartbeat names a play-home launch; a locked PC does not | Passed on the Mac, 29 Nov 2026. `pytest`: 92 passed. Live alembic `0016_session_launch_seq`. Simulator printed `PC-01 LOCK`. `dotnet test` was not run: this Mac has no .NET 8 SDK. | `backend/tests/test_agent.py`, `agent/simulator.py` |
 | Prepaid GD account time, refuse guest/postpaid, PS5 package no overtime, walk-up Recharge, 60s leaves 3540s | Passed on the Mac, 29 Nov 2026. `pytest`: 91 passed. `npm test`: 22 passed. | `backend/tests/test_time.py`, `backend/tests/test_sessions.py`, `frontend/src/floorTile.test.js` |

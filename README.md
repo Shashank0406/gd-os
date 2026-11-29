@@ -37,10 +37,10 @@ Working now:
 - An office screen for staff, prices, and the audit log
 - Billing increment and minimum duration, changed from Office for new sessions only
 - Staff accounts can be turned off from Office so they cannot sign in
-- After CCBoot, `/play` is the fullscreen GD client on that PC: sign-in, then Home / Games / Apps
+- After CCBoot, `gdos-agent.exe` is the fullscreen GD play client on that PC: sign-in, then Home / Games / Apps
 - A paired PC play view follows the cashier session, including guests
 - A manager pairs a gaming PC from Office and gets the play link for that station
-- The Windows agent opens that play screen after the first successful heartbeat
+- The Windows agent is that play client after the first successful heartbeat. It does not open a web browser.
 - If the café server cannot be reached, play waits and the floor keeps the last tiles
 - A cashier can move an open session to another free station of the same kind
 - Floor tiles show the guest or customer name on an open session
@@ -89,7 +89,7 @@ docker compose up -d --build
 curl http://localhost:8000/health
 ```
 
-The cashier screen is `http://localhost:8000` after the containers are up. Sign in with the staff username from `.env`. The player client is `http://localhost:8000/play`.
+The cashier screen is `http://localhost:8000` after the containers are up. Sign in with the staff username from `.env`. On this Mac, `http://localhost:8000/play` is a browser check of the same flow. Café PCs run `gdos-agent.exe` as the play client.
 
 Windows production steps are in [DEPLOYMENT.md](DEPLOYMENT.md).
 

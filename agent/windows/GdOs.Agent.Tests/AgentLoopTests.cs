@@ -38,13 +38,14 @@ public sealed class AgentLoopTests
     }
 
     [Fact]
-    public void Play_opens_as_a_fullscreen_app_window()
+    public void The_play_link_names_the_cafe_server_and_this_pc()
     {
-        var info = KioskBrowser.StartInfo("http://127.0.0.1:8000/play?mac=aa&hardware=bb", "msedge.exe");
-
-        Assert.Equal("msedge.exe", info.FileName);
-        Assert.Contains("--app=http://127.0.0.1:8000/play?mac=aa&hardware=bb", info.ArgumentList);
-        Assert.Contains("--start-fullscreen", info.ArgumentList);
+        var url = PlayUrl.For("http://127.0.0.1:8000/", "aa:bb:cc:dd:ee:11", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        Assert.True(PlayUrl.TryParse(url, out var pc));
+        Assert.Equal("http://127.0.0.1:8000", pc.BaseUrl);
+        Assert.Equal("aa:bb:cc:dd:ee:11", pc.MacAddress);
+        Assert.Equal("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", pc.HardwareUuid);
+        Assert.False(PlayUrl.TryParse("http://127.0.0.1:8000/play", out _));
     }
 
     [Fact]

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.53.0 — Native Windows play client
+
+- After CCBoot, `gdos-agent.exe` is the play software on the PC. It is a fullscreen Gamers District client (sign-in, then Home / Games / Apps), not Chrome or Edge.
+- `/play` in a browser remains for checking from Office or this Mac. Café PCs do not open a web browser for play.
+
 ## 0.52.0 — Fullscreen play client after boot
 
 - After CCBoot, the Windows agent opens `/play` as a fullscreen app window. The player signs in on that client, then uses Home / Games / Apps tiles. It is branded Gamers District, not a cashier form.

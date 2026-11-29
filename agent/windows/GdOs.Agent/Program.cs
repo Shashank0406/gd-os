@@ -67,7 +67,7 @@ static ISessionGuard Guard()
 
 static IPlayScreen PlayScreen()
 {
-    return OperatingSystem.IsWindows() ? new BrowserPlayScreen() : new ConsolePlayScreen();
+    return OperatingSystem.IsWindows() ? new WindowsPlayScreen() : new ConsolePlayScreen();
 }
 
 static IAppLauncher AppLauncher()

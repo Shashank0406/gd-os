@@ -1,0 +1,114 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace GdOs.Agent;
+
+public sealed class PlayClientApi
+{
+    private readonly HttpClient _http;
+    private readonly PlayIdentity _pc;
+
+    public PlayClientApi(HttpClient http, PlayIdentity pc)
+    {
+        _http = http;
+        _pc = pc;
+    }
+
+    public Task<PlayViewSnapshot> StatusAsync(CancellationToken cancellationToken)
+    {
+        return SendPlayAsync("play", null, cancellationToken);
+    }
+
+    public async Task<(string Token, string DisplayName)> LoginAsync(string username, string password, CancellationToken cancellationToken)
+    {
+        using var response = await _http.PostAsJsonAsync(
+            $"{_pc.BaseUrl}/customers/login",
+            new LoginRequest(username, password),
+            cancellationToken);
+        await EnsureOk(response, cancellationToken);
+        var parsed = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken);
+        if (parsed is null || string.IsNullOrWhiteSpace(parsed.access_token) || parsed.customer is null)
+        {
+            throw new InvalidOperationException("The server returned an empty login.");
+        }
+        return (parsed.access_token, parsed.customer.display_name);
+    }
+
+    public Task<PlayViewSnapshot> ClaimAsync(string token, CancellationToken cancellationToken)
+    {
+        return SendPlayAsync("play/login", token, cancellationToken);
+    }
+
+    public Task<PlayViewSnapshot> LaunchAsync(string token, string app, CancellationToken cancellationToken)
+    {
+        return SendPlayAsync("play/launch", token, cancellationToken, app);
+    }
+
+    public static string DetailFrom(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("detail", out var detail) && detail.ValueKind == JsonValueKind.String)
+            {
+                return detail.GetString() ?? "Request failed.";
+            }
+        }
+        catch (JsonException)
+        {
+        }
+        return "Request failed.";
+    }
+
+    private async Task<PlayViewSnapshot> SendPlayAsync(string path, string? token, CancellationToken cancellationToken, string? app = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_pc.BaseUrl}/agent/{path}");
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+        request.Content = JsonContent.Create(new PlayRequest(_pc.MacAddress, _pc.HardwareUuid, app));
+        using var response = await _http.SendAsync(request, cancellationToken);
+        await EnsureOk(response, cancellationToken);
+        var parsed = await response.Content.ReadFromJsonAsync<PlayResponse>(cancellationToken);
+        if (parsed is null || string.IsNullOrWhiteSpace(parsed.station_code))
+        {
+            throw new InvalidOperationException("The server returned an empty play view.");
+        }
+        return new PlayViewSnapshot(parsed.station_code, parsed.remaining_seconds ?? 0, parsed.player_logged_in, parsed.launched_app);
+    }
+
+    private static async Task EnsureOk(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        throw new InvalidOperationException(DetailFrom(body));
+    }
+
+    private sealed record LoginRequest(string username, string password);
+
+    private sealed class LoginResponse
+    {
+        public string access_token { get; set; } = "";
+        public CustomerResponse? customer { get; set; }
+    }
+
+    private sealed class CustomerResponse
+    {
+        public string display_name { get; set; } = "";
+    }
+
+    private sealed record PlayRequest(string mac_address, string hardware_uuid, string? app);
+
+    private sealed class PlayResponse
+    {
+        public string station_code { get; set; } = "";
+        public int? remaining_seconds { get; set; }
+        public bool player_logged_in { get; set; }
+        public string? launched_app { get; set; }
+    }
+}

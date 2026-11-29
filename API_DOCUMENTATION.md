@@ -49,9 +49,9 @@ Requires a customer token. A staff token is rejected.
 
 Requires `customers.write`. A cashier registers a walk-in with `display_name` and `mobile`. Username and password are optional.
 
-## GET /customers/search?mobile=
+## GET /customers/search
 
-Requires `customers.read`. Accepts `9876543210` or `+91 9876543210` and returns the matching customer.
+Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404.
 
 ## GET /sessions/mine
 

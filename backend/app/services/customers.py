@@ -86,6 +86,31 @@ def find_by_mobile(session: Session, mobile: str) -> Customer | None:
     return session.scalar(select(Customer).where(Customer.mobile == normalize_mobile(mobile)))
 
 
+def search_customers(session: Session, query: str) -> list[Customer]:
+    needle = query.strip()
+    if len(needle) < 2:
+        raise CustomerError(422, "Enter at least two characters")
+    digits = "".join(character for character in needle if character.isdigit())
+    if len(digits) >= 10:
+        try:
+            match = find_by_mobile(session, needle)
+        except CustomerError:
+            return []
+        return [] if match is None else [match]
+    pattern = f"%{needle}%"
+    return list(
+        session.scalars(
+            select(Customer)
+            .where(
+                Customer.is_active.is_(True),
+                or_(Customer.display_name.ilike(pattern), Customer.username.ilike(pattern)),
+            )
+            .order_by(Customer.display_name)
+            .limit(8)
+        )
+    )
+
+
 def find_for_login(session: Session, username: str) -> Customer | None:
     normalized = username.strip().lower()
     return session.scalar(select(Customer).where(Customer.username == normalized, Customer.is_active.is_(True)))

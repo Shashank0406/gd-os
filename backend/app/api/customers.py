@@ -9,7 +9,7 @@ from app.db.session import get_db
 from app.models.customer import Customer
 from app.models.identity import User
 from app.services.access import record_audit
-from app.services.customers import CustomerError, find_by_mobile, find_for_login, register_customer, register_walk_in
+from app.services.customers import CustomerError, find_for_login, register_customer, register_walk_in, search_customers
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -119,19 +119,21 @@ def me(customer: Customer = Depends(get_current_customer)) -> CustomerOut:
     return _out(customer)
 
 
-@router.get("/search", response_model=CustomerOut)
+@router.get("/search", response_model=list[CustomerOut])
 def search(
-    mobile: str = Query(min_length=10, max_length=16),
+    q: str | None = Query(default=None, min_length=2, max_length=80),
+    mobile: str | None = Query(default=None, min_length=2, max_length=16),
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("customers.read")),
-) -> CustomerOut:
+) -> list[CustomerOut]:
+    needle = (q or mobile or "").strip()
+    if len(needle) < 2:
+        raise HTTPException(status_code=422, detail="Enter a mobile number, name, or username")
     try:
-        customer = find_by_mobile(db, mobile)
+        rows = search_customers(db, needle)
     except CustomerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    if customer is None:
-        raise HTTPException(status_code=404, detail="No customer found for that mobile number")
-    return _out(customer)
+    return [_out(row) for row in rows]
 
 
 @router.post("", response_model=CustomerOut, status_code=201)

@@ -79,9 +79,12 @@ def test_cashier_registers_walk_in_and_searches_by_mobile(db) -> None:
         assert created.json()["username"] is None
         found = client.get("/customers/search", params={"mobile": "09123456789"})
         missing = client.get("/customers/search", params={"mobile": "9000000000"})
+        by_name = client.get("/customers/search", params={"q": "Walk"})
     assert found.status_code == 200
-    assert found.json()["display_name"] == "Walk In"
-    assert missing.status_code == 404
+    assert found.json()[0]["display_name"] == "Walk In"
+    assert missing.status_code == 200
+    assert missing.json() == []
+    assert by_name.json()[0]["display_name"] == "Walk In"
 
     def override_db():
         yield db
@@ -95,6 +98,22 @@ def test_cashier_registers_walk_in_and_searches_by_mobile(db) -> None:
     finally:
         app.dependency_overrides.clear()
     assert denied.status_code == 401
+
+
+def test_cashier_finds_a_customer_by_name_or_username(db) -> None:
+    seed(db)
+    with staff_client(db, "CASHIER", "desk-lookup") as client:
+        created = client.post(
+            "/customers",
+            json={"display_name": "Anita Sharma", "mobile": "9123456790", "username": "anita.s"},
+        )
+        assert created.status_code == 201, created.text
+        named = client.get("/customers/search", params={"q": "Anita"})
+        user = client.get("/customers/search", params={"q": "anita.s"})
+        none = client.get("/customers/search", params={"q": "zz"})
+    assert [row["username"] for row in named.json()] == ["anita.s"]
+    assert user.json()[0]["display_name"] == "Anita Sharma"
+    assert none.json() == []
 
 
 def test_staff_token_cannot_open_customer_profile(db) -> None:

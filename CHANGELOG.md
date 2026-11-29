@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.0 — Find a customer by name
+
+- A cashier finds a customer by mobile number, name, or username.
+- Several matches are listed. The cashier picks one. A walk-in still needs a 10-digit mobile.
+
 ## 0.30.0 — Note on the PC
 
 - A cashier sends a short note to the open session. The paired play screen shows it.

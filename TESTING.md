@@ -61,6 +61,8 @@ Evidence for the current milestone only. A passing health check is not productio
 | Floor pauses PC-15, then resume, then cash close | Passed on the Mac, 29 Nov 2026. The tile showed Pause check · Paused · 0m 00s and Resume. After Resume it showed 0m 06s and Pause. Cash close ₹2.50. PC-15 was free. | `http://localhost:8000` |
 | Cashier note is stored, trimmed, and rejected when too long | Passed on the Mac, 29 Nov 2026. `pytest`: 70 passed. | `backend/tests/test_sessions.py` and `backend/tests/test_play.py` |
 | Play on PC-01 shows the cashier note, then the session closes | Passed on the Mac, 29 Nov 2026. Play showed Come to the desk. and Desk note. Cash close ₹2.50. Live pairing was not changed. | `http://localhost:8000/play` |
+| Cashier finds a customer by name or username, and a miss is an empty list | Passed on the Mac, 29 Nov 2026. `pytest`: 71 passed. | `backend/tests/test_customers.py` |
+| Floor Find customer by name lists Search check | Passed on the Mac, 29 Nov 2026. Customer search for Search showed Search check. No session was started. | `http://localhost:8000` |
 
 ## Not run
 

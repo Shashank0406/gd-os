@@ -295,7 +295,8 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
 function StartPanel({ token, station, pricing, reservations, utilisation, onStarted, onUnauthorized, onNotice }) {
   const [who, setWho] = useState("guest")
   const [guestLabel, setGuestLabel] = useState("")
-  const [mobile, setMobile] = useState("")
+  const [lookup, setLookup] = useState("")
+  const [matches, setMatches] = useState([])
   const [customer, setCustomer] = useState(null)
   const [walkInName, setWalkInName] = useState("")
   const [mode, setMode] = useState("POSTPAID")
@@ -318,7 +319,8 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
 
   useEffect(() => {
     setGuestLabel("")
-    setMobile("")
+    setLookup("")
+    setMatches([])
     setCustomer(null)
     setWalkInName("")
     setMode("POSTPAID")
@@ -329,15 +331,22 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
   async function findCustomer() {
     setError("")
     setCustomer(null)
+    setMatches([])
     try {
-      const found = await api(`/customers/search?mobile=${encodeURIComponent(mobile)}`, { token })
-      setCustomer(found)
+      const found = await api(`/customers/search?q=${encodeURIComponent(lookup)}`, { token })
+      setMatches(found)
+      if (found.length === 1) {
+        setCustomer(found[0])
+      }
+      if (found.length === 0) {
+        setError("No account for that search. Add a walk-in below.")
+      }
     } catch (err) {
       if (err.status === 401) {
         onUnauthorized()
         return
       }
-      setError(err.status === 404 ? "No account for that mobile. Add a walk-in below." : err.message)
+      setError(err.message)
     }
   }
 
@@ -348,7 +357,7 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
       const created = await api("/customers", {
         method: "POST",
         token,
-        body: { display_name: walkInName, mobile },
+        body: { display_name: walkInName, mobile: lookup },
       })
       setCustomer(created)
     } catch (err) {
@@ -493,12 +502,23 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
       ) : (
         <>
           <label>
-            Mobile
-            <input value={mobile} onChange={(event) => setMobile(event.target.value)} inputMode="numeric" />
+            Mobile, name, or username
+            <input value={lookup} onChange={(event) => setLookup(event.target.value)} />
           </label>
-          <button className="secondary" type="button" onClick={findCustomer} disabled={mobile.length < 10}>
+          <button className="secondary" type="button" onClick={findCustomer} disabled={lookup.trim().length < 2}>
             Find customer
           </button>
+          {matches.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              className={customer && customer.id === row.id ? "selected" : "secondary"}
+              onClick={() => setCustomer(row)}
+            >
+              {row.display_name}
+              {row.username ? ` · ${row.username}` : ""}
+            </button>
+          ))}
           {customer ? <p>{customer.display_name}</p> : null}
           {!customer ? (
             <>
@@ -506,7 +526,7 @@ function StartPanel({ token, station, pricing, reservations, utilisation, onStar
                 Walk-in name
                 <input value={walkInName} onChange={(event) => setWalkInName(event.target.value)} />
               </label>
-              <button className="secondary" type="button" onClick={createWalkIn} disabled={busy || !walkInName || mobile.length < 10}>
+              <button className="secondary" type="button" onClick={createWalkIn} disabled={busy || !walkInName || lookup.replace(/\D/g, "").length < 10}>
                 Save walk-in
               </button>
             </>

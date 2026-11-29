@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
+import { playClockLine, runningCharge, runningDue } from "./floorTile.js"
 import { pairFromLocation, stationScreen } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
@@ -251,6 +252,16 @@ function AccountPlay({ token, name, onSignOut, onUnauthorized }) {
 }
 
 function SessionCard({ session, name }) {
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const balance = runningDue(session, nowMs) || session.balance_rupees
+  const billed = runningCharge(session, nowMs) || session.final_amount_rupees
+
   return (
     <>
       {name ? <p>{name}</p> : null}
@@ -259,25 +270,11 @@ function SessionCard({ session, name }) {
         ₹{session.hourly_rate_rupees} / hour
         {session.package_code ? ` · ${session.package_code}` : ""}
       </p>
-      {session.remaining_seconds != null ? (
-        session.remaining_seconds <= 0 ? <p>Overtime</p> : <p>Time left {formatSeconds(session.remaining_seconds)}</p>
-      ) : (
-        <p>Pay at the end</p>
-      )}
-      <p className="money">₹{session.balance_rupees}</p>
+      <p>{playClockLine(session, nowMs)}</p>
+      <p className="money">₹{balance}</p>
       <p className="takings">
-        Due ₹{session.final_amount_rupees} · Paid ₹{session.amount_paid_rupees}
+        Due ₹{billed} · Paid ₹{session.amount_paid_rupees || "0.00"}
       </p>
     </>
   )
-}
-
-function formatSeconds(seconds) {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const rest = seconds % 60
-  if (hours > 0) {
-    return `${hours}h ${minutes}m`
-  }
-  return `${minutes}m ${String(rest).padStart(2, "0")}s`
 }

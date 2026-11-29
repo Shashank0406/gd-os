@@ -116,10 +116,25 @@ export function isOvertime(play, nowMs = Date.now()) {
 }
 
 export function playedSeconds(play, nowMs) {
-  const wall = Math.max(0, Math.floor((nowMs - Date.parse(play.started_at_utc)) / 1000))
+  const started = Date.parse(play.started_at_utc)
+  if (!Number.isFinite(started)) {
+    return 0
+  }
+  const wall = Math.max(0, Math.floor((nowMs - started) / 1000))
   let paused = play.pause_seconds || 0
   if (play.paused_at_utc) {
     paused += Math.max(0, Math.floor((nowMs - Date.parse(play.paused_at_utc)) / 1000))
   }
   return Math.max(0, wall - paused)
+}
+
+export function playClockLine(session, nowMs = Date.now()) {
+  if (session.started_at_utc && session.purchased_seconds > 0) {
+    const left = session.purchased_seconds - playedSeconds(session, nowMs)
+    return left <= 0 ? "Overtime" : `Time left ${formatPlayClock(left)}`
+  }
+  if (session.remaining_seconds != null) {
+    return session.remaining_seconds <= 0 ? "Overtime" : `Time left ${formatPlayClock(session.remaining_seconds)}`
+  }
+  return "Pay at the end"
 }

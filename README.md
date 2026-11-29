@@ -54,6 +54,7 @@ Working now:
 - The cashier finds a player or station on the floor by name or code
 - The floor shows occupancy and can filter to in session, free, or attention
 - The session panel due amount steps with the clock, and End and take is ready immediately
+- The play screen updates time left and due from the same session clock
 - One station can use its own hourly rate from Office, without changing the default
 
 The Windows cover has not been tried on a diskless PC. The Mac build only prints `LOCK` or `UNLOCK`.

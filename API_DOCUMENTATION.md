@@ -55,7 +55,7 @@ Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (incl
 
 ## GET /sessions/mine
 
-Requires a customer token. Returns the customer's open session, the amount due, and prepaid time left when there is a purchased duration. No open session returns `404`. A staff token is rejected. The customer cannot start or end the session from this route.
+Requires a customer token. Returns the customer's open session, the amount due, and prepaid time left when there is a purchased duration. The row includes the saved increment and start time so `/play` can step the clock. No open session returns `404`. A staff token is rejected. The customer cannot start or end the session from this route.
 
 ## POST /sessions
 
@@ -115,7 +115,7 @@ No staff token. The body is the PC's MAC address and hardware id. The response i
 
 ## POST /agent/play
 
-No staff token. Same body as the heartbeat. Returns `LOCK` with no session, or `UNLOCK` with the holder name and the amount due for the session on that paired PC. Guests are included. A mismatched MAC and hardware id is rejected. The PC cannot choose the amount.
+No staff token. Same body as the heartbeat. Returns `LOCK` with no session, or `UNLOCK` with the holder name and the amount due for the session on that paired PC. Guests are included. An open session includes the saved increment and start time so `/play` can step the clock. A mismatched MAC and hardware id is rejected. The PC cannot choose the amount.
 
 ## POST /reservations
 

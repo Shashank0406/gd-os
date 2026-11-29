@@ -28,10 +28,16 @@ class PlayViewOut(BaseModel):
     holder_name: str | None
     billing_mode: str | None
     hourly_rate_rupees: str | None
+    billing_increment_seconds: int | None
+    minimum_duration_seconds: int | None
     package_code: str | None
+    package_price_rupees: str | None
     purchased_seconds: int | None
     remaining_seconds: int | None
     paused: bool
+    pause_seconds: int | None
+    paused_at_utc: str | None
+    started_at_utc: str | None
     player_message: str | None
     final_amount_rupees: str | None
     amount_paid_rupees: str | None

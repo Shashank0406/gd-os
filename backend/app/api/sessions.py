@@ -90,9 +90,16 @@ class MineOut(BaseModel):
     station_code: str
     billing_mode: BillingMode
     hourly_rate_rupees: str
+    billing_increment_seconds: int
+    minimum_duration_seconds: int
     package_code: str | None
+    package_price_rupees: str | None
     purchased_seconds: int
     remaining_seconds: int | None
+    paused: bool
+    pause_seconds: int
+    paused_at_utc: str | None
+    started_at_utc: str
     started_at_local: str
     final_amount_rupees: str
     amount_paid_rupees: str
@@ -234,16 +241,23 @@ def my_session(
         raise HTTPException(status_code=404, detail="No active session")
     station = db.get(Station, play.station_id)
     moment = datetime.now(timezone.utc)
-    elapsed = max(0, int((moment - play.started_at).total_seconds()))
+    elapsed = played_seconds(play, moment)
     remaining = None if play.purchased_seconds <= 0 else max(0, play.purchased_seconds - elapsed)
     quote = _due_amounts(db, play, moment)
     return MineOut(
         station_code="" if station is None else station.code,
         billing_mode=play.billing_mode,
         hourly_rate_rupees=rupees_text(play.hourly_rate_rupees),
+        billing_increment_seconds=play.billing_increment_seconds,
+        minimum_duration_seconds=play.minimum_duration_seconds,
         package_code=play.package_code,
+        package_price_rupees=None if play.package_price_rupees is None else rupees_text(play.package_price_rupees),
         purchased_seconds=play.purchased_seconds,
         remaining_seconds=remaining,
+        paused=play.paused_at is not None,
+        pause_seconds=play.pause_seconds or 0,
+        paused_at_utc=None if play.paused_at is None else play.paused_at.isoformat(),
+        started_at_utc=play.started_at.isoformat(),
         started_at_local=_local(play.started_at),
         final_amount_rupees=quote.final_amount_rupees,
         amount_paid_rupees=quote.amount_paid_rupees,

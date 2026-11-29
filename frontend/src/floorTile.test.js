@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { endButtonLabel, floorOccupancy, tileLabel, tileMatches, tileShown } from "./floorTile.js"
+import { endButtonLabel, floorOccupancy, playClockLine, runningDue, tileLabel, tileMatches, tileShown } from "./floorTile.js"
 
 const start = "2026-11-29T11:00:00.000Z"
 const now = Date.parse("2026-11-29T11:05:00.000Z")
@@ -125,6 +125,26 @@ test("a postpaid tile steps the due when the next minute starts", () => {
   assert.equal(tileLabel(station, [play], justOver), "IN SESSION · Unlock · Tick due · 1m 01s · ₹5.00")
   assert.equal(endButtonLabel(play, justUnder), "End and take ₹2.50")
   assert.equal(endButtonLabel(play, justOver), "End and take ₹5.00")
+  assert.equal(playClockLine(play, justUnder), "Pay at the end")
+  assert.equal(runningDue(play, justUnder), "2.50")
+  assert.equal(runningDue(play, justOver), "5.00")
+})
+
+test("play shows overtime after purchased time on the local clock", () => {
+  const later = Date.parse("2026-11-29T12:05:00.000Z")
+  const prepaid = {
+    purchased_seconds: 3600,
+    started_at_utc: start,
+    billing_mode: "PREPAID",
+    hourly_rate_rupees: "250.00",
+    billing_increment_seconds: 60,
+    package_price_rupees: "250.00",
+    amount_paid_rupees: "250.00",
+  }
+  assert.equal(playClockLine(prepaid, now), "Time left 55m 00s")
+  assert.equal(playClockLine(prepaid, later), "Overtime")
+  assert.equal(runningDue(prepaid, now), "0.00")
+  assert.equal(runningDue(prepaid, later), "20.83")
 })
 
 test("the floor finder matches a station code or a player name", () => {

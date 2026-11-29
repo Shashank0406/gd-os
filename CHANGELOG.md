@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.38.0 — Play follows the session clock
+
+- `/play` updates time left, overtime, and the amount due from the saved session clock.
+- A customer account session does the same. The cashier still closes the bill on the server.
+
 ## 0.37.0 — Due ticks in the session panel
 
 - The open session panel updates the amount due with the same clock as the floor tile.

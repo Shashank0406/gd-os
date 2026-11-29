@@ -79,6 +79,8 @@ def test_a_customer_sees_only_their_open_session(db) -> None:
     assert body["hourly_rate_rupees"] == "150.00"
     assert body["remaining_seconds"] is None
     assert body["balance_rupees"] == "2.50"
+    assert body["billing_increment_seconds"] == 60
+    assert body["started_at_utc"]
     assert active.status_code == 401
     assert other_mine.status_code == 404
     assert start_denied.status_code == 401
@@ -155,6 +157,8 @@ def test_station_play_follows_a_guest_session(db) -> None:
     assert open_play.json()["desired"] == "UNLOCK"
     assert open_play.json()["holder_name"] == "Floor guest"
     assert open_play.json()["balance_rupees"] == "2.50"
+    assert open_play.json()["billing_increment_seconds"] == 60
+    assert open_play.json()["started_at_utc"]
     assert noted.json()["player_message"] == "Come to the desk."
     assert paused_play.json()["desired"] == "LOCK"
     assert paused_play.json()["paused"] is True

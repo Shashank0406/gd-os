@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { APPS, GAMES, formatClock, fromApi, headingFor, nextTimeWarning, tilesFor } from "./playCatalog.js"
+import { APPS, GAMES, formatClock, fromApi, headingFor, hudLines, nextTimeWarning, tileNote, tilesFor } from "./playCatalog.js"
 
 test("home mixes apps and games the way a café client does after boot", () => {
   const home = tilesFor("home")
@@ -46,6 +46,33 @@ test("time warnings fire at fifteen, ten, five, and one minute", () => {
   const topped = nextTimeWarning(3600, true, ten.seen)
   assert.equal(topped.text, "")
   assert.deepEqual(topped.seen, [])
+})
+
+test("the play view keeps wallet and membership apart from PC time", () => {
+  const lines = hudLines({
+    paused: true,
+    screen_locked: true,
+    player_message: "Come to the desk.",
+    just_play_message: "Ask the desk. A venue account is reserved for this PC.",
+    wallet_balance_rupees: "50.00",
+    membership_name: "Monthly",
+    save_status: "saved",
+    remaining_seconds: 600,
+  })
+  assert.ok(lines.includes("Wallet ₹50.00"))
+  assert.ok(lines.includes("Membership Monthly"))
+  assert.ok(lines.includes("Paused"))
+  assert.equal(lines.includes("600"), false)
+})
+
+test("a missing executable is not installed and Just Play is labeled", () => {
+  const catalog = fromApi([
+    { code: "obs", name: "OBS", group: "apps", blurb: "Stream", installed: false, account_mode: "own" },
+    { code: "steam", name: "Steam", group: "apps", blurb: "Library", account_mode: "just_play", genre: "Launcher" },
+  ])
+  assert.equal(tileNote(catalog[0]), "Not installed")
+  assert.equal(tileNote(catalog[1]), "Just Play")
+  assert.equal(catalog[1].genre, "Launcher")
 })
 
 test("a game search keeps the section and matches the title", () => {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
-import { formatClock, formatRemain, fromApi, headingFor, nextTimeWarning, tilesFor, WARNINGS } from "./playCatalog.js"
+import { formatClock, formatRemain, fromApi, headingFor, hudLines, nextTimeWarning, tileNote, tilesFor, WARNINGS } from "./playCatalog.js"
 import { pairFromLocation } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
@@ -173,8 +173,13 @@ function StationPlay({ pair, kiosk }) {
     }
   }
 
-  async function launch(app) {
+  async function launch(item) {
+    const app = typeof item === "string" ? item : item.id
     if (!token) {
+      return
+    }
+    if (item && item.installed === false) {
+      setError(`${item.name} is not installed on this PC.`)
       return
     }
     try {
@@ -207,6 +212,9 @@ function StationPlay({ pair, kiosk }) {
           <h1>Recharge</h1>
           <p>{name}, this GD account has no PC time.</p>
           <p>Pay at the desk. This screen unlocks when time is added.</p>
+          {hudLines(view).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
           <button className="secondary" type="button" onClick={signOut}>
             Sign out
           </button>
@@ -238,8 +246,16 @@ function StationPlay({ pair, kiosk }) {
             <header className="leap-bar">
               <h1>{headingFor(nav)}</h1>
               <div className="leap-account">
-                <p className="leap-clock">{formatClock(remaining)}</p>
-                <p>{name}</p>
+                <div>
+                  <p className="leap-clock">{formatClock(remaining)}</p>
+                  <p className="leap-hud-label">PC time</p>
+                </div>
+                <div className="leap-hud">
+                  <p>{name}</p>
+                  {hudLines(view).map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
                 <button className="secondary" type="button" onClick={signOut}>
                   Sign out
                 </button>
@@ -286,7 +302,7 @@ function HomeBoard({ games, apps, onLaunch }) {
   return (
     <div className="leap-home">
       {featured ? (
-        <button type="button" className="leap-hero" style={{ "--cover": coverFor(featured.id) }} onClick={() => onLaunch(featured.id)}>
+        <button type="button" className="leap-hero" style={{ "--cover": coverFor(featured) }} onClick={() => onLaunch(featured)} disabled={featured.installed === false}>
           <PosterFace item={featured} hero />
           <span>
             <small>Play</small>
@@ -318,23 +334,29 @@ function Shelf({ title, items, onLaunch }) {
 
 function Poster({ item, onLaunch }) {
   return (
-    <button type="button" className="leap-card" onClick={() => onLaunch(item.id)}>
+    <button type="button" className="leap-card" onClick={() => onLaunch(item)} disabled={item.installed === false}>
       <PosterFace item={item} />
       <strong>{item.name}</strong>
+      {item.genre ? <small>{item.genre}</small> : null}
       {item.blurb ? <small>{item.blurb}</small> : null}
+      <small>{tileNote(item)}</small>
     </button>
   )
 }
 
 function PosterFace({ item, hero = false }) {
   return (
-    <span className={hero ? "leap-face hero" : "leap-face"} style={{ "--cover": coverFor(item.id) }} aria-hidden="true">
+    <span className={hero ? "leap-face hero" : "leap-face"} style={{ "--cover": coverFor(item) }} aria-hidden="true">
       {item.name.slice(0, 1)}
     </span>
   )
 }
 
-function coverFor(id) {
+function coverFor(item) {
+  const id = item.id || ""
+  if (typeof item.cover === "string" && /^#[0-9a-fA-F]{6}$/.test(item.cover)) {
+    return item.cover
+  }
   const hues = ["#1d4ed8", "#7c3aed", "#0f766e", "#b45309", "#be123c", "#0369a1"]
   const index = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % hues.length
   return hues[index]

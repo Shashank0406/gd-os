@@ -340,6 +340,22 @@ body.play-kiosk {
   gap: 0.8rem;
 }
 
+.leap-hud {
+  display: grid;
+  justify-items: end;
+  gap: 0.15rem;
+  color: #c5cedd;
+  font-size: 0.85rem;
+}
+
+.leap-hud-label {
+  margin: 0.15rem 0 0;
+  text-align: center;
+  color: #8b97ab;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
 .leap-clock {
   font-variant-numeric: tabular-nums;
   font-size: 1.45rem;

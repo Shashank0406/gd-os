@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.63.0 — Play preview shows the server HUD
+
+- `/play` shows pause, floor lock, the desk note, wallet, and membership apart from PC time. A tile says Own Account, Just Play, or Not installed. A missing executable does not launch.
+
 ## 0.62.0 — Phase 1 shell and Phase 2 launcher foundations
 
 - The native client reads pause, floor lock, wallet, membership, and cloud-save status from the server play view. Remaining PC time still comes only from the server.

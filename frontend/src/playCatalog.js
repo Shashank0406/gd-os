@@ -23,7 +23,51 @@ export function fromApi(rows) {
     name: row.name,
     group: row.group,
     blurb: row.blurb || "",
+    genre: row.genre || "",
+    publisher: row.publisher || "",
+    cover: row.cover_ref || "",
+    accountMode: row.account_mode || "own",
+    installed: row.installed !== false,
   }))
+}
+
+export function hudLines(view) {
+  if (!view) {
+    return []
+  }
+  const lines = []
+  if (view.paused) {
+    lines.push("Paused")
+  }
+  if (view.screen_locked) {
+    lines.push("Floor lock")
+  }
+  if (view.player_message) {
+    lines.push(view.player_message)
+  }
+  if (view.just_play_message) {
+    lines.push(view.just_play_message)
+  }
+  if (view.wallet_balance_rupees != null && view.wallet_balance_rupees !== "") {
+    lines.push(`Wallet ₹${view.wallet_balance_rupees}`)
+  }
+  if (view.membership_name) {
+    lines.push(`Membership ${view.membership_name}`)
+  }
+  if (view.save_status === "saved") {
+    lines.push("Cloud save on this account")
+  }
+  return lines
+}
+
+export function tileNote(item) {
+  if (item.installed === false) {
+    return "Not installed"
+  }
+  if (item.accountMode === "just_play") {
+    return "Just Play"
+  }
+  return "Own Account"
 }
 
 export function tilesFor(nav, catalog, query = "") {

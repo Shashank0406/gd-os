@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     admin_password: str = Field(default="change-me", validation_alias="GD_OS_ADMIN_PASSWORD")
     login_attempt_limit: int = 5
     login_window_seconds: int = 300
+    venue_secret_key: str = Field(default="", validation_alias="VENUE_SECRET_KEY")
+    save_root: str = Field(default="", validation_alias="GD_OS_SAVE_ROOT")
+    checkout_timeout_seconds: int = 900
 
 
 def get_settings() -> Settings:

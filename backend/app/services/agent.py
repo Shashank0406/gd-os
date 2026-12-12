@@ -88,14 +88,22 @@ def identify_station(db: Session, *, mac_address: str, hardware_uuid: str) -> St
 
 
 def heartbeat(
-    db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None
-) -> tuple[Station, str, str | None, str | None, int, str | None]:
+    db: Session,
+    *,
+    mac_address: str,
+    hardware_uuid: str,
+    now: datetime | None = None,
+    game_running: bool | None = None,
+) -> tuple[Station, str, str | None, str | None, int, str | None, str | None]:
     station = identify_station(db, mac_address=mac_address, hardware_uuid=hardware_uuid)
     moment = now or datetime.now(timezone.utc)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     station.last_heartbeat_at = moment.astimezone(timezone.utc)
     play = _expire_if_empty(db, _active_play(db, station), moment)
+    from app.services.venue_accounts import note_heartbeat
+
+    note_heartbeat(db, station=station, game_running=game_running, now=moment)
     desired = "UNLOCK" if _unlocks_pc(play) else "LOCK"
     launch = None
     launch_seq = 0
@@ -103,9 +111,10 @@ def heartbeat(
         launch = play.launched_app
         launch_seq = play.launch_seq or 0
     launch_uri = _launch_uri(db, launch) if desired == "UNLOCK" else None
+    process_name = _process_name(db, launch) if desired == "UNLOCK" else None
     db.commit()
     db.refresh(station)
-    return station, desired, None if play is None else str(play.id), launch, launch_seq, launch_uri
+    return station, desired, None if play is None else str(play.id), launch, launch_seq, launch_uri, process_name
 
 
 def list_play_apps(db: Session) -> list[PlayApp]:
@@ -113,9 +122,28 @@ def list_play_apps(db: Session) -> list[PlayApp]:
 
 
 def _launch_uri(db: Session, code: str | None) -> str | None:
+    app = _play_app(db, code)
+    if app is None:
+        return None
+    from app.services.launch_targets import LaunchTargetError, validate_launch
+
+    try:
+        return validate_launch(app)
+    except LaunchTargetError:
+        return None
+
+
+def _process_name(db: Session, code: str | None) -> str | None:
+    app = _play_app(db, code)
+    if app is None or not app.process_name:
+        return None
+    return app.process_name
+
+
+def _play_app(db: Session, code: str | None) -> PlayApp | None:
     if not code:
         return None
-    return db.scalar(select(PlayApp.launch_uri).where(PlayApp.code == code))
+    return db.scalar(select(PlayApp).where(PlayApp.code == code))
 
 
 def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetime | None = None) -> dict:
@@ -149,6 +177,7 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
             "final_amount_rupees": None,
             "amount_paid_rupees": None,
             "balance_rupees": None,
+            **_player_hud(db, None, station),
         }
     moment = now or datetime.now(timezone.utc)
     if moment.tzinfo is None:
@@ -190,6 +219,31 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
         "final_amount_rupees": rupees_text(final_amount),
         "amount_paid_rupees": rupees_text(paid_total),
         "balance_rupees": rupees_text(balance),
+        **_player_hud(db, customer, station),
+    }
+
+
+def _player_hud(db: Session, customer: Customer | None, station: Station) -> dict:
+    from app.services.cloud_saves import has_save
+    from app.services.memberships import active_membership
+    from app.services.venue_accounts import desk_note
+
+    note = desk_note(db, station.id)
+    if customer is None:
+        return {
+            "wallet_balance_rupees": None,
+            "membership_name": None,
+            "membership_ends_at_utc": None,
+            "save_status": None,
+            "just_play_message": note,
+        }
+    membership = active_membership(db, customer.id)
+    return {
+        "wallet_balance_rupees": rupees_text(customer.wallet_balance_rupees),
+        "membership_name": None if membership is None else membership.plan_name,
+        "membership_ends_at_utc": None if membership is None else membership.ends_at.isoformat(),
+        "save_status": "saved" if has_save(db, customer.id) else "none",
+        "just_play_message": note,
     }
 
 

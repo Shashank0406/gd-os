@@ -238,7 +238,7 @@ public sealed class AgentLoopTests
             _ticks = new Queue<AgentTick>(ticks);
         }
 
-        public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken)
+        public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken, bool? gameRunning = null)
         {
             return Task.FromResult(_ticks.Dequeue());
         }
@@ -279,7 +279,7 @@ public sealed class AgentLoopTests
             _seq = launchSeq;
         }
 
-        public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken)
+        public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken, bool? gameRunning = null)
         {
             return Task.FromResult(new AgentTick(_station, _desired, _launch, _seq));
         }
@@ -287,7 +287,7 @@ public sealed class AgentLoopTests
 
     private sealed class BrokenHeartbeat : IHeartbeatClient
     {
-        public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken)
+        public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken, bool? gameRunning = null)
         {
             throw new HttpRequestException("The server did not answer.");
         }

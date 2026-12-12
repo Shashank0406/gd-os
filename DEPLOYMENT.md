@@ -73,6 +73,19 @@ From that folder, in the player account (not a service):
 
 After CCBoot, that account should start the GD client at sign-in. Pair the PC from Office. The published program was built on this Mac. It has not been run on a diskless PC, so the cover is not claimed to work yet.
 
+## One test PC shell
+
+`agent/windows/install-player-shell.ps1` is opt-in. Without `-Apply` it changes nothing. With `-Apply` on a single test PC it creates a standard user, if needed, and sets that user's shell to `gdos-agent.exe`. It does not disable Task Manager, and it does not edit the CCBoot image.
+
+Recovery, from the separate local admin account:
+
+1. Sign in as the local admin. The player shell does not apply to that account.
+2. Open Registry Editor at `HKEY_USERS\<player sid>\Software\Microsoft\Windows NT\CurrentVersion\Winlogon`.
+3. Set `Shell` back to `explorer.exe`.
+4. Sign out of the player account, or restart that session.
+
+Do not point the machine-wide Winlogon shell at the agent. Do not run this script against the production image until the test PC has been signed in, recovered, and signed in again.
+
 ## Not verified from this Mac
 
 - Docker Desktop auto-start after a Windows reboot

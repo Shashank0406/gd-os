@@ -13,9 +13,13 @@ public sealed class HttpHeartbeatClient : IHeartbeatClient
         _baseUrl = baseUrl.TrimEnd('/');
     }
 
-    public async Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken)
+    public async Task<AgentTick> SendAsync(
+        string macAddress,
+        string hardwareUuid,
+        CancellationToken cancellationToken,
+        bool? gameRunning = null)
     {
-        var body = new HeartbeatRequest(macAddress, hardwareUuid);
+        var body = new HeartbeatRequest(macAddress, hardwareUuid, gameRunning);
         using var response = await _http.PostAsJsonAsync($"{_baseUrl}/agent/heartbeat", body, cancellationToken);
         response.EnsureSuccessStatusCode();
         var parsed = await response.Content.ReadFromJsonAsync<HeartbeatResponse>(cancellationToken);
@@ -23,10 +27,16 @@ public sealed class HttpHeartbeatClient : IHeartbeatClient
         {
             throw new InvalidOperationException("The server returned an empty heartbeat.");
         }
-        return new AgentTick(parsed.station_code, parsed.desired, parsed.launch, parsed.launch_seq, parsed.launch_uri);
+        return new AgentTick(
+            parsed.station_code,
+            parsed.desired,
+            parsed.launch,
+            parsed.launch_seq,
+            parsed.launch_uri,
+            parsed.process_name);
     }
 
-    private sealed record HeartbeatRequest(string mac_address, string hardware_uuid);
+    private sealed record HeartbeatRequest(string mac_address, string hardware_uuid, bool? game_running);
 
     private sealed class HeartbeatResponse
     {
@@ -35,5 +45,6 @@ public sealed class HttpHeartbeatClient : IHeartbeatClient
         public string? launch { get; set; }
         public int launch_seq { get; set; }
         public string? launch_uri { get; set; }
+        public string? process_name { get; set; }
     }
 }

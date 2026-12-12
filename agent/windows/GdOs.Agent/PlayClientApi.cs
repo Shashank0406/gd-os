@@ -54,7 +54,13 @@ public sealed class PlayClientApi
         {
             return Array.Empty<PlayTile>();
         }
-        return rows.Select(row => new PlayTile(row.code, row.name, row.group, row.blurb ?? "")).ToArray();
+        return rows.Select(row => new PlayTile(
+            row.code,
+            row.name,
+            row.group,
+            row.blurb ?? "",
+            Installed(row),
+            string.IsNullOrWhiteSpace(row.account_mode) ? "own" : row.account_mode)).ToArray();
     }
 
     public static string DetailFrom(string json)
@@ -88,7 +94,21 @@ public sealed class PlayClientApi
         {
             throw new InvalidOperationException("The server returned an empty play view.");
         }
-        return new PlayViewSnapshot(parsed.station_code, parsed.remaining_seconds ?? 0, parsed.player_logged_in, parsed.launched_app);
+        return new PlayViewSnapshot(
+            parsed.station_code,
+            parsed.remaining_seconds ?? 0,
+            parsed.player_logged_in,
+            parsed.launched_app,
+            parsed.paused,
+            parsed.screen_locked,
+            parsed.player_message,
+            parsed.clock_started,
+            string.IsNullOrWhiteSpace(parsed.desired) ? "LOCK" : parsed.desired,
+            parsed.wallet_balance_rupees,
+            parsed.membership_name,
+            parsed.membership_ends_at_utc,
+            parsed.just_play_message,
+            parsed.save_status);
     }
 
     private static async Task EnsureOk(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -120,6 +140,18 @@ public sealed class PlayClientApi
         public string name { get; set; } = "";
         public string group { get; set; } = "";
         public string? blurb { get; set; }
+        public string? launch_kind { get; set; }
+        public string? executable_path { get; set; }
+        public string? account_mode { get; set; }
+    }
+
+    private static bool Installed(AppRow row)
+    {
+        if (!string.Equals(row.launch_kind, "executable", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        return !string.IsNullOrWhiteSpace(row.executable_path) && File.Exists(row.executable_path);
     }
 
     private sealed record PlayRequest(string mac_address, string hardware_uuid, string? app);
@@ -130,5 +162,15 @@ public sealed class PlayClientApi
         public int? remaining_seconds { get; set; }
         public bool player_logged_in { get; set; }
         public string? launched_app { get; set; }
+        public bool paused { get; set; }
+        public bool screen_locked { get; set; }
+        public string? player_message { get; set; }
+        public bool clock_started { get; set; }
+        public string? desired { get; set; }
+        public string? wallet_balance_rupees { get; set; }
+        public string? membership_name { get; set; }
+        public string? membership_ends_at_utc { get; set; }
+        public string? just_play_message { get; set; }
+        public string? save_status { get; set; }
     }
 }

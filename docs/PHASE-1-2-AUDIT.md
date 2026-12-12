@@ -33,6 +33,10 @@ Nothing in this list has been proven on a diskless CCBoot PC. Mac pytest and the
 - Process watch that releases a checkout when the game process exits, not when the launcher closes.
 - Per-game cloud-save allowlists.
 
+## After 0.62.0
+
+The gaps above are implemented in code and covered by Mac tests. That does not change this audit's hardware result: the cover, launch, cleanup, and kiosk shell are still unchecked on a diskless PC. Just Play does not sign in to Steam, Epic, Riot, Battle.net, or EA. The checklist is `docs/WINDOWS-CCBOOT-CHECKLIST.md`.
+
 ## Never run on Windows from this Mac
 
 Cover, native play window, catalog paint, protocol launch, and the startup script. The default `dotnet` on this Mac is SDK 7. SDK 8.0.428 is installed but is not first on PATH.

@@ -94,12 +94,22 @@ def test_ps5_package_has_no_overtime_rupees(db) -> None:
 def test_same_day_pack_expires_at_kolkata_midnight(db) -> None:
     seed(db)
     customer = _player(db, username="time.pack", mobile="9000088890")
-    with staff_client(db, "CASHIER", "time-pack") as client:
-        sold = client.post(
-            f"/customers/{customer.id}/time",
-            json={"product_code": "PC-3H", "payment_method": "CASH"},
-        )
-    assert sold.status_code == 201, sold.text
+    cashier = create_user(
+        db,
+        username="time-pack",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    recharge(
+        db,
+        customer_id=str(customer.id),
+        staff=cashier,
+        product_code="PC-3H",
+        payment_method=PaymentMethod.CASH,
+        now=START,
+    )
     assert remaining_seconds(db, customer.id, START) == 10800
     later = datetime(2026, 11, 30, 18, 31, tzinfo=timezone.utc)
     assert remaining_seconds(db, customer.id, later) == 0

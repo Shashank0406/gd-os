@@ -215,11 +215,43 @@ def launch_app(db: Session, play: PlaySession, app_code: str) -> PlaySession:
         raise SessionError(422, "Unknown app")
     if play.clock_started_at is None:
         raise SessionError(409, "Recharge the GD account to play")
+    from app.services.launch_targets import LaunchTargetError, validate_launch
+
+    try:
+        validate_launch(app)
+    except LaunchTargetError as exc:
+        raise SessionError(exc.status_code, exc.detail) from exc
+    if (app.account_mode or "own") == "just_play":
+        from app.services.venue_accounts import VenueError, checkout_for_launch
+
+        try:
+            checkout_for_launch(db, play=play, launcher=_launcher_for(app), game_code=code)
+        except VenueError as exc:
+            raise SessionError(exc.status_code, exc.detail) from exc
     play.launched_app = code
     play.launch_seq = (play.launch_seq or 0) + 1
+    record_audit(
+        db,
+        actor=None,
+        action="play.launch",
+        entity_type="play_session",
+        entity_id=str(play.id),
+        detail=f"code={code}; kind={app.launch_kind}; mode={app.account_mode}",
+    )
     db.commit()
     db.refresh(play)
     return play
+
+
+def _launcher_for(app) -> str:
+    code = (app.code or "").lower()
+    if code in {"steam", "epic", "riot", "discord", "battlenet", "ea"}:
+        return code
+    publisher = (app.publisher or "").lower()
+    for name in ("steam", "epic", "riot", "discord", "battlenet", "ea"):
+        if name in publisher or name in code:
+            return "epic" if name == "epic" else name
+    return "steam"
 
 
 def extend_session(

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.62.0 — Phase 1 shell and Phase 2 launcher foundations
+
+- The native client reads pause, floor lock, wallet, membership, and cloud-save status from the server play view. Remaining PC time still comes only from the server.
+- Play tiles can store genre, publisher, a cover reference, an executable path, a process name, and Own Account or Just Play. Office edits them. OBS, Chrome, Battle.net, and EA are seeded inactive until a real path is set.
+- Launch targets are limited to Steam, Discord, Riot, and Epic protocol links, or an `.exe` path. `cmd.exe` and shell characters are rejected. A missing executable is not installed.
+- Just Play checks out an encrypted venue account and tells the player to ask the desk. The secret is not sent to the PC and not written into the agent config. A checkout ends when the game process is gone, or when the PC stops heartbeating. Releasing twice does nothing.
+- Session cleanup is an explicit list of process names and directories. Documents, AppData, and other broad folders are refused. `install-player-shell.ps1` can set the agent as the shell for one test user. It does not disable Task Manager and it does not change the CCBoot image.
+- Cloud saves are per game, under that customer's id, and only in folders named on the tile. Another account cannot read them.
+- Mac tests cover these rules. A diskless Windows PC has not been tested. See `docs/WINDOWS-CCBOOT-CHECKLIST.md`.
+
 ## 0.61.0 — Sim 30 min uses happy hour on its own
 
 - Starting SIM-30 during the PC-1H happy-hour window stores SIM-30-HH at ₹400. Outside the window, SIM-30-HH is sold as SIM-30. The floor hides the extra SKU and shows the price in force.

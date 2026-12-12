@@ -1,3 +1,4 @@
+import base64
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,6 +17,7 @@ router = APIRouter(prefix="/agent", tags=["agent"])
 class HeartbeatIn(BaseModel):
     mac_address: str
     hardware_uuid: str
+    game_running: bool | None = None
 
 
 class HeartbeatOut(BaseModel):
@@ -26,6 +28,7 @@ class HeartbeatOut(BaseModel):
     launch: str | None = None
     launch_seq: int = 0
     launch_uri: str | None = None
+    process_name: str | None = None
 
 
 class PlayViewOut(BaseModel):
@@ -52,6 +55,11 @@ class PlayViewOut(BaseModel):
     final_amount_rupees: str | None
     amount_paid_rupees: str | None
     balance_rupees: str | None
+    wallet_balance_rupees: str | None = None
+    membership_name: str | None = None
+    membership_ends_at_utc: str | None = None
+    save_status: str | None = None
+    just_play_message: str | None = None
 
 
 def _call(action):
@@ -63,8 +71,13 @@ def _call(action):
 
 @router.post("/heartbeat", response_model=HeartbeatOut)
 def agent_heartbeat(body: HeartbeatIn, db: Session = Depends(get_db)) -> HeartbeatOut:
-    station, desired, session_id, launch, launch_seq, launch_uri = _call(
-        lambda: heartbeat(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
+    station, desired, session_id, launch, launch_seq, launch_uri, process_name = _call(
+        lambda: heartbeat(
+            db,
+            mac_address=body.mac_address,
+            hardware_uuid=body.hardware_uuid,
+            game_running=body.game_running,
+        )
     )
     return HeartbeatOut(
         station_code=station.code,
@@ -74,6 +87,7 @@ def agent_heartbeat(body: HeartbeatIn, db: Session = Depends(get_db)) -> Heartbe
         launch=launch,
         launch_seq=launch_seq,
         launch_uri=launch_uri,
+        process_name=process_name,
     )
 
 
@@ -82,12 +96,39 @@ class PlayAppOut(BaseModel):
     name: str
     group: str
     blurb: str
+    description: str | None = None
+    genre: str | None = None
+    publisher: str | None = None
+    cover_ref: str | None = None
+    executable_path: str | None = None
+    launch_arguments: str | None = None
+    working_directory: str | None = None
+    process_name: str | None = None
+    launch_kind: str = "protocol"
+    account_mode: str = "own"
+    installed: bool = True
 
 
 @router.get("/apps", response_model=list[PlayAppOut])
 def agent_apps(db: Session = Depends(get_db)) -> list[PlayAppOut]:
     return [
-        PlayAppOut(code=item.code, name=item.name, group=item.group_name, blurb=item.blurb)
+        PlayAppOut(
+            code=item.code,
+            name=item.name,
+            group=item.group_name,
+            blurb=item.blurb,
+            description=item.description,
+            genre=item.genre,
+            publisher=item.publisher,
+            cover_ref=item.cover_ref,
+            executable_path=item.executable_path,
+            launch_arguments=item.launch_arguments,
+            working_directory=item.working_directory,
+            process_name=item.process_name,
+            launch_kind=item.launch_kind or "protocol",
+            account_mode=item.account_mode or "own",
+            installed=(item.launch_kind or "protocol") != "executable" or bool(item.executable_path),
+        )
         for item in list_play_apps(db)
     ]
 
@@ -132,3 +173,89 @@ def play_launch(
     except SessionError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     return PlayViewOut.model_validate(play_view(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid))
+
+
+class CleanupOut(BaseModel):
+    processes: list[str]
+    directories: list[str]
+
+
+@router.get("/cleanup", response_model=CleanupOut)
+def agent_cleanup(db: Session = Depends(get_db)) -> CleanupOut:
+    from app.services.session_cleanup import list_rules
+
+    rules = list_rules(db, active_only=True)
+    return CleanupOut(
+        processes=[item.value for item in rules if item.kind == "process"],
+        directories=[item.value for item in rules if item.kind == "directory"],
+    )
+
+
+class SaveIn(BaseModel):
+    game_code: str
+    relative_path: str
+    content_base64: str
+
+
+class SaveOut(BaseModel):
+    game_code: str
+    relative_path: str
+    byte_size: int
+
+
+@router.get("/saves", response_model=list[SaveOut])
+def agent_saves(
+    game_code: str,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+) -> list[SaveOut]:
+    from app.services.cloud_saves import SaveError, list_saves
+
+    try:
+        rows = list_saves(db, customer=customer, game_code=game_code)
+    except SaveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return [SaveOut(game_code=row.game_code, relative_path=row.relative_path, byte_size=row.byte_size) for row in rows]
+
+
+@router.post("/saves", response_model=SaveOut)
+def agent_put_save(
+    body: SaveIn,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+) -> SaveOut:
+    from app.services.cloud_saves import SaveError, put_save
+
+    try:
+        content = base64.b64decode(body.content_base64, validate=True)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="Save content is not valid") from exc
+    try:
+        row = put_save(
+            db,
+            customer=customer,
+            game_code=body.game_code,
+            relative_path=body.relative_path,
+            content=content,
+        )
+    except SaveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return SaveOut(game_code=row.game_code, relative_path=row.relative_path, byte_size=row.byte_size)
+
+
+@router.get("/saves/file")
+def agent_read_save(
+    game_code: str,
+    relative_path: str,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+):
+    from fastapi.responses import Response
+
+    from app.services.cloud_saves import SaveError, read_save
+
+    try:
+        content = read_save(db, customer=customer, game_code=game_code, relative_path=relative_path)
+    except SaveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return Response(content=content, media_type="application/octet-stream")

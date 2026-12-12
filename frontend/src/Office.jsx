@@ -195,11 +195,23 @@ function PlayHome({ token, canWrite, onUnauthorized, onNotice, onError }) {
   const [group, setGroup] = useState("games")
   const [blurb, setBlurb] = useState("")
   const [launchUri, setLaunchUri] = useState("")
+  const [launchKind, setLaunchKind] = useState("protocol")
+  const [accountMode, setAccountMode] = useState("own")
+  const [executablePath, setExecutablePath] = useState("")
   const [busy, setBusy] = useState(false)
+  const [venueLauncher, setVenueLauncher] = useState("steam")
+  const [venueLabel, setVenueLabel] = useState("")
+  const [venueSecret, setVenueSecret] = useState("")
+  const [venueRows, setVenueRows] = useState([])
+  const [cleanupRows, setCleanupRows] = useState([])
+  const [cleanupKind, setCleanupKind] = useState("process")
+  const [cleanupValue, setCleanupValue] = useState("")
 
   async function reload() {
     try {
       setRows(await api("/play-apps", { token }))
+      setVenueRows(await api("/play-apps/venue-accounts", { token }))
+      setCleanupRows(await api("/play-apps/cleanup-rules", { token }))
       onError("")
     } catch (err) {
       if (err.status === 401) {
@@ -221,7 +233,16 @@ function PlayHome({ token, canWrite, onUnauthorized, onNotice, onError }) {
       await api("/play-apps", {
         token,
         method: "POST",
-        body: { code, name, group, blurb, launch_uri: launchUri },
+        body: {
+          code,
+          name,
+          group,
+          blurb,
+          launch_uri: launchUri,
+          launch_kind: launchKind,
+          account_mode: accountMode,
+          executable_path: executablePath,
+        },
       })
       setCode("")
       setName("")
@@ -277,10 +298,137 @@ function PlayHome({ token, canWrite, onUnauthorized, onNotice, onError }) {
           </label>
           <label>
             Launch URI
-            <input value={launchUri} onChange={(event) => setLaunchUri(event.target.value)} required />
+            <input value={launchUri} onChange={(event) => setLaunchUri(event.target.value)} required={launchKind === "protocol"} />
+          </label>
+          <label>
+            Kind
+            <select value={launchKind} onChange={(event) => setLaunchKind(event.target.value)}>
+              <option value="protocol">protocol</option>
+              <option value="executable">executable</option>
+            </select>
+          </label>
+          <label>
+            Account
+            <select value={accountMode} onChange={(event) => setAccountMode(event.target.value)}>
+              <option value="own">Own Account</option>
+              <option value="just_play">Just Play</option>
+            </select>
+          </label>
+          <label>
+            Executable
+            <input value={executablePath} onChange={(event) => setExecutablePath(event.target.value)} />
           </label>
           <button type="submit" disabled={busy}>
             Add
+          </button>
+        </form>
+      ) : null}
+      <h2>Venue accounts</h2>
+      <p className="takings">Just Play reserves a desk account. The password stays on the server. The player is told to ask the desk.</p>
+      {venueRows.map((item) => (
+        <p key={item.id} className="takings">
+          {item.launcher} · {item.label} · {item.status}
+          {item.station_code ? ` · ${item.station_code}` : ""}
+        </p>
+      ))}
+      {canWrite ? (
+        <form
+          className="play-app-row"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            setBusy(true)
+            try {
+              await api("/play-apps/venue-accounts", {
+                token,
+                method: "POST",
+                body: { launcher: venueLauncher, label: venueLabel, secret: venueSecret },
+              })
+              setVenueLabel("")
+              setVenueSecret("")
+              onNotice(`${venueLabel} is in the venue pool.`)
+              await reload()
+            } catch (err) {
+              if (err.status === 401) {
+                onUnauthorized()
+                return
+              }
+              onError(err.message)
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <label>
+            Launcher
+            <select value={venueLauncher} onChange={(event) => setVenueLauncher(event.target.value)}>
+              <option value="steam">steam</option>
+              <option value="epic">epic</option>
+              <option value="riot">riot</option>
+              <option value="battlenet">battlenet</option>
+              <option value="ea">ea</option>
+            </select>
+          </label>
+          <label>
+            Label
+            <input value={venueLabel} onChange={(event) => setVenueLabel(event.target.value)} required />
+          </label>
+          <label>
+            Secret
+            <input type="password" value={venueSecret} onChange={(event) => setVenueSecret(event.target.value)} required />
+          </label>
+          <button type="submit" disabled={busy}>
+            Store
+          </button>
+        </form>
+      ) : null}
+      <h2>Session cleanup</h2>
+      <p className="takings">
+        Name a process to close, or one player temp folder to clear. Documents and AppData themselves are refused.
+      </p>
+      {cleanupRows.map((item) => (
+        <p key={item.id} className="takings">
+          {item.kind} · {item.value}
+        </p>
+      ))}
+      {canWrite ? (
+        <form
+          className="play-app-row"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            setBusy(true)
+            try {
+              await api("/play-apps/cleanup-rules", {
+                token,
+                method: "POST",
+                body: { kind: cleanupKind, value: cleanupValue },
+              })
+              setCleanupValue("")
+              onNotice("Cleanup rule saved.")
+              await reload()
+            } catch (err) {
+              if (err.status === 401) {
+                onUnauthorized()
+                return
+              }
+              onError(err.message)
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <label>
+            Kind
+            <select value={cleanupKind} onChange={(event) => setCleanupKind(event.target.value)}>
+              <option value="process">process</option>
+              <option value="directory">directory</option>
+            </select>
+          </label>
+          <label>
+            Value
+            <input value={cleanupValue} onChange={(event) => setCleanupValue(event.target.value)} required />
+          </label>
+          <button type="submit" disabled={busy}>
+            Add rule
           </button>
         </form>
       ) : null}
@@ -293,22 +441,71 @@ function PlayAppRow({ item, canWrite, onSave }) {
   const [group, setGroup] = useState(item.group)
   const [blurb, setBlurb] = useState(item.blurb)
   const [launchUri, setLaunchUri] = useState(item.launch_uri)
+  const [genre, setGenre] = useState(item.genre || "")
+  const [publisher, setPublisher] = useState(item.publisher || "")
+  const [executablePath, setExecutablePath] = useState(item.executable_path || "")
+  const [processName, setProcessName] = useState(item.process_name || "")
+  const [launchKind, setLaunchKind] = useState(item.launch_kind || "protocol")
+  const [accountMode, setAccountMode] = useState(item.account_mode || "own")
+  const [saveAllowlist, setSaveAllowlist] = useState(item.save_allowlist || "")
   const [busy, setBusy] = useState(false)
   const unchanged =
-    name === item.name && group === item.group && blurb === item.blurb && launchUri === item.launch_uri
+    name === item.name &&
+    group === item.group &&
+    blurb === item.blurb &&
+    launchUri === item.launch_uri &&
+    genre === (item.genre || "") &&
+    publisher === (item.publisher || "") &&
+    executablePath === (item.executable_path || "") &&
+    processName === (item.process_name || "") &&
+    launchKind === (item.launch_kind || "protocol") &&
+    accountMode === (item.account_mode || "own") &&
+    saveAllowlist === (item.save_allowlist || "")
 
   useEffect(() => {
     setName(item.name)
     setGroup(item.group)
     setBlurb(item.blurb)
     setLaunchUri(item.launch_uri)
-  }, [item.id, item.name, item.group, item.blurb, item.launch_uri])
+    setGenre(item.genre || "")
+    setPublisher(item.publisher || "")
+    setExecutablePath(item.executable_path || "")
+    setProcessName(item.process_name || "")
+    setLaunchKind(item.launch_kind || "protocol")
+    setAccountMode(item.account_mode || "own")
+    setSaveAllowlist(item.save_allowlist || "")
+  }, [
+    item.id,
+    item.name,
+    item.group,
+    item.blurb,
+    item.launch_uri,
+    item.genre,
+    item.publisher,
+    item.executable_path,
+    item.process_name,
+    item.launch_kind,
+    item.account_mode,
+    item.save_allowlist,
+  ])
 
   async function submit(event) {
     event.preventDefault()
     setBusy(true)
     try {
-      await onSave({ name, group, blurb, launch_uri: launchUri })
+      await onSave({
+        name,
+        group,
+        blurb,
+        launch_uri: launchUri,
+        genre,
+        publisher,
+        executable_path: executablePath,
+        process_name: processName,
+        launch_kind: launchKind,
+        account_mode: accountMode,
+        save_allowlist: saveAllowlist,
+      })
     } finally {
       setBusy(false)
     }
@@ -335,6 +532,40 @@ function PlayAppRow({ item, canWrite, onSave }) {
       <label>
         Launch URI
         <input value={launchUri} onChange={(event) => setLaunchUri(event.target.value)} disabled={!canWrite} />
+      </label>
+      <label>
+        Genre
+        <input value={genre} onChange={(event) => setGenre(event.target.value)} disabled={!canWrite} />
+      </label>
+      <label>
+        Publisher
+        <input value={publisher} onChange={(event) => setPublisher(event.target.value)} disabled={!canWrite} />
+      </label>
+      <label>
+        Kind
+        <select value={launchKind} onChange={(event) => setLaunchKind(event.target.value)} disabled={!canWrite}>
+          <option value="protocol">protocol</option>
+          <option value="executable">executable</option>
+        </select>
+      </label>
+      <label>
+        Account
+        <select value={accountMode} onChange={(event) => setAccountMode(event.target.value)} disabled={!canWrite}>
+          <option value="own">Own Account</option>
+          <option value="just_play">Just Play</option>
+        </select>
+      </label>
+      <label>
+        Executable
+        <input value={executablePath} onChange={(event) => setExecutablePath(event.target.value)} disabled={!canWrite} />
+      </label>
+      <label>
+        Process
+        <input value={processName} onChange={(event) => setProcessName(event.target.value)} disabled={!canWrite} />
+      </label>
+      <label>
+        Save folders
+        <input value={saveAllowlist} onChange={(event) => setSaveAllowlist(event.target.value)} disabled={!canWrite} />
       </label>
       {canWrite ? (
         <>

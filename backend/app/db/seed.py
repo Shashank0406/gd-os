@@ -240,6 +240,30 @@ def _seed_play_apps(session: Session) -> int:
             )
         )
         inserted += 1
+    extras = (
+        ("obs", "OBS", "apps", "Stream", 20),
+        ("chrome", "Chrome", "apps", "Browser", 21),
+        ("battlenet", "Battle.net", "apps", "Battle.net", 22),
+        ("ea", "EA", "apps", "EA App", 23),
+    )
+    for code, name, group_name, blurb, sort_order in extras:
+        exists = session.scalar(select(PlayApp.id).where(PlayApp.code == code))
+        if exists is not None:
+            continue
+        session.add(
+            PlayApp(
+                code=code,
+                name=name,
+                group_name=group_name,
+                blurb=blurb,
+                launch_uri="local",
+                sort_order=sort_order,
+                is_active=False,
+                launch_kind="executable",
+                account_mode="own",
+            )
+        )
+        inserted += 1
     return inserted
 
 

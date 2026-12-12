@@ -33,12 +33,17 @@ services:
       JWT_TTL_HOURS: ${JWT_TTL_HOURS:-12}
       GD_OS_ADMIN_USERNAME: ${GD_OS_ADMIN_USERNAME:-admin}
       GD_OS_ADMIN_PASSWORD: ${GD_OS_ADMIN_PASSWORD:-change-me}
+      VENUE_SECRET_KEY: ${VENUE_SECRET_KEY:-}
+      GD_OS_SAVE_ROOT: ${GD_OS_SAVE_ROOT:-/var/lib/gdos-saves}
       TZ: UTC
     ports:
       - "${API_PORT:-8000}:8000"
+    volumes:
+      - gd_os_saves:/var/lib/gdos-saves
     depends_on:
       postgres:
         condition: service_healthy
 
 volumes:
   gd_os_pgdata:
+  gd_os_saves:

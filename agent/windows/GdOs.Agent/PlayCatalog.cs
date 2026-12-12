@@ -1,6 +1,12 @@
 namespace GdOs.Agent;
 
-public sealed record PlayTile(string Id, string Name, string Group, string Blurb);
+public sealed record PlayTile(
+    string Id,
+    string Name,
+    string Group,
+    string Blurb,
+    bool Installed = true,
+    string AccountMode = "own");
 
 public static class PlayCatalog
 {
@@ -21,15 +27,22 @@ public static class PlayCatalog
         new("games", "All games", "games", "Steam library"),
     };
 
-    public static IReadOnlyList<PlayTile> TilesFor(string nav, IReadOnlyList<PlayTile>? catalog = null)
+    public static IReadOnlyList<PlayTile> TilesFor(string nav, IReadOnlyList<PlayTile>? catalog = null, string? query = null)
     {
-        var items = catalog is { Count: > 0 } ? catalog : Apps.Concat(Games).ToArray();
-        return nav switch
+        var source = catalog is { Count: > 0 } ? catalog : Apps.Concat(Games).ToArray();
+        IEnumerable<PlayTile> items = nav switch
         {
-            "apps" => items.Where(item => item.Group == "apps").ToArray(),
-            "games" => items.Where(item => item.Group == "games").ToArray(),
-            _ => items,
+            "apps" => source.Where(item => item.Group == "apps"),
+            "games" => source.Where(item => item.Group == "games"),
+            _ => source,
         };
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            items = items.Where(item =>
+                item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || item.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+        return items.ToArray();
     }
 
     public static string HeadingFor(string nav)

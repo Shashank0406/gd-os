@@ -38,6 +38,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private const int IdHome = 201;
         private const int IdGames = 202;
         private const int IdApps = 203;
+        private const int IdSearch = 204;
         private const int IdTile = 300;
         private const uint WmAppRefresh = 0x8000 + 40;
 
@@ -53,6 +54,8 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private IntPtr _home;
         private IntPtr _games;
         private IntPtr _apps;
+        private IntPtr _searchBox;
+        private string _search = "";
         private readonly List<IntPtr> _tiles = new();
         private string _tileKey = "";
         private PlayViewSnapshot? _view;
@@ -126,9 +129,10 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             _home = Button(instance, IdHome, "Home", 24, 120, 140, 36);
             _games = Button(instance, IdGames, "Games", 24, 164, 140, 36);
             _apps = Button(instance, IdApps, "Apps", 24, 208, 140, 36);
+            _searchBox = Edit(instance, 200, 64, 280, 28, controlId: IdSearch);
         }
 
-        private IntPtr Edit(IntPtr instance, int x, int y, int w, int h, bool password = false)
+        private IntPtr Edit(IntPtr instance, int x, int y, int w, int h, bool password = false, int controlId = 0)
         {
             var extra = Native.ES_AUTOHSCROLL | (password ? Native.ES_PASSWORD : 0);
             return Native.CreateWindowEx(
@@ -141,7 +145,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 w,
                 h,
                 _hwnd,
-                IntPtr.Zero,
+                new IntPtr(controlId),
                 instance,
                 IntPtr.Zero);
         }
@@ -185,6 +189,12 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 Paint(hwnd);
                 return IntPtr.Zero;
             }
+            if (message == Native.WM_COMMAND && Native.HiWord(wParam) == Native.EN_CHANGE && Native.LoWord(wParam) == IdSearch)
+            {
+                _search = TextOf(_searchBox);
+                Layout();
+                return IntPtr.Zero;
+            }
             if (message == Native.WM_COMMAND && Native.HiWord(wParam) == Native.BN_CLICKED)
             {
                 OnClick(Native.LoWord(wParam));
@@ -221,6 +231,11 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 var remain = PlayCatalog.FormatRemain(state.RemainingSeconds);
                 Native.TextOut(dc, width - 280, 28, remain, remain.Length);
                 Native.TextOut(dc, width - 280, 52, state.PlayerName, state.PlayerName.Length);
+                var hud = PlayHud.Lines(state);
+                for (var i = 0; i < hud.Count; i++)
+                {
+                    Native.TextOut(dc, width - 280, 76 + i * 18, hud[i], hud[i].Length);
+                }
                 if (!string.IsNullOrWhiteSpace(_warning))
                 {
                     Native.SetTextColor(dc, 0x0055AAFF);
@@ -277,7 +292,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             {
                 var tiles = Current().Tiles;
                 var index = id - IdTile;
-                if (index >= 0 && index < tiles.Count)
+                if (index >= 0 && index < tiles.Count && tiles[index].Installed)
                 {
                     Launch(tiles[index].Id);
                 }
@@ -353,6 +368,11 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 try
                 {
                     _view = await _api.StatusAsync(CancellationToken.None);
+                    if (_view is { Desired: "LOCK", PlayerLoggedIn: false } && !string.IsNullOrWhiteSpace(_token))
+                    {
+                        _token = "";
+                        _name = "";
+                    }
                     if (_error == "The café server is unreachable.")
                     {
                         _error = null;
@@ -391,7 +411,10 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             Show(_home, home);
             Show(_games, home);
             Show(_apps, home);
-            var key = home ? state.Nav + ":" + string.Join(",", state.Tiles.Select(tile => tile.Id)) : "";
+            Show(_searchBox, home);
+            var key = home
+                ? state.Nav + ":" + _search + ":" + string.Join(",", state.Tiles.Select(tile => tile.Installed ? tile.Id : tile.Id + "!"))
+                : "";
             if (key == _tileKey)
             {
                 return;
@@ -421,7 +444,8 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                     x = 200;
                     y = 100 + row * 140;
                 }
-                var button = Button(instance, IdTile + _tiles.Count, $"{tile.Name}\n{tile.Blurb}", x, y, 200, 120);
+                var label = tile.Installed ? $"{tile.Name}\n{tile.Blurb}" : $"{tile.Name}\nNot installed";
+                var button = Button(instance, IdTile + _tiles.Count, label, x, y, 200, 120);
                 _tiles.Add(button);
                 col++;
             }
@@ -429,7 +453,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
 
         private PlayClientState Current()
         {
-            return PlayClientState.Build(_view, !string.IsNullOrWhiteSpace(_token), _name, _nav, _error, _catalog);
+            return PlayClientState.Build(_view, !string.IsNullOrWhiteSpace(_token), _name, _nav, _error, _catalog, _search);
         }
 
         private static void Show(IntPtr hwnd, bool visible)
@@ -464,6 +488,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         public const uint WM_COMMAND = 0x0111;
         public const uint WM_TIMER = 0x0113;
         public const int BN_CLICKED = 0;
+        public const int EN_CHANGE = 0x0300;
 
         public delegate IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 

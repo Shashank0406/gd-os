@@ -172,6 +172,16 @@ def player_login(
         select(PlaySession).where(PlaySession.station_id == station.id, PlaySession.status == SessionStatus.ACTIVE)
     )
     if play is None:
+        held = db.scalar(
+            select(PlaySession).where(
+                PlaySession.customer_id == customer.id,
+                PlaySession.status == SessionStatus.ACTIVE,
+            )
+        )
+        if held is not None:
+            other = db.get(Station, held.station_id)
+            where = other.code if other is not None else "another PC"
+            raise SessionError(409, f"This account is already on {where}")
         return start_session(
             db,
             station_code=station.code,

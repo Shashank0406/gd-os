@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.db.seed import seed
@@ -10,7 +11,7 @@ from app.services.access import create_user
 from app.services.customers import register_customer
 from app.models.station import Station
 from sqlalchemy import select
-from app.services.sessions import end_session, move_session, pause_session, player_login, set_player_message, start_session
+from app.services.sessions import SessionError, end_session, move_session, pause_session, player_login, set_player_message, start_session
 from app.services.time_ledger import recharge
 from tests.staff_client import TEST_PASSWORD, staff_client
 
@@ -179,3 +180,35 @@ def test_station_play_follows_a_guest_session(db) -> None:
     assert after_move.json()["holder_name"] is None
     assert closed.json()["desired"] == "LOCK"
     assert closed.json()["holder_name"] is None
+
+
+def test_play_login_names_the_pc_that_already_holds_the_account(db) -> None:
+    seed(db)
+    staff = create_user(
+        db,
+        username="play-held",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    player = register_customer(
+        db,
+        username="play.held",
+        password=PLAYER_PASSWORD,
+        display_name="Held",
+        mobile="9876500013",
+    )
+    start_session(
+        db,
+        station_code="PC-02",
+        staff=staff,
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(player.id),
+        now=datetime.now(timezone.utc),
+    )
+    other = db.scalar(select(Station).where(Station.code == "PC-03"))
+    with pytest.raises(SessionError) as raised:
+        player_login(db, customer=player, station=other)
+    assert raised.value.status_code == 409
+    assert raised.value.detail == "This account is already on PC-02"

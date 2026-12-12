@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.64.0 — A launched game can keep a cloud save
+
+- After a launch, `/play` can store and load a file in the folders named on that tile. CS2 uses `saves` until Office sets another list. The file stays on that GD account.
+
 ## 0.63.0 — Play preview shows the server HUD
 
 - `/play` shows pause, floor lock, the desk note, wallet, and membership apart from PC time. A tile says Own Account, Just Play, or Not installed. A missing executable does not launch.

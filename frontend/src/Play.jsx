@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
-import { formatClock, formatRemain, fromApi, headingFor, hudLines, nextTimeWarning, tileNote, tilesFor, WARNINGS } from "./playCatalog.js"
+import { formatClock, formatRemain, fromApi, headingFor, hudLines, nextTimeWarning, savePath, tileNote, tilesFor, WARNINGS } from "./playCatalog.js"
 import { pairFromLocation } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
@@ -283,6 +283,13 @@ function StationPlay({ pair, kiosk }) {
               </>
             ) : null}
             {view?.launched_app ? <p className="takings">Starting {view.launched_app}</p> : null}
+            {canPlay && view?.launched_app ? (
+              <CloudSave
+                token={token}
+                game={catalog.find((item) => item.id === view.launched_app)}
+                onChanged={reload}
+              />
+            ) : null}
             {error ? <p className="error">{error}</p> : null}
           </section>
         </div>
@@ -328,6 +335,123 @@ function Shelf({ title, items, onLaunch }) {
           <Poster key={item.id} item={item} onLaunch={onLaunch} />
         ))}
       </div>
+    </section>
+  )
+}
+
+function CloudSave({ token, game, onChanged }) {
+  const folders = game?.saveFolders || []
+  const [files, setFiles] = useState([])
+  const [picked, setPicked] = useState(null)
+  const [note, setNote] = useState("")
+  const [localError, setLocalError] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  async function refresh() {
+    if (!game || !folders.length) {
+      setFiles([])
+      return
+    }
+    const rows = await api(`/agent/saves?game_code=${encodeURIComponent(game.id)}`, { token })
+    setFiles(rows || [])
+  }
+
+  useEffect(() => {
+    refresh().catch((err) => setLocalError(err.message))
+  }, [token, game?.id])
+
+  if (!game || !folders.length) {
+    return null
+  }
+
+  async function storeBytes(relative, bytes) {
+    if (!relative) {
+      setLocalError("That save path is not allowed.")
+      return
+    }
+    setBusy(true)
+    setLocalError("")
+    try {
+      let binary = ""
+      bytes.forEach((byte) => {
+        binary += String.fromCharCode(byte)
+      })
+      await api("/agent/saves", {
+        method: "POST",
+        token,
+        body: { game_code: game.id, relative_path: relative, content_base64: btoa(binary) },
+      })
+      await refresh()
+      await onChanged()
+    } catch (err) {
+      setLocalError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function store() {
+    if (!picked) {
+      return
+    }
+    const relative = savePath(folders[0], picked.name)
+    const bytes = new Uint8Array(await picked.arrayBuffer())
+    await storeBytes(relative, bytes)
+    setPicked(null)
+  }
+
+  async function storeNote() {
+    const relative = savePath(folders[0], "slot.txt")
+    await storeBytes(relative, new TextEncoder().encode(note))
+    setNote("")
+  }
+
+  async function load(path) {
+    setLocalError("")
+    const response = await fetch(
+      `/agent/saves/file?game_code=${encodeURIComponent(game.id)}&relative_path=${encodeURIComponent(path)}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    )
+    if (!response.ok) {
+      setLocalError("Save file not found")
+      return
+    }
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = path.split("/").pop()
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <section className="leap-save">
+      <h2>Cloud save · {game.name}</h2>
+      <p>Stored on this GD account, in {folders.join(", ")}.</p>
+      {files.map((file) => (
+        <p key={file.relative_path}>
+          {file.relative_path}
+          <button type="button" className="secondary" onClick={() => load(file.relative_path)}>
+            Load
+          </button>
+        </p>
+      ))}
+      <label>
+        Slot note
+        <input value={note} onChange={(event) => setNote(event.target.value)} />
+      </label>
+      <button type="button" disabled={busy || !note.trim()} onClick={storeNote}>
+        Save note
+      </button>
+      <label>
+        File
+        <input type="file" onChange={(event) => setPicked(event.target.files?.[0] || null)} />
+      </label>
+      <button type="button" disabled={busy || !picked} onClick={store}>
+        Save file
+      </button>
+      {localError ? <p className="error">{localError}</p> : null}
     </section>
   )
 }

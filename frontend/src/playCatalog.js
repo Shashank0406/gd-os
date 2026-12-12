@@ -28,7 +28,25 @@ export function fromApi(rows) {
     cover: row.cover_ref || "",
     accountMode: row.account_mode || "own",
     installed: row.installed !== false,
+    saveFolders: String(row.save_allowlist || "")
+      .split(";")
+      .map((item) => item.trim())
+      .filter(Boolean),
   }))
+}
+
+export function savePath(folder, fileName) {
+  const root = String(folder || "")
+    .replace(/\\/g, "/")
+    .replace(/^\/+|\/+$/g, "")
+  const name = String(fileName || "")
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop()
+  if (!root || !name || name === "." || name === "..") {
+    return ""
+  }
+  return `${root}/${name}`
 }
 
 export function hudLines(view) {

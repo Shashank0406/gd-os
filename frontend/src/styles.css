@@ -367,6 +367,23 @@ body.play-kiosk {
   padding: 0.35rem 0.9rem;
 }
 
+.leap-save {
+  margin-top: 1.2rem;
+  max-width: 36rem;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.leap-save h2 {
+  font-size: 1rem;
+}
+
+.leap-save p {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .leap-search {
   max-width: 28rem;
   margin-bottom: 1rem;

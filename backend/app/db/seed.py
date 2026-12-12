@@ -264,6 +264,9 @@ def _seed_play_apps(session: Session) -> int:
             )
         )
         inserted += 1
+    cs2 = session.scalar(select(PlayApp).where(PlayApp.code == "cs2"))
+    if cs2 is not None and not (cs2.save_allowlist or "").strip():
+        cs2.save_allowlist = "saves"
     return inserted
 
 

@@ -107,6 +107,7 @@ class PlayAppOut(BaseModel):
     launch_kind: str = "protocol"
     account_mode: str = "own"
     installed: bool = True
+    save_allowlist: str | None = None
 
 
 @router.get("/apps", response_model=list[PlayAppOut])
@@ -128,6 +129,7 @@ def agent_apps(db: Session = Depends(get_db)) -> list[PlayAppOut]:
             launch_kind=item.launch_kind or "protocol",
             account_mode=item.account_mode or "own",
             installed=(item.launch_kind or "protocol") != "executable" or bool(item.executable_path),
+            save_allowlist=item.save_allowlist,
         )
         for item in list_play_apps(db)
     ]

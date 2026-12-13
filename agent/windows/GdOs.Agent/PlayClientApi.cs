@@ -40,6 +40,11 @@ public sealed class PlayClientApi
         return SendPlayAsync("play/login", token, cancellationToken);
     }
 
+    public Task<PlayViewSnapshot> LogoutAsync(string token, CancellationToken cancellationToken)
+    {
+        return SendPlayAsync("play/logout", token, cancellationToken);
+    }
+
     public Task<PlayViewSnapshot> LaunchAsync(string token, string app, CancellationToken cancellationToken)
     {
         return SendPlayAsync("play/launch", token, cancellationToken, app);

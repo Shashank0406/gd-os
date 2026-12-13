@@ -276,11 +276,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             }
             if (id == IdSignOut)
             {
-                _token = "";
-                _name = "";
-                _error = null;
-                Native.InvalidateRect(_hwnd, IntPtr.Zero, true);
-                Layout();
+                SignOut();
                 return;
             }
             if (id == IdSignIn)
@@ -297,6 +293,38 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                     Launch(tiles[index].Id);
                 }
             }
+        }
+
+        private void SignOut()
+        {
+            if (_busy)
+            {
+                return;
+            }
+            var token = _token;
+            _busy = true;
+            Task.Run(async () =>
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(token))
+                    {
+                        _view = await _api.LogoutAsync(token, CancellationToken.None);
+                    }
+                    _token = "";
+                    _name = "";
+                    _error = null;
+                }
+                catch (Exception ex)
+                {
+                    _error = ex.Message;
+                }
+                finally
+                {
+                    _busy = false;
+                    Native.PostMessage(_hwnd, WmAppRefresh, IntPtr.Zero, IntPtr.Zero);
+                }
+            });
         }
 
         private void SignIn()

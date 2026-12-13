@@ -206,6 +206,23 @@ def player_login(
     return play
 
 
+def player_logout(
+    db: Session,
+    *,
+    customer: Customer,
+    station: Station,
+    now: datetime | None = None,
+) -> PlaySession | None:
+    play = db.scalar(
+        select(PlaySession).where(PlaySession.station_id == station.id, PlaySession.status == SessionStatus.ACTIVE)
+    )
+    if play is None:
+        return None
+    if play.customer_id != customer.id:
+        raise SessionError(409, "This PC is held for another account")
+    return end_session(db, session_id=str(play.id), staff=None, now=now)
+
+
 def launch_app(db: Session, play: PlaySession, app_code: str) -> PlaySession:
     from app.models.play_app import PlayApp
 

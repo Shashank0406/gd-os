@@ -149,11 +149,25 @@ function StationPlay({ pair, kiosk }) {
     }
   }, [view?.remaining_seconds, view?.clock_started])
 
-  function signOut() {
+  async function signOut() {
+    if (token) {
+      try {
+        const next = await api("/agent/play/logout", {
+          method: "POST",
+          token,
+          body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid },
+        })
+        setView(next)
+      } catch (err) {
+        setError(err.message)
+        return
+      }
+    }
     sessionStorage.removeItem(TOKEN_KEY)
     sessionStorage.removeItem(NAME_KEY)
     setToken("")
     setName("")
+    setError("")
   }
 
   async function onSignedIn(nextToken, displayName) {

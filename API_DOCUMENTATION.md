@@ -145,6 +145,14 @@ No staff token. The body is the PC's MAC address and hardware id. The response i
 
 No staff token. Same body as the heartbeat. Returns `LOCK` with no session, or `UNLOCK` with the holder name and remaining PC time for the session on that paired PC. An open session includes the saved increment and start time so `/play` can step the clock. A mismatched MAC and hardware id is rejected. The PC cannot choose the amount.
 
+## POST /agent/play/login
+
+Customer token. Body is the paired MAC and hardware id. If that PC has no open session, this starts one for the signed-in GD account. The countdown starts when the account has PC time. An account already on another PC is refused.
+
+## POST /agent/play/logout
+
+Customer token. Body is the paired MAC and hardware id. Ends the open session on that PC when it belongs to the signed-in account. The station returns to available. Signing out with no open session is accepted. Another account's session is refused.
+
 ## POST /agent/play/launch
 
 Customer token. Body is the paired MAC, hardware id, and `app` from `GET /agent/apps`. The next heartbeat includes that launch and its URI. Without remaining PC time this returns 409.

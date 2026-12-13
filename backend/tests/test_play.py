@@ -6,11 +6,12 @@ from fastapi.testclient import TestClient
 from app.db.seed import seed
 from app.db.session import get_db
 from app.main import app
-from app.models.enums import BillingMode, PaymentMethod
+from app.models.enums import BillingMode, PaymentMethod, SessionStatus, StationStatus
 from app.services.access import create_user
 from app.services.customers import register_customer
 from app.models.station import Station
 from sqlalchemy import select
+from app.models.play_session import PlaySession
 from app.services.sessions import SessionError, end_session, move_session, pause_session, player_login, set_player_message, start_session
 from app.services.time_ledger import recharge
 from tests.staff_client import TEST_PASSWORD, staff_client
@@ -212,3 +213,80 @@ def test_play_login_names_the_pc_that_already_holds_the_account(db) -> None:
         player_login(db, customer=player, station=other)
     assert raised.value.status_code == 409
     assert raised.value.detail == "This account is already on PC-02"
+
+
+def test_play_sign_in_starts_the_pc_session_and_sign_out_ends_it(db) -> None:
+    seed(db)
+    player = register_customer(
+        db,
+        username="play.cycle",
+        password=PLAYER_PASSWORD,
+        display_name="Cycle",
+        mobile="9876500014",
+    )
+    other = register_customer(
+        db,
+        username="play.cycle.other",
+        password=PLAYER_PASSWORD,
+        display_name="Other cycle",
+        mobile="9876500015",
+    )
+    cashier = create_user(
+        db,
+        username="play-cycle-desk",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    recharge(db, customer_id=str(player.id), staff=cashier, product_code="PC-1H", payment_method=PaymentMethod.CASH)
+    mac = "aa:bb:cc:dd:ee:51"
+    hardware = "55555555-5555-4555-8555-555555555555"
+    with staff_client(db, "MANAGER", "play-cycle-pair") as client:
+        paired = client.post("/stations/PC-05/agent", json={"mac_address": mac, "hardware_uuid": hardware})
+    assert paired.status_code == 201, paired.text
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    probe = TestClient(app)
+    body = {"mac_address": mac, "hardware_uuid": hardware}
+    try:
+        token = probe.post("/customers/login", json={"username": "play.cycle", "password": PLAYER_PASSWORD}).json()[
+            "access_token"
+        ]
+        other_token = probe.post(
+            "/customers/login",
+            json={"username": "play.cycle.other", "password": PLAYER_PASSWORD},
+        ).json()["access_token"]
+        started = probe.post("/agent/play/login", headers={"Authorization": f"Bearer {token}"}, json=body)
+        denied = probe.post("/agent/play/logout", json=body)
+        stolen = probe.post(
+            "/agent/play/logout",
+            headers={"Authorization": f"Bearer {other_token}"},
+            json=body,
+        )
+        ended = probe.post("/agent/play/logout", headers={"Authorization": f"Bearer {token}"}, json=body)
+        again = probe.post("/agent/play/logout", headers={"Authorization": f"Bearer {token}"}, json=body)
+    finally:
+        app.dependency_overrides.clear()
+
+    station = db.scalar(select(Station).where(Station.code == "PC-05"))
+    db.refresh(station)
+    play = db.scalar(select(PlaySession).where(PlaySession.station_id == station.id).order_by(PlaySession.started_at.desc()))
+    assert started.status_code == 200, started.text
+    assert started.json()["holder_name"] == "Cycle"
+    assert started.json()["player_logged_in"] is True
+    assert started.json()["clock_started"] is True
+    assert started.json()["desired"] == "UNLOCK"
+    assert denied.status_code == 401
+    assert stolen.status_code == 409
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["holder_name"] is None
+    assert ended.json()["player_logged_in"] is False
+    assert ended.json()["desired"] == "LOCK"
+    assert again.status_code == 200, again.text
+    assert station.status == StationStatus.AVAILABLE
+    assert play is not None
+    assert play.status == SessionStatus.ENDED

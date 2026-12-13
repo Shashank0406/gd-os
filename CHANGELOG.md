@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.68.0 — Play sign-in starts the PC session
+
+- Signing in on a paired PC starts that station's session if none is open. Signing out ends it, so the floor shows the PC free again.
+
 ## 0.67.0 — Continue stays on a game
 
 - The large Home button uses the last game this account launched. Opening Steam or the All games library does not take that button. Those tiles still appear under Recently.

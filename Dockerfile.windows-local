@@ -1,0 +1,42 @@
+# Local Windows test image. Trusts this PC's Avast HTTPS-scanning root
+# so pip and npm can reach PyPI and the npm registry from the container.
+# The café image stays backend/Dockerfile.
+
+FROM node:22-slim AS ui
+COPY avast-web-mail-shield-root.crt /usr/local/share/ca-certificates/avast-web-mail-shield-root.crt
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && update-ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+WORKDIR /ui
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.12-slim
+
+COPY avast-web-mail-shield-root.crt /usr/local/share/ca-certificates/avast-web-mail-shield-root.crt
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && update-ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+ENV REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+
+WORKDIR /app
+
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY backend/alembic.ini .
+COPY backend/alembic ./alembic
+COPY backend/app ./app
+COPY backend/entrypoint.sh .
+RUN chmod +x entrypoint.sh
+COPY --from=ui /ui/dist ./static
+
+EXPOSE 8000
+
+ENTRYPOINT ["./entrypoint.sh"]

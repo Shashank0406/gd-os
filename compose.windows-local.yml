@@ -1,0 +1,6 @@
+# Use only on this Windows PC while Avast HTTPS scanning is on.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.windows-local

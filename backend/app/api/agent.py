@@ -60,6 +60,7 @@ class PlayViewOut(BaseModel):
     membership_ends_at_utc: str | None = None
     save_status: str | None = None
     just_play_message: str | None = None
+    recent_codes: list[str] = []
 
 
 def _call(action):

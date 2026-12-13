@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
-import { formatClock, formatRemain, fromApi, headingFor, hudLines, nextTimeWarning, savePath, tileNote, tilesFor, WARNINGS } from "./playCatalog.js"
+import { formatClock, formatRemain, fromApi, headingFor, hudLines, nextTimeWarning, recentTiles, savePath, tileNote, tilesFor, WARNINGS } from "./playCatalog.js"
 import { pairFromLocation } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
@@ -263,7 +263,12 @@ function StationPlay({ pair, kiosk }) {
             </header>
             {warning ? <p className="client-warn">{warning}</p> : null}
             {canPlay && nav === "home" ? (
-              <HomeBoard games={games} apps={apps} onLaunch={launch} />
+              <HomeBoard
+                games={games}
+                apps={apps}
+                recent={recentTiles(catalog, view?.recent_codes)}
+                onLaunch={launch}
+              />
             ) : null}
             {canPlay && nav !== "home" ? (
               <>
@@ -304,7 +309,7 @@ const NAV = [
   { id: "apps", label: "Apps" },
 ]
 
-function HomeBoard({ games, apps, onLaunch }) {
+function HomeBoard({ games, apps, recent = [], onLaunch }) {
   const featured = games[0]
   return (
     <div className="leap-home">
@@ -317,6 +322,7 @@ function HomeBoard({ games, apps, onLaunch }) {
           </span>
         </button>
       ) : null}
+      <Shelf title="Recently" items={recent} onLaunch={onLaunch} />
       <Shelf title="Apps" items={apps} onLaunch={onLaunch} />
       <Shelf title="Games" items={games} onLaunch={onLaunch} />
     </div>

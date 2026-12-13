@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { APPS, GAMES, formatClock, fromApi, headingFor, hudLines, nextTimeWarning, savePath, tileNote, tilesFor } from "./playCatalog.js"
+import { APPS, GAMES, formatClock, fromApi, headingFor, hudLines, nextTimeWarning, recentTiles, savePath, tileNote, tilesFor } from "./playCatalog.js"
 
 test("home mixes apps and games the way a café client does after boot", () => {
   const home = tilesFor("home")
@@ -73,6 +73,17 @@ test("a missing executable is not installed and Just Play is labeled", () => {
   assert.equal(tileNote(catalog[0]), "Not installed")
   assert.equal(tileNote(catalog[1]), "Just Play")
   assert.equal(catalog[1].genre, "Launcher")
+})
+
+test("recent tiles follow the account order and skip unknown codes", () => {
+  const catalog = fromApi([
+    { code: "cs2", name: "CS2", group: "games", blurb: "Steam" },
+    { code: "dota2", name: "Dota 2", group: "games", blurb: "Steam" },
+  ])
+  assert.deepEqual(
+    recentTiles(catalog, ["dota2", "missing", "cs2"]).map((item) => item.id),
+    ["dota2", "cs2"],
+  )
 })
 
 test("a cloud save stays inside the game folder", () => {

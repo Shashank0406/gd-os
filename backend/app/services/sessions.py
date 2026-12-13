@@ -230,6 +230,8 @@ def launch_app(db: Session, play: PlaySession, app_code: str) -> PlaySession:
             raise SessionError(exc.status_code, exc.detail) from exc
     play.launched_app = code
     play.launch_seq = (play.launch_seq or 0) + 1
+    if play.customer_id is not None:
+        _remember_launch(db, play.customer_id, code)
     record_audit(
         db,
         actor=None,
@@ -241,6 +243,34 @@ def launch_app(db: Session, play: PlaySession, app_code: str) -> PlaySession:
     db.commit()
     db.refresh(play)
     return play
+
+
+def recent_codes(db: Session, customer_id, limit: int = 6) -> list[str]:
+    from app.models.play_recent import PlayRecent
+
+    if customer_id is None:
+        return []
+    return list(
+        db.scalars(
+            select(PlayRecent.game_code)
+            .where(PlayRecent.customer_id == customer_id)
+            .order_by(PlayRecent.used_at.desc())
+            .limit(limit)
+        )
+    )
+
+
+def _remember_launch(db: Session, customer_id, code: str) -> None:
+    from app.models.play_recent import PlayRecent
+
+    moment = datetime.now(timezone.utc)
+    row = db.scalar(
+        select(PlayRecent).where(PlayRecent.customer_id == customer_id, PlayRecent.game_code == code)
+    )
+    if row is None:
+        db.add(PlayRecent(customer_id=customer_id, game_code=code, used_at=moment))
+        return
+    row.used_at = moment
 
 
 def _launcher_for(app) -> str:

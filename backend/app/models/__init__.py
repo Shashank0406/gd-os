@@ -2,6 +2,7 @@ from app.models.agent import StationAgent
 from app.models.cleanup import CleanupRule
 from app.models.cloud_save import CloudSave
 from app.models.play_app import PlayApp
+from app.models.play_recent import PlayRecent
 from app.models.venue import VenueAccount, VenueCheckout
 from app.models.customer import Customer
 from app.models.membership import CustomerMembership, MembershipPlan
@@ -23,6 +24,7 @@ __all__ = [
     "MembershipPlan",
     "Package",
     "PlayApp",
+    "PlayRecent",
     "Payment",
     "Permission",
     "PlaySession",

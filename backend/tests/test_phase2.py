@@ -393,6 +393,51 @@ def test_a_bad_launch_target_is_not_queued(db) -> None:
     assert missing.value.status_code == 422
 
 
+def test_recent_launches_stay_on_that_account(db) -> None:
+    seed(db)
+    cashier = create_user(
+        db,
+        username="recent-desk",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    player = register_customer(
+        db,
+        username="recent.player",
+        password=PLAYER_PASSWORD,
+        display_name="Recent",
+        mobile="9876500046",
+    )
+    other = register_customer(
+        db,
+        username="recent.other",
+        password=PLAYER_PASSWORD,
+        display_name="Other",
+        mobile="9876500047",
+    )
+    recharge(db, customer_id=str(player.id), staff=cashier, product_code="PC-1H", payment_method=PaymentMethod.CASH)
+    station = db.scalar(select(Station).where(Station.code == "PC-04"))
+    play = start_session(
+        db,
+        station_code="PC-04",
+        staff=cashier,
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(player.id),
+        now=datetime.now(timezone.utc),
+    )
+    player_login(db, customer=player, station=station)
+    launch_app(db, play, "cs2")
+    launch_app(db, play, "dota2")
+    from app.services.sessions import recent_codes
+
+    assert recent_codes(db, player.id)[:2] == ["dota2", "cs2"]
+    launch_app(db, play, "cs2")
+    assert recent_codes(db, player.id)[0] == "cs2"
+    assert recent_codes(db, other.id) == []
+
+
 def _app(db, code: str) -> PlayApp:
     row = db.scalar(select(PlayApp).where(PlayApp.code == code))
     assert row is not None

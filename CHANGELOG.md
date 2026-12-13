@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.65.0 — Home shows what this account launched
+
+- Each launch is remembered for that GD account. Home lists the latest tiles first. Another account does not see them.
+
 ## 0.64.0 — A launched game can keep a cloud save
 
 - After a launch, `/play` can store and load a file in the folders named on that tile. CS2 uses `saves` until Office sets another list. The file stays on that GD account.

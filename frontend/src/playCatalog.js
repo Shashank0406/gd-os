@@ -88,6 +88,11 @@ export function tileNote(item) {
   return "Own Account"
 }
 
+export function recentTiles(catalog, codes) {
+  const byId = new Map((catalog || []).map((item) => [item.id, item]))
+  return (codes || []).map((code) => byId.get(code)).filter(Boolean)
+}
+
 export function tilesFor(nav, catalog, query = "") {
   const items = catalog && catalog.length ? catalog : HOME
   const scoped =

@@ -236,6 +236,7 @@ def _player_hud(db: Session, customer: Customer | None, station: Station) -> dic
             "membership_ends_at_utc": None,
             "save_status": None,
             "just_play_message": note,
+            "recent_codes": [],
         }
     membership = active_membership(db, customer.id)
     return {
@@ -244,7 +245,14 @@ def _player_hud(db: Session, customer: Customer | None, station: Station) -> dic
         "membership_ends_at_utc": None if membership is None else membership.ends_at.isoformat(),
         "save_status": "saved" if has_save(db, customer.id) else "none",
         "just_play_message": note,
+        "recent_codes": _recent_codes(db, customer.id),
     }
+
+
+def _recent_codes(db: Session, customer_id) -> list[str]:
+    from app.services.sessions import recent_codes
+
+    return recent_codes(db, customer_id)
 
 
 def _expire_if_empty(db: Session, play: PlaySession | None, moment: datetime) -> PlaySession | None:

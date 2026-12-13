@@ -14,7 +14,6 @@ import {
   nextTimeWarning,
   recentTiles,
   remainingNow,
-  savePath,
   tileNote,
   tilesFor,
   WARNINGS,
@@ -343,15 +342,6 @@ function StationPlay({ pair, kiosk }) {
               setNav("games")
               setQuery("")
             }}
-            save={
-              view?.launched_app ? (
-                <CloudSave
-                  token={token}
-                  game={catalog.find((item) => item.id === view.launched_app)}
-                  onChanged={reload}
-                />
-              ) : null
-            }
           />
         ) : null}
         {canPlay && nav !== "home" ? (
@@ -363,15 +353,6 @@ function StationPlay({ pair, kiosk }) {
             launchers={apps}
             recent={recent}
             onLaunch={launch}
-            save={
-              view?.launched_app ? (
-                <CloudSave
-                  token={token}
-                  game={catalog.find((item) => item.id === view.launched_app)}
-                  onChanged={reload}
-                />
-              ) : null
-            }
           />
         ) : null}
         {view?.launched_app ? <p className="leap-starting">Starting {view.launched_app}</p> : null}
@@ -410,7 +391,7 @@ function LoginStage({ station, children }) {
   )
 }
 
-function HomeBoard({ station, name, remaining, view, games, apps, recent = [], onLaunch, onAllGames, save = null }) {
+function HomeBoard({ station, name, remaining, view, games, apps, recent = [], onLaunch, onAllGames }) {
   const featured = continueTile(games, recent)
   const titles = games.filter(isTitle)
   const recents = recent.filter(isTitle)
@@ -498,13 +479,12 @@ function HomeBoard({ station, name, remaining, view, games, apps, recent = [], o
         <button type="button" className="leap-all wide" onClick={onAllGames}>
           All games
         </button>
-        {save}
       </aside>
     </section>
   )
 }
 
-function Library({ nav, query, onQuery, tiles, launchers, recent, onLaunch, save = null }) {
+function Library({ nav, query, onQuery, tiles, launchers, recent, onLaunch }) {
   const keys = filterKeys(tiles)
   const [filter, setFilter] = useState("")
   useEffect(() => {
@@ -594,7 +574,6 @@ function Library({ nav, query, onQuery, tiles, launchers, recent, onLaunch, save
             <p className="leap-empty">Nothing matches that search.</p>
           )}
         </section>
-        {save}
       </div>
     </section>
   )
@@ -629,125 +608,18 @@ function Shelf({ title, items, onLaunch, actionLabel, onAction, compact = false 
   )
 }
 
-function CloudSave({ token, game, onChanged }) {
-  const folders = game?.saveFolders || []
-  const [files, setFiles] = useState([])
-  const [picked, setPicked] = useState(null)
-  const [note, setNote] = useState("")
-  const [localError, setLocalError] = useState("")
-  const [busy, setBusy] = useState(false)
-
-  async function refresh() {
-    if (!game || !folders.length) {
-      setFiles([])
-      return
-    }
-    const rows = await api(`/agent/saves?game_code=${encodeURIComponent(game.id)}`, { token })
-    setFiles(rows || [])
+function posterCaption(item) {
+  const name = String(item?.name || "").trim()
+  const caption = String(item?.genre || launcherKey(item) || tileNote(item) || "").trim()
+  if (!caption || caption.toLowerCase() === name.toLowerCase()) {
+    return ""
   }
-
-  useEffect(() => {
-    refresh().catch((err) => setLocalError(err.message))
-  }, [token, game?.id])
-
-  if (!game || !folders.length) {
-    return null
-  }
-
-  async function storeBytes(relative, bytes) {
-    if (!relative) {
-      setLocalError("That save path is not allowed.")
-      return
-    }
-    setBusy(true)
-    setLocalError("")
-    try {
-      let binary = ""
-      bytes.forEach((byte) => {
-        binary += String.fromCharCode(byte)
-      })
-      await api("/agent/saves", {
-        method: "POST",
-        token,
-        body: { game_code: game.id, relative_path: relative, content_base64: btoa(binary) },
-      })
-      await refresh()
-      await onChanged()
-    } catch (err) {
-      setLocalError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function store() {
-    if (!picked) {
-      return
-    }
-    const relative = savePath(folders[0], picked.name)
-    const bytes = new Uint8Array(await picked.arrayBuffer())
-    await storeBytes(relative, bytes)
-    setPicked(null)
-  }
-
-  async function storeNote() {
-    const relative = savePath(folders[0], "slot.txt")
-    await storeBytes(relative, new TextEncoder().encode(note))
-    setNote("")
-  }
-
-  async function load(path) {
-    setLocalError("")
-    const response = await fetch(
-      `/agent/saves/file?game_code=${encodeURIComponent(game.id)}&relative_path=${encodeURIComponent(path)}`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    )
-    if (!response.ok) {
-      setLocalError("Save file not found")
-      return
-    }
-    const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = path.split("/").pop()
-    link.click()
-    URL.revokeObjectURL(url)
-  }
-
-  return (
-    <section className="leap-save">
-      <h2>Cloud save · {game.name}</h2>
-      <p>Stored on this GD account, in {folders.join(", ")}.</p>
-      {files.map((file) => (
-        <p key={file.relative_path}>
-          {file.relative_path}
-          <button type="button" className="secondary" onClick={() => load(file.relative_path)}>
-            Load
-          </button>
-        </p>
-      ))}
-      <label>
-        Slot note
-        <input value={note} onChange={(event) => setNote(event.target.value)} />
-      </label>
-      <button type="button" disabled={busy || !note.trim()} onClick={storeNote}>
-        Save note
-      </button>
-      <label>
-        File
-        <input type="file" onChange={(event) => setPicked(event.target.files?.[0] || null)} />
-      </label>
-      <button type="button" disabled={busy || !picked} onClick={store}>
-        Save file
-      </button>
-      {localError ? <p className="error">{localError}</p> : null}
-    </section>
-  )
+  return caption
 }
 
 function Poster({ item, onLaunch, compact = false, selected = false }) {
   const art = coverArt(item)
+  const caption = posterCaption(item)
   return (
     <button
       type="button"
@@ -762,7 +634,7 @@ function Poster({ item, onLaunch, compact = false, selected = false }) {
         <em>Play</em>
       </span>
       {compact ? null : <strong>{item.name}</strong>}
-      {compact ? null : <small>{item.genre || launcherKey(item) || tileNote(item)}</small>}
+      {compact || !caption ? null : <small>{caption}</small>}
     </button>
   )
 }

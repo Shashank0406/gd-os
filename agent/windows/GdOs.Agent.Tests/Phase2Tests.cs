@@ -26,7 +26,7 @@ public sealed class Phase2Tests
         Assert.Contains("Floor lock", lines);
         Assert.Contains("Wallet ₹50.00", lines);
         Assert.Contains("Membership Monthly", lines);
-        Assert.Contains("Cloud save on this account", lines);
+        Assert.Contains("Saves kept on this account", lines);
         Assert.Equal(600, state.RemainingSeconds);
     }
 
@@ -74,17 +74,29 @@ public sealed class Phase2Tests
         heartbeats.Enqueue(new AgentTick("PC-01", "UNLOCK", ProcessName: "cs2"));
         heartbeats.Enqueue(new AgentTick("PC-01", "LOCK"));
         var cleanup = new CountingCleanup();
+        var saves = new CountingSaves();
         var loop = new AgentLoop(
             new ScriptedHeartbeat(heartbeats),
             new RecordingGuard(),
             new RecordingPlay(),
             "http://127.0.0.1:8000",
             probe: new NamedProbe(),
-            cleanup: cleanup);
+            cleanup: cleanup,
+            saves: saves);
         await loop.TickAsync("aa:bb:cc:dd:ee:11", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", CancellationToken.None);
         await loop.TickAsync("aa:bb:cc:dd:ee:11", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", CancellationToken.None);
         Assert.Equal(1, cleanup.Runs);
+        Assert.Equal(1, saves.Restores);
+        Assert.Equal(1, saves.Backups);
         Assert.False(cleanup.SawGame);
+    }
+
+    [Fact]
+    public void Cs2_userdata_keeps_only_app_730_files()
+    {
+        Assert.True(CloudSavePaths.KeepFile("cs2", @"C:\Program Files (x86)\Steam\userdata", @"1510\730\local\cfg\cs2_video.txt"));
+        Assert.False(CloudSavePaths.KeepFile("cs2", @"C:\Program Files (x86)\Steam\userdata", @"1510\570\remote\save.dat"));
+        Assert.Equal(@"C:\saves\730\cfg\video.txt", CloudSavePaths.LocalFile(@"C:\saves", "0/730/cfg/video.txt"));
     }
 
     private sealed class CountingCleanup : ISessionCleanup
@@ -92,6 +104,14 @@ public sealed class Phase2Tests
         public int Runs { get; private set; }
         public bool SawGame { get; private set; }
         public void Run() => Runs++;
+    }
+
+    private sealed class CountingSaves : ISaveSync
+    {
+        public int Restores { get; private set; }
+        public int Backups { get; private set; }
+        public void Restore(string macAddress, string hardwareUuid) => Restores++;
+        public void Backup(string macAddress, string hardwareUuid) => Backups++;
     }
 
     private sealed class NamedProbe : IGameProbe

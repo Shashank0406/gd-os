@@ -74,7 +74,7 @@ export function hudLines(view) {
     lines.push(`Membership ${view.membership_name}`)
   }
   if (view.save_status === "saved") {
-    lines.push("Cloud save on this account")
+    lines.push("Saves kept on this account")
   }
   return lines
 }

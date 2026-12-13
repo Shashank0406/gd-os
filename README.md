@@ -71,6 +71,7 @@ Working now:
 - Signing in on a paired PC starts that station's session. Signing out ends it
 - A player can create a GD account from the play client on that PC. Sign-in needs that account
 - The café PC client is a fullscreen kiosk: log in or create a GD account, then a top bar for Home / Games / Apps, time to logout, a featured game, CS2 and the other game covers, Steam, All games, Discord, Riot, and Epic on the same cover tiles
+- After sign-in the Windows agent restores that GD account's CS2 folders. Sign-out writes them back to the café server. Another account does not receive them
 - The open PC panel recharges that account. It does not extend the session as a paid hour
 - After a player signs in on a paired PC, the floor opens that station with every recharge offer and cash, UPI, or card
 

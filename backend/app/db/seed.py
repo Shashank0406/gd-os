@@ -25,6 +25,10 @@ from app.schemas.money import rupees, rupees_text
 SEED_ACTOR = "system-seed"
 DEFAULT_INCREMENT_SECONDS = 60
 DEFAULT_MINIMUM_SECONDS = 60
+CS2_SAVE_ROOTS = (
+    r"C:\Program Files (x86)\Steam\userdata;"
+    r"C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\game\csgo\cfg"
+)
 
 STATIONS: tuple[tuple[str, str, DeviceType, bool, bool], ...] = tuple(
     [(f"PC-{index:02d}", f"PC {index:02d}", DeviceType.PC, True, True) for index in range(1, 16)]
@@ -265,8 +269,8 @@ def _seed_play_apps(session: Session) -> int:
         )
         inserted += 1
     cs2 = session.scalar(select(PlayApp).where(PlayApp.code == "cs2"))
-    if cs2 is not None and not (cs2.save_allowlist or "").strip():
-        cs2.save_allowlist = "saves"
+    if cs2 is not None and (cs2.save_allowlist or "").strip() in {"", "saves"}:
+        cs2.save_allowlist = CS2_SAVE_ROOTS
     return inserted
 
 

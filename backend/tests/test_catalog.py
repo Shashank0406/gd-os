@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db.seed import seed
 from app.models.enums import DeviceType, StationStatus
 from app.models.pricing import Package, PriceChangeLog, PricingPlan, PricingSchedule
+from app.models.play_app import PlayApp
 from app.models.station import Station
 from tests.staff_client import staff_client
 
@@ -20,6 +21,9 @@ def test_seed_creates_the_cafe_catalog(db) -> None:
     assert result.memberships_inserted == 1
     assert result.time_products_inserted == 6
     assert result.play_apps_inserted == 13
+    cs2 = db.scalar(select(PlayApp).where(PlayApp.code == "cs2"))
+    assert cs2 is not None
+    assert r"Steam\userdata" in (cs2.save_allowlist or "")
     assert db.scalar(select(func.count()).select_from(Station)) == 21
 
     codes = set(db.scalars(select(Station.code)))

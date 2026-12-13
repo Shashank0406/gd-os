@@ -62,6 +62,7 @@ test("the play view keeps wallet and membership apart from PC time", () => {
   assert.ok(lines.includes("Wallet ₹50.00"))
   assert.ok(lines.includes("Membership Monthly"))
   assert.ok(lines.includes("Paused"))
+  assert.ok(lines.includes("Saves kept on this account"))
   assert.equal(lines.includes("600"), false)
 })
 

@@ -7,6 +7,7 @@ var baseUrl = settings.BaseUrl;
 var (mac, hardware) = MachineIdentity.Resolve(settings.MacAddress, settings.HardwareUuid);
 
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+using var saveHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
 var loop = new AgentLoop(
     new HttpHeartbeatClient(http, baseUrl),
     Guard(),
@@ -14,7 +15,8 @@ var loop = new AgentLoop(
     baseUrl,
     AppLauncher(),
     new WindowsGameProbe(),
-    new HttpSessionCleanup(http, baseUrl));
+    new HttpSessionCleanup(http, baseUrl),
+    new HttpSaveSync(saveHttp, baseUrl));
 if (once)
 {
     try

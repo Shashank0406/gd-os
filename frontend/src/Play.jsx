@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
-import { formatClock, formatRemain, fromApi, headingFor, hudLines, nextTimeWarning, recentTiles, savePath, tileNote, tilesFor, WARNINGS } from "./playCatalog.js"
+import { continueTile, formatClock, formatRemain, fromApi, headingFor, hudLines, nextTimeWarning, recentTiles, savePath, tileNote, tilesFor, WARNINGS } from "./playCatalog.js"
 import { pairFromLocation } from "./playState.js"
 
 const TOKEN_KEY = "gd-os-play-token"
@@ -310,14 +310,15 @@ const NAV = [
 ]
 
 function HomeBoard({ games, apps, recent = [], onLaunch }) {
-  const featured = games[0]
+  const featured = continueTile(games, recent)
+  const label = recent.some((item) => item.id === featured?.id) ? "Continue" : "Play"
   return (
     <div className="leap-home">
       {featured ? (
         <button type="button" className="leap-hero" style={{ "--cover": coverFor(featured) }} onClick={() => onLaunch(featured)} disabled={featured.installed === false}>
           <PosterFace item={featured} hero />
           <span>
-            <small>Play</small>
+            <small>{label}</small>
             <strong>{featured.name}</strong>
           </span>
         </button>

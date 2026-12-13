@@ -93,6 +93,11 @@ export function recentTiles(catalog, codes) {
   return (codes || []).map((code) => byId.get(code)).filter(Boolean)
 }
 
+export function continueTile(games, recent) {
+  const playable = (item) => item && item.installed !== false
+  return (recent || []).find(playable) || (games || []).find(playable) || null
+}
+
 export function tilesFor(nav, catalog, query = "") {
   const items = catalog && catalog.length ? catalog : HOME
   const scoped =

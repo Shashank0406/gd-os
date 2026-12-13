@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.66.0 — Home continues the last launch
+
+- The large button on Home opens the last tile this GD account launched. A missing install is skipped. With no launches yet, it stays the first game.
+
 ## 0.65.0 — Home shows what this account launched
 
 - Each launch is remembered for that GD account. Home lists the latest tiles first. Another account does not see them.

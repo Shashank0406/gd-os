@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { APPS, GAMES, formatClock, fromApi, headingFor, hudLines, nextTimeWarning, recentTiles, savePath, tileNote, tilesFor } from "./playCatalog.js"
+import { APPS, GAMES, continueTile, formatClock, fromApi, headingFor, hudLines, nextTimeWarning, recentTiles, savePath, tileNote, tilesFor } from "./playCatalog.js"
 
 test("home mixes apps and games the way a café client does after boot", () => {
   const home = tilesFor("home")
@@ -84,6 +84,19 @@ test("recent tiles follow the account order and skip unknown codes", () => {
     recentTiles(catalog, ["dota2", "missing", "cs2"]).map((item) => item.id),
     ["dota2", "cs2"],
   )
+})
+
+test("the home button continues the last launch and skips a missing one", () => {
+  const games = fromApi([
+    { code: "valorant", name: "Valorant", group: "games", blurb: "Riot" },
+    { code: "cs2", name: "CS2", group: "games", blurb: "Steam" },
+  ])
+  const recent = fromApi([
+    { code: "obs", name: "OBS", group: "apps", blurb: "Stream", installed: false },
+    { code: "cs2", name: "CS2", group: "games", blurb: "Steam" },
+  ])
+  assert.equal(continueTile(games, recent).id, "cs2")
+  assert.equal(continueTile(games, []).id, "valorant")
 })
 
 test("a cloud save stays inside the game folder", () => {

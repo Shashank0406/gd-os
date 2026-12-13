@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { api } from "./api.js"
 import { continueTile, formatClock, formatRemain, fromApi, hudLines, nextTimeWarning, recentTiles, savePath, tileNote, tilesFor, WARNINGS } from "./playCatalog.js"
@@ -72,6 +72,7 @@ function PairGate({ onPair }) {
 
   return (
     <main className="client-shell leap-shell">
+      <LeapBackdrop />
       <form className="leap-auth" onSubmit={submit}>
         <AuthBrand />
         <h1>This PC is not paired</h1>
@@ -223,6 +224,7 @@ function StationPlay({ pair, kiosk }) {
 
   return (
     <main className="client-shell leap-shell">
+      <LeapBackdrop />
       {!loggedIn ? (
         <ClientLogin station={view?.station_code} onSuccess={onSignedIn} error={error} />
       ) : (
@@ -358,7 +360,8 @@ function HomeBoard({ station, name, remaining, view, games, apps, recent = [], o
           <h2>Apps</h2>
           <div>
             {apps.map((item) => (
-              <button key={item.id} type="button" onClick={() => onLaunch(item)} disabled={item.installed === false}>
+              <button key={item.id} type="button" className={`launcher ${item.id}`} onClick={() => onLaunch(item)} disabled={item.installed === false}>
+                <LauncherIcon id={item.id} />
                 {item.name}
               </button>
             ))}
@@ -400,7 +403,8 @@ function Library({ nav, query, onQuery, tiles, apps, onLaunch }) {
             <h2>Access your own games</h2>
             <div>
               {apps.map((item) => (
-                <button key={item.id} type="button" onClick={() => onLaunch(item)} disabled={item.installed === false}>
+                <button key={item.id} type="button" className={`launcher ${item.id}`} onClick={() => onLaunch(item)} disabled={item.installed === false}>
+                  <LauncherIcon id={item.id} />
                   <strong>{item.name}</strong>
                   <small>{item.blurb}</small>
                 </button>
@@ -548,7 +552,7 @@ function Poster({ item, onLaunch, compact = false }) {
       onClick={() => onLaunch(item)}
       disabled={item.installed === false}
     >
-      <span aria-hidden="true">{item.name.slice(0, 1)}</span>
+      <span aria-hidden="true">{item.group === "apps" ? <LauncherIcon id={item.id} /> : item.name.slice(0, 1)}</span>
       <strong>{item.name}</strong>
       {compact ? null : <small>{item.genre || item.blurb || tileNote(item)}</small>}
     </button>
@@ -563,6 +567,86 @@ function coverFor(item) {
   const hues = ["#1d4ed8", "#7c3aed", "#0f766e", "#b45309", "#be123c", "#0369a1", "#4338ca"]
   const index = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % hues.length
   return hues[index]
+}
+
+function LeapBackdrop() {
+  const canvasRef = useRef(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) {
+      return undefined
+    }
+    const context = canvas.getContext("2d")
+    if (!context) {
+      return undefined
+    }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const blobs = [
+      { x: 0.16, y: 0.2, r: 0.42, color: "78, 146, 255", speed: 0.00032 },
+      { x: 0.84, y: 0.68, r: 0.38, color: "214, 72, 118", speed: 0.00027 },
+      { x: 0.52, y: 0.12, r: 0.3, color: "132, 86, 230", speed: 0.0004 },
+      { x: 0.28, y: 0.82, r: 0.34, color: "36, 176, 164", speed: 0.0003 },
+    ]
+    let frame = 0
+
+    function resize() {
+      const scale = Math.min(window.devicePixelRatio || 1, 1.5)
+      canvas.width = Math.max(1, Math.floor(canvas.clientWidth * scale))
+      canvas.height = Math.max(1, Math.floor(canvas.clientHeight * scale))
+      context.setTransform(scale, 0, 0, scale, 0, 0)
+    }
+
+    function draw(time) {
+      const width = canvas.clientWidth
+      const height = canvas.clientHeight
+      context.fillStyle = "#07080c"
+      context.fillRect(0, 0, width, height)
+      for (const blob of blobs) {
+        const x = (blob.x + Math.sin(time * blob.speed + blob.y * 7) * 0.09) * width
+        const y = (blob.y + Math.cos(time * blob.speed * 1.25 + blob.x * 5) * 0.08) * height
+        const glow = context.createRadialGradient(x, y, 0, x, y, blob.r * Math.max(width, height))
+        glow.addColorStop(0, `rgba(${blob.color}, 0.62)`)
+        glow.addColorStop(1, `rgba(${blob.color}, 0)`)
+        context.fillStyle = glow
+        context.fillRect(0, 0, width, height)
+      }
+      const sweep = ((time / 7000) % 1) * (width + height) - height * 0.2
+      const band = context.createLinearGradient(sweep, 0, sweep + width * 0.28, height)
+      band.addColorStop(0, "rgba(255, 255, 255, 0)")
+      band.addColorStop(0.5, "rgba(255, 255, 255, 0.08)")
+      band.addColorStop(1, "rgba(255, 255, 255, 0)")
+      context.fillStyle = band
+      context.fillRect(0, 0, width, height)
+      if (!reduce) {
+        frame = window.requestAnimationFrame(draw)
+      }
+    }
+
+    resize()
+    draw(0)
+    window.addEventListener("resize", resize)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener("resize", resize)
+    }
+  }, [])
+
+  return <canvas className="leap-backdrop" ref={canvasRef} aria-hidden="true" />
+}
+
+function LauncherIcon({ id }) {
+  const paths = {
+    steam: "M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z",
+    riot: "M13.458.86 0 7.093l3.353 12.761 2.552-.313-.701-8.024.838-.373 1.447 8.202 4.361-.535-.775-8.857.83-.37 1.591 9.025 4.412-.542-.849-9.708.84-.374 1.74 9.87L24 17.318V3.5Zm.316 19.356.222 1.256L24 23.14v-4.18l-10.22 1.256Z",
+    discord: "M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z",
+    epic: "M3.537 0C2.165 0 1.66.506 1.66 1.879V18.44a4.262 4.262 0 00.02.433c.031.3.037.59.316.92.027.033.311.245.311.245.153.075.258.13.43.2l8.335 3.491c.433.199.614.276.928.27h.002c.314.006.495-.071.928-.27l8.335-3.492c.172-.07.277-.124.43-.2 0 0 .284-.211.311-.243.28-.33.285-.621.316-.92a4.261 4.261 0 00.02-.434V1.879c0-1.373-.506-1.88-1.878-1.88zm13.366 3.11h.68c1.138 0 1.688.553 1.688 1.696v1.88h-1.374v-1.8c0-.369-.17-.54-.523-.54h-.235c-.367 0-.537.17-.537.539v5.81c0 .369.17.54.537.54h.262c.353 0 .523-.171.523-.54V8.619h1.373v2.143c0 1.144-.562 1.71-1.7 1.71h-.694c-1.138 0-1.7-.566-1.7-1.71V4.82c0-1.144.562-1.709 1.7-1.709zm-12.186.08h3.114v1.274H6.117v2.603h1.648v1.275H6.117v2.774h1.74v1.275h-3.14zm3.816 0h2.198c1.138 0 1.7.564 1.7 1.708v2.445c0 1.144-.562 1.71-1.7 1.71h-.799v3.338h-1.4zm4.53 0h1.4v9.201h-1.4zm-3.13 1.235v3.392h.575c.354 0 .523-.171.523-.54V4.965c0-.368-.17-.54-.523-.54zm-3.74 10.147a1.708 1.708 0 01.591.108 1.745 1.745 0 01.49.299l-.452.546a1.247 1.247 0 00-.308-.195.91.91 0 00-.363-.068.658.658 0 00-.28.06.703.703 0 00-.224.163.783.783 0 00-.151.243.799.799 0 00-.056.299v.008a.852.852 0 00.056.31.7.7 0 00.157.245.736.736 0 00.238.16.774.774 0 00.303.058.79.79 0 00.445-.116v-.339h-.548v-.565H7.37v1.255a2.019 2.019 0 01-.524.307 1.789 1.789 0 01-.683.123 1.642 1.642 0 01-.602-.107 1.46 1.46 0 01-.478-.3 1.371 1.371 0 01-.318-.455 1.438 1.438 0 01-.115-.58v-.008a1.426 1.426 0 01.113-.57 1.449 1.449 0 01.312-.46 1.418 1.418 0 01.474-.309 1.58 1.58 0 01.598-.111 1.708 1.708 0 01.045 0zm11.963.008a2.006 2.006 0 01.612.094 1.61 1.61 0 01.507.277l-.386.546a1.562 1.562 0 00-.39-.205 1.178 1.178 0 00-.388-.07.347.347 0 00-.208.052.154.154 0 00-.07.127v.008a.158.158 0 00.022.084.198.198 0 00.076.066.831.831 0 00.147.06c.062.02.14.04.236.061a3.389 3.389 0 01.43.122 1.292 1.292 0 01.328.17.678.678 0 01.207.24.739.739 0 01.071.337v.008a.865.865 0 01-.081.382.82.82 0 01-.229.285 1.032 1.032 0 01-.353.18 1.606 1.606 0 01-.46.061 2.16 2.16 0 01-.71-.116 1.718 1.718 0 01-.593-.346l.43-.514c.277.223.578.335.9.335a.457.457 0 00.236-.05.157.157 0 00.082-.142v-.008a.15.15 0 00-.02-.077.204.204 0 00-.073-.066.753.753 0 00-.143-.062 2.45 2.45 0 00-.233-.062 5.036 5.036 0 01-.413-.113 1.26 1.26 0 01-.331-.16.72.72 0 01-.222-.243.73.73 0 01-.082-.36v-.008a.863.863 0 01.074-.359.794.794 0 01.214-.283 1.007 1.007 0 01.34-.185 1.423 1.423 0 01.448-.066 2.006 2.006 0 01.025 0zm-9.358.025h.742l1.183 2.81h-.825l-.203-.499H8.623l-.198.498h-.81zm2.197.02h.814l.663 1.08.663-1.08h.814v2.79h-.766v-1.602l-.711 1.091h-.016l-.707-1.083v1.593h-.754zm3.469 0h2.235v.658h-1.473v.422h1.334v.61h-1.334v.442h1.493v.658h-2.255zm-5.3.897l-.315.793h.624zm-1.145 5.19h8.014l-4.09 1.348z",
+  }
+  return (
+    <svg className="leap-launcher-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={paths[id] || paths.steam} fill="currentColor" />
+    </svg>
+  )
 }
 
 function AuthBrand({ compact = false }) {
@@ -614,25 +698,28 @@ function ClientLogin({ station, onSuccess, error }) {
 
   if (creating) {
     return (
-      <section className="leap-auth">
-        <AuthBrand />
-        <h1>Create account</h1>
-        <p>Create a GD account on this PC.</p>
-        <button className="leap-choice" type="button" onClick={() => switchMode("register")}>
-          Register manually
-        </button>
-        <p className="leap-switch">
-          Already have an account?{" "}
-          <button type="button" onClick={() => switchMode("signin")}>
-            Log in
+      <>
+        <section className="leap-auth">
+          <AuthBrand />
+          <h1>Create account</h1>
+          <p>Create a GD account on this PC.</p>
+          <button className="leap-choice" type="button" onClick={() => switchMode("register")}>
+            Register manually
           </button>
-        </p>
+          <p className="leap-switch">
+            Already have an account?{" "}
+            <button type="button" onClick={() => switchMode("signin")}>
+              Log in
+            </button>
+          </p>
+        </section>
         <p className="client-station">{station || "PC"}</p>
-      </section>
+      </>
     )
   }
 
   return (
+    <>
     <form className="leap-auth" onSubmit={submit}>
       <AuthBrand />
       <h1>{registering ? "Register manually" : "Log in with your GD account"}</h1>
@@ -685,8 +772,9 @@ function ClientLogin({ station, onSuccess, error }) {
           </button>
         </p>
       )}
-      <p className="client-station">{station || "PC"}</p>
     </form>
+    <p className="client-station">{station || "PC"}</p>
+    </>
   )
 }
 

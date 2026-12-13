@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.75.0 — Moving background on the play client
+
+- Login and Home show a moving café background, glass panels, and hover glow on games and launchers.
+
+## 0.74.0 — Launcher icons on the play client
+
+- Home, Games, and Apps show Steam, Discord, Riot, and Epic icons on the launcher cards.
+
 ## 0.73.0 — Café PC client looks like a game home
 
 - The paired PC opens a fullscreen play client. Login and create account sit on a dark centre panel with the station name at the bottom. After login, Home / Games / Apps sit in the top bar, with remaining time and the player name. Home shows the featured game, Play now, recent titles, and the account time. The Windows agent draws that same screen inside its own window.

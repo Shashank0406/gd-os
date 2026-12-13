@@ -40,13 +40,11 @@ public sealed class AgentLoop
     private readonly IAppLauncher _launcher;
     private readonly IGameProbe? _probe;
     private readonly ISessionCleanup? _cleanup;
-    private readonly ISaveSync? _saves;
     private readonly string _baseUrl;
     private bool _playOpened;
     private int _launchSeq;
     private string? _processName;
     private string _lastDesired = "LOCK";
-    private bool? _gameWasRunning;
 
     public AgentLoop(
         IHeartbeatClient client,
@@ -55,8 +53,7 @@ public sealed class AgentLoop
         string baseUrl,
         IAppLauncher? launcher = null,
         IGameProbe? probe = null,
-        ISessionCleanup? cleanup = null,
-        ISaveSync? saves = null)
+        ISessionCleanup? cleanup = null)
     {
         _client = client;
         _guard = guard;
@@ -64,7 +61,6 @@ public sealed class AgentLoop
         _launcher = launcher ?? new ConsoleAppLauncher();
         _probe = probe;
         _cleanup = cleanup;
-        _saves = saves;
         _baseUrl = baseUrl;
     }
 
@@ -75,21 +71,11 @@ public sealed class AgentLoop
             var running = _probe?.IsRunning(_processName);
             var tick = await _client.SendAsync(macAddress, hardwareUuid, cancellationToken, running);
             var desired = RequireKnown(tick.Desired);
-            if (_lastDesired != "UNLOCK" && desired == "UNLOCK")
-            {
-                _saves?.Restore(macAddress, hardwareUuid);
-            }
-            if (desired == "UNLOCK" && _gameWasRunning == true && running == false)
-            {
-                _saves?.Backup(macAddress, hardwareUuid);
-            }
             if (_lastDesired == "UNLOCK" && desired == "LOCK")
             {
-                _saves?.Backup(macAddress, hardwareUuid);
                 _cleanup?.Run();
             }
             _lastDesired = desired;
-            _gameWasRunning = running;
             _processName = tick.ProcessName;
             OpenPlay(macAddress, hardwareUuid);
             // The play client is the lock screen (sign-in). Cover the desktop only when

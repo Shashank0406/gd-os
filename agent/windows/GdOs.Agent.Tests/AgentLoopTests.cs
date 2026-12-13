@@ -169,6 +169,14 @@ public sealed class AgentLoopTests
 
         Assert.Equal("AA:BB:CC:DD:EE:11", mac);
         Assert.Equal("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", hardware);
+        Assert.Equal(
+            "58:11:22:d7:9e:13",
+            MachineIdentity.ChooseMac(
+            [
+                new AdapterMac("00:15:5d:50:55:e8", true, "Ethernet", "vEthernet (WSL)", "Hyper-V Virtual Ethernet Adapter"),
+                new AdapterMac("50:5a:65:f7:1e:2d", false, "Wireless80211", "Wi-Fi", "MediaTek Wi-Fi"),
+                new AdapterMac("58:11:22:d7:9e:13", true, "Ethernet", "Ethernet", "Realtek PCIe GbE Family Controller"),
+            ]));
         if (OperatingSystem.IsWindows())
         {
             var (liveMac, liveHardware) = MachineIdentity.Resolve(null, null);

@@ -161,14 +161,6 @@ Customer token. Body is the paired MAC, hardware id, and `app` from `GET /agent/
 
 No staff token. The active Home / Games / Apps tiles for the PC client.
 
-## POST /agent/saves/pull
-
-No staff token. Body is the paired MAC and hardware id. The station must already have a signed-in GD account. Returns that account's save files and the local folders named on each tile. Another PC cannot pull a different station's player.
-
-## POST /agent/saves/push
-
-No staff token. Body is the paired MAC, hardware id, and `files` with `game_code`, `relative_path`, and `content_base64`. The files stay on the signed-in GD account. A path that leaves the tile folders is refused.
-
 ## POST /reservations
 
 Requires `sessions.operate`. Holds a billable station for a guest or customer. `starts_at` is an ISO time. `duration_seconds` is from 1800 to 43200. Overlapping holds on the same station return 409. The cashier workstation is rejected.

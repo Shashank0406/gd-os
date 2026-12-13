@@ -18,20 +18,56 @@ public static class MachineIdentity
         {
             throw new InvalidOperationException("This Mac run needs GD_OS_AGENT_MAC and GD_OS_AGENT_HARDWARE.");
         }
-        foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+        var chosen = ChooseMac(NetworkInterface.GetAllNetworkInterfaces().Select(nic =>
         {
-            if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
-            {
-                continue;
-            }
             var bytes = nic.GetPhysicalAddress().GetAddressBytes();
-            if (bytes.Length != 6)
-            {
-                continue;
-            }
-            return string.Join(":", bytes.Select(part => part.ToString("x2")));
+            var mac = bytes.Length == 6 ? string.Join(":", bytes.Select(part => part.ToString("x2"))) : "";
+            return new AdapterMac(
+                mac,
+                nic.OperationalStatus == OperationalStatus.Up,
+                nic.NetworkInterfaceType.ToString(),
+                nic.Name,
+                nic.Description);
+        }));
+        if (string.IsNullOrWhiteSpace(chosen))
+        {
+            throw new InvalidOperationException("No network adapter was found.");
         }
-        throw new InvalidOperationException("No network adapter was found.");
+        return chosen;
+    }
+
+    public static string? ChooseMac(IEnumerable<AdapterMac> adapters)
+    {
+        var physical = adapters
+            .Where(adapter => adapter.Up && adapter.Mac.Length == 17 && IsPhysical(adapter))
+            .ToArray();
+        return physical.FirstOrDefault(adapter => adapter.Kind == "Ethernet").Mac
+            ?? physical.FirstOrDefault(adapter => adapter.Kind is "Wireless80211" or "Wireless").Mac
+            ?? physical.Select(adapter => adapter.Mac).FirstOrDefault();
+    }
+
+    private static bool IsPhysical(AdapterMac adapter)
+    {
+        if (adapter.Kind is "Loopback" or "Tunnel" or "Ppp")
+        {
+            return false;
+        }
+        var text = $"{adapter.Name} {adapter.Description}";
+        string[] virtualMarks =
+        [
+            "hyper-v",
+            "vethernet",
+            "wsl",
+            "virtual",
+            "vmware",
+            "virtualbox",
+            "tap-windows",
+            "vpn",
+            "bluetooth",
+            "docker",
+            "pseudo",
+        ];
+        return !virtualMarks.Any(mark => text.Contains(mark, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string ReadHardware()
@@ -52,3 +88,5 @@ public static class MachineIdentity
         throw new InvalidOperationException("The hardware id was not found.");
     }
 }
+
+public readonly record struct AdapterMac(string Mac, bool Up, string Kind, string Name, string Description);

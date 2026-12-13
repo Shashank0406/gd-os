@@ -21,7 +21,13 @@ public sealed class HttpHeartbeatClient : IHeartbeatClient
     {
         var body = new HeartbeatRequest(macAddress, hardwareUuid, gameRunning);
         using var response = await _http.PostAsJsonAsync($"{_baseUrl}/agent/heartbeat", body, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            var text = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(text)
+                ? $"Heartbeat failed {(int)response.StatusCode}."
+                : text);
+        }
         var parsed = await response.Content.ReadFromJsonAsync<HeartbeatResponse>(cancellationToken);
         if (parsed is null || string.IsNullOrWhiteSpace(parsed.station_code) || string.IsNullOrWhiteSpace(parsed.desired))
         {

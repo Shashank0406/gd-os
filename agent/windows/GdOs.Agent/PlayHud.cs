@@ -35,7 +35,7 @@ public static class PlayHud
         }
         if (state.SaveStatus == "saved")
         {
-            lines.Add("Saves kept on this account");
+            lines.Add("Cloud save on this account");
         }
         return lines;
     }

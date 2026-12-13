@@ -9,7 +9,6 @@ from app.api.deps import get_current_customer
 from app.db.session import get_db
 from app.models.customer import Customer
 from app.services.agent import AgentError, heartbeat, identify_station, list_play_apps, play_view
-from app.services.cloud_saves import SaveError
 from app.services.sessions import SessionError, launch_app, player_login, player_logout
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -223,80 +222,6 @@ class SaveOut(BaseModel):
     game_code: str
     relative_path: str
     byte_size: int
-
-
-class SaveRootOut(BaseModel):
-    game_code: str
-    local_path: str
-
-
-class SaveFileOut(BaseModel):
-    game_code: str
-    relative_path: str
-    content_base64: str
-
-
-class SavePullOut(BaseModel):
-    roots: list[SaveRootOut]
-    files: list[SaveFileOut]
-
-
-class SavePushIn(HeartbeatIn):
-    files: list[SaveIn]
-
-
-@router.post("/saves/pull", response_model=SavePullOut)
-def agent_pull_saves(body: HeartbeatIn, db: Session = Depends(get_db)) -> SavePullOut:
-    from app.services.cloud_saves import local_roots, pull_bundle, station_customer
-
-    try:
-        customer = station_customer(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
-    except AgentError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    except SaveError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    packed = pull_bundle(db, customer)
-    return SavePullOut(
-        roots=[SaveRootOut(game_code=code, local_path=path) for code, path in local_roots(db)],
-        files=[
-            SaveFileOut(
-                game_code=row.game_code,
-                relative_path=row.relative_path,
-                content_base64=base64.b64encode(content).decode("ascii"),
-            )
-            for row, content in packed
-        ],
-    )
-
-
-@router.post("/saves/push", response_model=list[SaveOut])
-def agent_push_saves(body: SavePushIn, db: Session = Depends(get_db)) -> list[SaveOut]:
-    from app.services.cloud_saves import put_save, station_customer
-
-    try:
-        customer = station_customer(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
-    except AgentError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    except SaveError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    saved: list[SaveOut] = []
-    for item in body.files:
-        try:
-            content = base64.b64decode(item.content_base64, validate=True)
-        except Exception as exc:
-            raise HTTPException(status_code=422, detail="Save content is not valid") from exc
-        try:
-            row = put_save(
-                db,
-                customer=customer,
-                game_code=item.game_code,
-                relative_path=item.relative_path,
-                content=content,
-            )
-        except SaveError as exc:
-            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-        saved.append(SaveOut(game_code=row.game_code, relative_path=row.relative_path, byte_size=row.byte_size))
-    return saved
 
 
 @router.get("/saves", response_model=list[SaveOut])

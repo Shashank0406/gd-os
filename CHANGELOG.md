@@ -1,11 +1,5 @@
 # Changelog
 
-## 0.78.0 — CS2 saves follow the GD account
-
-- After a player signs in, the Windows agent restores that account's CS2 folders onto the PC. Sign-out, time end, and the game closing write those folders back to the café server.
-- The play home no longer asks the player to pick a save file. Home shows that saves are kept on this account.
-- CS2 uses the Steam userdata folder and the CS2 cfg folder. Another account does not receive those files.
-
 ## 0.77.0 — Game tiles show cover art
 
 - Home and Games show the CS2, Valorant, GTA, and Dota 2 covers. The featured game uses that game's wide art. Cloud save stays under the library so the tiles stay on screen.

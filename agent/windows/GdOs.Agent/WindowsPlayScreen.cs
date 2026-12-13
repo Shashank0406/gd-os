@@ -22,7 +22,22 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             throw new InvalidOperationException("The play link is missing this PC's identity.");
         }
         _opened = true;
-        var thread = new Thread(() => PlayWindow.Run(pc))
+        var thread = new Thread(() =>
+        {
+            if (PlayHost.CanOpen())
+            {
+                try
+                {
+                    PlayHost.Run(url);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine(ex.Message);
+                }
+            }
+            PlayWindow.Run(pc);
+        })
         {
             IsBackground = true,
             Name = "gdos-play-client",

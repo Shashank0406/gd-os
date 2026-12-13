@@ -169,7 +169,16 @@ public sealed class AgentLoopTests
 
         Assert.Equal("AA:BB:CC:DD:EE:11", mac);
         Assert.Equal("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", hardware);
-        Assert.Throws<InvalidOperationException>(() => MachineIdentity.Resolve(null, null));
+        if (OperatingSystem.IsWindows())
+        {
+            var (liveMac, liveHardware) = MachineIdentity.Resolve(null, null);
+            Assert.False(string.IsNullOrWhiteSpace(liveMac));
+            Assert.False(string.IsNullOrWhiteSpace(liveHardware));
+        }
+        else
+        {
+            Assert.Throws<InvalidOperationException>(() => MachineIdentity.Resolve(null, null));
+        }
     }
 
     [Fact]

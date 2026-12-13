@@ -70,6 +70,7 @@ Working now:
 - A play-home pick is sent on the next heartbeat so the Windows agent can start Steam, Discord, Riot, or a game
 - Signing in on a paired PC starts that station's session. Signing out ends it
 - A player can create a GD account from the play client on that PC. Sign-in needs that account
+- The café PC client is a fullscreen game home: log in or create a GD account, then Home / Games / Apps with remaining time
 - The open PC panel recharges that account. It does not extend the session as a paid hour
 - After a player signs in on a paired PC, the floor opens that station with every recharge offer and cash, UPI, or card
 

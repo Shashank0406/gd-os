@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.73.0 — Café PC client looks like a game home
+
+- The paired PC opens a fullscreen play client. Login and create account sit on a dark centre panel with the station name at the bottom. After login, Home / Games / Apps sit in the top bar, with remaining time and the player name. Home shows the featured game, Play now, recent titles, and the account time. The Windows agent draws that same screen inside its own window.
+
 ## 0.72.0 — Play needs a GD account
 
 - A player signs in with a GD account. If they do not have one, they create it on the PC. The desk does not open a walk-in or temporary account. The floor searches only accounts that can sign in.

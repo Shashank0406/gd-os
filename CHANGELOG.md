@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.72.0 — Play needs a GD account
+
+- A player signs in with a GD account. If they do not have one, they create it on the PC. The desk does not open a walk-in or temporary account. The floor searches only accounts that can sign in.
+
 ## 0.71.0 — Recharge as soon as the player signs in
 
 - When a player signs in on a paired PC, the floor opens that station. Add time lists every recharge offer. Cash, UPI, and card sit on that panel so the cashier can take the recharge immediately.

@@ -407,12 +407,9 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
 }
 
 function StartPanel({ token, station, pricing, timeProducts = [], utilisation, onStarted, onUnauthorized, onNotice }) {
-  const [who, setWho] = useState("customer")
-  const [guestLabel, setGuestLabel] = useState("")
   const [lookup, setLookup] = useState("")
   const [matches, setMatches] = useState([])
   const [customer, setCustomer] = useState(null)
-  const [walkInName, setWalkInName] = useState("")
   const [mode, setMode] = useState(station.device_type === "PC" ? "ACCOUNT_TIME" : "PACKAGE_NOW")
   const [productCode, setProductCode] = useState("")
   const [packageCode, setPackageCode] = useState("")
@@ -443,11 +440,9 @@ function StartPanel({ token, station, pricing, timeProducts = [], utilisation, o
         : "0.00"
 
   useEffect(() => {
-    setGuestLabel("")
     setLookup("")
     setMatches([])
     setCustomer(null)
-    setWalkInName("")
     setMode(station.device_type === "PC" ? "ACCOUNT_TIME" : "PACKAGE_NOW")
     setProductCode((timeProducts[0] && timeProducts[0].code) || "")
     setPackageCode(packages[0]?.code || "")
@@ -465,7 +460,7 @@ function StartPanel({ token, station, pricing, timeProducts = [], utilisation, o
         setCustomer(found[0])
       }
       if (found.length === 0) {
-        setError("No account for that search. Add a walk-in below.")
+        setError("No GD account for that search. They need to create one on the PC.")
       }
     } catch (err) {
       if (err.status === 401) {
@@ -473,27 +468,6 @@ function StartPanel({ token, station, pricing, timeProducts = [], utilisation, o
         return
       }
       setError(err.message)
-    }
-  }
-
-  async function createWalkIn() {
-    setBusy(true)
-    setError("")
-    try {
-      const created = await api("/customers", {
-        method: "POST",
-        token,
-        body: { display_name: walkInName, mobile: lookup },
-      })
-      setCustomer(created)
-    } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-      } else {
-        setError(err.message)
-      }
-    } finally {
-      setBusy(false)
     }
   }
 
@@ -611,17 +585,7 @@ function StartPanel({ token, station, pricing, timeProducts = [], utilisation, o
           </button>
         </>
       ) : null}
-      {!customer ? (
-        <>
-          <label>
-            Walk-in name
-            <input value={walkInName} onChange={(event) => setWalkInName(event.target.value)} />
-          </label>
-          <button className="secondary" type="button" onClick={createWalkIn} disabled={busy || !walkInName || lookup.replace(/\D/g, "").length < 10}>
-            Save GD account
-          </button>
-        </>
-      ) : null}
+      {!customer ? <p>They need a GD account. Create it on the PC, then find it here.</p> : null}
       {packages.length > 0 ? (
         <label>
           Package
@@ -746,7 +710,6 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], o
   const [method, setMethod] = useState("CASH")
   const [moveTo, setMoveTo] = useState("")
   const [note, setNote] = useState("")
-  const [playerName, setPlayerName] = useState(session.guest_label || "")
   const [lookup, setLookup] = useState("")
   const [matches, setMatches] = useState([])
   const [customer, setCustomer] = useState(null)
@@ -825,11 +788,10 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], o
   }
 
   useEffect(() => {
-    setPlayerName(session.guest_label || "")
     setLookup("")
     setMatches([])
     setCustomer(null)
-  }, [session.id, session.guest_label])
+  }, [session.id])
 
   async function findCustomer() {
     setError("")
@@ -842,7 +804,7 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], o
         setCustomer(found[0])
       }
       if (found.length === 0) {
-        setError("No account for that search.")
+        setError("No GD account for that search. They need to create one on the PC.")
       }
     } catch (err) {
       if (err.status === 401) {
@@ -850,28 +812,6 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], o
         return
       }
       setError(err.message)
-    }
-  }
-
-  async function saveGuestName() {
-    setBusy(true)
-    setError("")
-    try {
-      const updated = await api(`/sessions/${session.id}/player`, {
-        method: "POST",
-        token,
-        body: { guest_label: playerName },
-      })
-      onNotice(`Player on ${session.station_code} is ${updated.holder_name}.`)
-      await onChanged()
-    } catch (err) {
-      if (err.status === 401) {
-        onUnauthorized()
-      } else {
-        setError(err.message)
-      }
-    } finally {
-      setBusy(false)
     }
   }
 
@@ -1117,13 +1057,6 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], o
           </select>
         </label>
       ) : null}
-      <label>
-        Player name
-        <input value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={80} />
-      </label>
-      <button className="secondary" type="button" onClick={saveGuestName} disabled={busy || !playerName.trim()}>
-        Save name
-      </button>
       <label>
         Mobile, name, or username
         <input value={lookup} onChange={(event) => setLookup(event.target.value)} />

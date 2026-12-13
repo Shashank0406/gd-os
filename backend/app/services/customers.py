@@ -1,4 +1,4 @@
-"""Customer registration, walk-ins, and username login."""
+"""Customer registration and username login. Play needs a GD account."""
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -56,30 +56,12 @@ def register_customer(
     )
 
 
-def register_walk_in(
-    session: Session,
-    *,
-    display_name: str,
-    mobile: str,
-    actor: User,
-    username: str | None = None,
-    password: str | None = None,
-) -> Customer:
-    normalized_username = None
-    if username:
-        normalized_username = normalize_username(username)
-    if password and not normalized_username:
-        raise CustomerError(422, "A username is required when a password is set")
-    if password and len(password) < 8:
-        raise CustomerError(422, "Password must be at least 8 characters")
-    return _insert_customer(
-        session,
-        username=normalized_username,
-        password=password,
-        display_name=display_name,
-        mobile=normalize_mobile(mobile),
-        actor=actor,
-    )
+def can_sign_in(customer: Customer) -> bool:
+    return bool(customer.username and customer.password_hash)
+
+
+def refuse_walk_in() -> None:
+    raise CustomerError(422, "Create a GD account with a username and password")
 
 
 def find_by_mobile(session: Session, mobile: str) -> Customer | None:
@@ -96,13 +78,17 @@ def search_customers(session: Session, query: str) -> list[Customer]:
             match = find_by_mobile(session, needle)
         except CustomerError:
             return []
-        return [] if match is None else [match]
+        if match is None or not can_sign_in(match):
+            return []
+        return [match]
     pattern = f"%{needle}%"
     return list(
         session.scalars(
             select(Customer)
             .where(
                 Customer.is_active.is_(True),
+                Customer.username.is_not(None),
+                Customer.password_hash.is_not(None),
                 or_(Customer.display_name.ilike(pattern), Customer.username.ilike(pattern)),
             )
             .order_by(Customer.display_name)

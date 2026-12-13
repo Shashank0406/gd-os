@@ -39,7 +39,7 @@ Public on the café LAN. Body: `username`, `password`, `display_name`, `mobile`.
 
 ## POST /customers/login
 
-Username and password. A walk-in with no password cannot sign in. Unknown users and wrong passwords return the same `401`.
+Username and password for a GD account. Play needs that account. An account with no username or password cannot sign in. Unknown users and wrong passwords return the same `401`. If the player has no account, they create one with `POST /customers/register`.
 
 ## GET /customers/me
 
@@ -47,11 +47,11 @@ Requires a customer token. A staff token is rejected.
 
 ## POST /customers
 
-Requires `customers.write`. A cashier registers a walk-in with `display_name` and `mobile`. Username and password are optional.
+Requires `customers.write`. Walk-in and temporary accounts are refused. A player creates a GD account with `POST /customers/register`.
 
 ## GET /customers/search
 
-Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that account. Any other query matches display name or username, up to eight active customers. No match is an empty list, not 404. Each row includes an active membership name and member PC, PS5, and sim rates when one is in force. The end date is the last queued day when the cashier has already renewed. Each row includes the wallet balance.
+Requires `customers.read`. Query `q` or `mobile`. A 10-digit Indian mobile (including `+91`) returns that GD account when it can sign in. Any other query matches display name or username, up to eight active accounts that have a username and password. No match is an empty list, not 404. Each row includes an active membership name and member PC, PS5, and sim rates when one is in force. The end date is the last queued day when the cashier has already renewed. Each row includes the wallet balance.
 
 ## GET /memberships
 

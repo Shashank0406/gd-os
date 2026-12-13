@@ -710,9 +710,13 @@ def _sim_happy_hour(db: Session, package: Package, now: datetime) -> Package:
 
 
 def _customer(db: Session, customer_id: str) -> Customer:
+    from app.services.customers import can_sign_in
+
     customer = db.get(Customer, customer_id)
     if customer is None or not customer.is_active:
         raise SessionError(404, "Customer not found")
+    if not can_sign_in(customer):
+        raise SessionError(422, "This account cannot sign in. Create a GD account.")
     return customer
 
 

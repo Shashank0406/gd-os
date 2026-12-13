@@ -12,7 +12,7 @@ from app.models.customer import Customer
 from app.models.enums import PaymentMethod
 from app.models.identity import User
 from app.services.access import record_audit
-from app.services.customers import CustomerError, find_for_login, register_customer, register_walk_in, search_customers
+from app.services.customers import CustomerError, find_for_login, refuse_walk_in, register_customer, search_customers
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -192,24 +192,17 @@ def top_up_wallet(
     return _out(db, customer)
 
 
-@router.post("", response_model=CustomerOut, status_code=201)
+@router.post("", response_model=CustomerOut)
 def create_walk_in(
     body: WalkInIn,
     db: Session = Depends(get_db),
     actor: User = Depends(require_permission("customers.write")),
 ) -> CustomerOut:
     try:
-        customer = register_walk_in(
-            db,
-            display_name=body.display_name,
-            mobile=body.mobile,
-            username=body.username,
-            password=body.password,
-            actor=actor,
-        )
+        refuse_walk_in()
     except CustomerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    return _out(db, customer)
+    raise HTTPException(status_code=422, detail="Create a GD account with a username and password")
 
 
 def _client(request: Request) -> str:

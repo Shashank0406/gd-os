@@ -22,7 +22,7 @@ Working now:
 - Seed data for the 15 PCs, 3 PS5s, 2 simulators, and the cashier workstation
 - Prices stored in rupees (`200.00` PC/PS5) and read back from the database
 - Staff login with Argon2id passwords, roles, and an audit log
-- Customer registration and username login, plus cashier walk-in registration
+- Customer registration and username login. Play needs a GD account. The desk does not create a walk-in or temporary account
 - Session start, extension, and end, with rupee charges calculated on the server
 - Cashier screen for the floor, session start, extension, and payment at the end
 - PC pairing and a heartbeat that returns lock or unlock from the server
@@ -55,7 +55,7 @@ Working now:
 - The floor shows occupancy and can filter to in session, free, or attention
 - The session panel due amount steps with the clock, and End and take is ready immediately
 - The play screen updates time left and due from the same session clock
-- A cashier can rename a walk-in or assign a customer on an open session
+- A cashier can assign a GD account on an open session. A player with no account creates one on the PC
 - A unique Find on floor match selects that station
 - A paused floor tile uses a distinct stripe from a running or overtime session
 - The floor chimes once when a prepaid session goes into overtime
@@ -69,7 +69,7 @@ Working now:
 - PC play uses prepaid GD account time. Cashier recharge or walk-up login. Countdown starts after sign-in when time remains. Play is a GD client home; heartbeat UNLOCK only while the clock is running
 - A play-home pick is sent on the next heartbeat so the Windows agent can start Steam, Discord, Riot, or a game
 - Signing in on a paired PC starts that station's session. Signing out ends it
-- A player can create a GD account from the play client on that PC
+- A player can create a GD account from the play client on that PC. Sign-in needs that account
 - The open PC panel recharges that account. It does not extend the session as a paid hour
 - After a player signs in on a paired PC, the floor opens that station with every recharge offer and cash, UPI, or card
 

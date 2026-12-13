@@ -70,21 +70,35 @@ def test_duplicate_mobile_is_rejected(db) -> None:
     assert duplicate.status_code == 409
 
 
-def test_cashier_registers_walk_in_and_searches_by_mobile(db) -> None:
+def test_walk_in_accounts_are_refused(db) -> None:
     seed(db)
+    leftover = Customer(
+        username=None,
+        display_name="Walk In",
+        mobile="9123456789",
+        password_hash=None,
+        is_active=True,
+    )
+    db.add(leftover)
+    db.commit()
     with staff_client(db, "CASHIER", "desk-customers") as client:
         created = client.post("/customers", json={"display_name": "Walk In", "mobile": "9123456789"})
-        assert created.status_code == 201
-        assert created.json()["has_password"] is False
-        assert created.json()["username"] is None
         found = client.get("/customers/search", params={"mobile": "09123456789"})
         missing = client.get("/customers/search", params={"mobile": "9000000000"})
         by_name = client.get("/customers/search", params={"q": "Walk"})
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-03", "billing_mode": "ACCOUNT_TIME", "customer_id": str(leftover.id)},
+        )
+    assert created.status_code == 422
+    assert created.json()["detail"] == "Create a GD account with a username and password"
     assert found.status_code == 200
-    assert found.json()[0]["display_name"] == "Walk In"
+    assert found.json() == []
     assert missing.status_code == 200
     assert missing.json() == []
-    assert by_name.json()[0]["display_name"] == "Walk In"
+    assert by_name.json() == []
+    assert started.status_code == 422
+    assert started.json()["detail"] == "This account cannot sign in. Create a GD account."
 
     def override_db():
         yield db
@@ -102,17 +116,31 @@ def test_cashier_registers_walk_in_and_searches_by_mobile(db) -> None:
 
 def test_cashier_finds_a_customer_by_name_or_username(db) -> None:
     seed(db)
-    with staff_client(db, "CASHIER", "desk-lookup") as client:
-        created = client.post(
-            "/customers",
-            json={"display_name": "Anita Sharma", "mobile": "9123456790", "username": "anita.s"},
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        created = TestClient(app).post(
+            "/customers/register",
+            json={
+                "username": "anita.s",
+                "password": "player-pass-1",
+                "display_name": "Anita Sharma",
+                "mobile": "9123456790",
+            },
         )
-        assert created.status_code == 201, created.text
+    finally:
+        app.dependency_overrides.clear()
+    assert created.status_code == 201, created.text
+    with staff_client(db, "CASHIER", "desk-lookup") as client:
         named = client.get("/customers/search", params={"q": "Anita"})
         user = client.get("/customers/search", params={"q": "anita.s"})
+        mobile = client.get("/customers/search", params={"mobile": "9123456790"})
         none = client.get("/customers/search", params={"q": "zz"})
     assert [row["username"] for row in named.json()] == ["anita.s"]
     assert user.json()[0]["display_name"] == "Anita Sharma"
+    assert mobile.json()[0]["username"] == "anita.s"
     assert none.json() == []
 
 

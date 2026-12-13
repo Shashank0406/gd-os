@@ -569,6 +569,7 @@ function ClientLogin({ station, onSuccess, error }) {
       <BrandMark />
       <p className="client-product">Gamers District</p>
       <h1>{registering ? "Create your GD account" : "Sign in with your GD account"}</h1>
+      {registering ? null : <p>No account yet? Create one with GD.</p>}
       {registering ? (
         <>
           <label>

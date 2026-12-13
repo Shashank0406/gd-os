@@ -27,6 +27,7 @@ export function fromApi(rows) {
     publisher: row.publisher || "",
     cover: row.cover_ref || "",
     accountMode: row.account_mode || "own",
+    launchUri: row.launch_uri || "",
     installed: row.installed !== false,
     saveFolders: String(row.save_allowlist || "")
       .split(";")
@@ -93,9 +94,19 @@ export function recentTiles(catalog, codes) {
   return (codes || []).map((code) => byId.get(code)).filter(Boolean)
 }
 
+export function isTitle(item) {
+  if (!item || item.group !== "games" || item.installed === false) {
+    return false
+  }
+  const uri = String(item.launchUri || "").toLowerCase()
+  if (uri.startsWith("steam://open/") || item.id === "games") {
+    return false
+  }
+  return true
+}
+
 export function continueTile(games, recent) {
-  const playable = (item) => item && item.installed !== false
-  return (recent || []).find(playable) || (games || []).find(playable) || null
+  return (recent || []).find(isTitle) || (games || []).find(isTitle) || null
 }
 
 export function tilesFor(nav, catalog, query = "") {

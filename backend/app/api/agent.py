@@ -106,6 +106,7 @@ class PlayAppOut(BaseModel):
     working_directory: str | None = None
     process_name: str | None = None
     launch_kind: str = "protocol"
+    launch_uri: str = ""
     account_mode: str = "own"
     installed: bool = True
     save_allowlist: str | None = None
@@ -128,6 +129,7 @@ def agent_apps(db: Session = Depends(get_db)) -> list[PlayAppOut]:
             working_directory=item.working_directory,
             process_name=item.process_name,
             launch_kind=item.launch_kind or "protocol",
+            launch_uri=item.launch_uri or "",
             account_mode=item.account_mode or "own",
             installed=(item.launch_kind or "protocol") != "executable" or bool(item.executable_path),
             save_allowlist=item.save_allowlist,

@@ -99,6 +99,21 @@ test("the home button continues the last launch and skips a missing one", () => 
   assert.equal(continueTile(games, []).id, "valorant")
 })
 
+test("the home button stays on a game when the library was opened last", () => {
+  const games = fromApi([
+    { code: "valorant", name: "Valorant", group: "games", blurb: "Riot", launch_uri: "riotclient://" },
+    { code: "cs2", name: "CS2", group: "games", blurb: "Steam", launch_uri: "steam://rungameid/730" },
+    { code: "games", name: "All games", group: "games", blurb: "Steam library", launch_uri: "steam://open/games" },
+  ])
+  const recent = [
+    games.find((item) => item.id === "games"),
+    { id: "steam", name: "Steam", group: "apps", blurb: "Library", launchUri: "steam://open/games" },
+    games.find((item) => item.id === "cs2"),
+  ]
+  assert.equal(continueTile(games, recent).id, "cs2")
+  assert.equal(continueTile(games, [recent[0]]).id, "valorant")
+})
+
 test("a cloud save stays inside the game folder", () => {
   assert.equal(savePath("saves", "slot.txt"), "saves/slot.txt")
   assert.equal(savePath("saves", "../slot.txt"), "saves/slot.txt")

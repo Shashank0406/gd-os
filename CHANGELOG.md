@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.67.0 — Continue stays on a game
+
+- The large Home button uses the last game this account launched. Opening Steam or the All games library does not take that button. Those tiles still appear under Recently.
+
 ## 0.66.0 — Home continues the last launch
 
 - The large button on Home opens the last tile this GD account launched. A missing install is skipped. With no launches yet, it stays the first game.

@@ -110,21 +110,96 @@ export function continueTile(games, recent) {
 }
 
 const COVER_ART = {
-  valorant: { from: "#ff4655", to: "#12080c", ink: "#fff", mark: "VAL" },
-  cs2: { from: "#f0a43a", to: "#1a2230", ink: "#1a1408", mark: "CS2" },
-  dota2: { from: "#c23b2e", to: "#14080a", ink: "#fff", mark: "DOTA" },
-  gta: { from: "#4c9a4a", to: "#0e160e", ink: "#fff", mark: "GTA" },
-  games: { from: "#66c0f4", to: "#1b2838", ink: "#102033", mark: "STEAM" },
-  steam: { from: "#1b2838", to: "#66c0f4", ink: "#fff", mark: "STEAM" },
-  discord: { from: "#5865f2", to: "#1b1e3a", ink: "#fff", mark: "DC" },
-  riot: { from: "#ff4655", to: "#1a0d10", ink: "#fff", mark: "RIOT" },
-  epic: { from: "#2f2f2f", to: "#111", ink: "#fff", mark: "EPIC" },
+  valorant: {
+    from: "#ff4655",
+    to: "#12080c",
+    ink: "#fff",
+    mark: "VAL",
+    image: "/covers/valorant.png",
+    hero: "/covers/valorant.png",
+  },
+  cs2: {
+    from: "#f0a43a",
+    to: "#1a2230",
+    ink: "#1a1408",
+    mark: "CS2",
+    image: "/covers/cs2.jpg",
+    hero: "/covers/cs2-hero.jpg",
+    logo: "/covers/cs2-logo.png",
+  },
+  dota2: {
+    from: "#c23b2e",
+    to: "#14080a",
+    ink: "#fff",
+    mark: "DOTA",
+    image: "/covers/dota2.jpg",
+    hero: "/covers/dota2-hero.jpg",
+    logo: "/covers/dota2-logo.png",
+  },
+  gta: {
+    from: "#4c9a4a",
+    to: "#0e160e",
+    ink: "#fff",
+    mark: "GTA",
+    image: "/covers/gta.jpg",
+    hero: "/covers/gta-hero.jpg",
+    logo: "/covers/gta-logo.png",
+  },
+  games: {
+    from: "#66c0f4",
+    to: "#1b2838",
+    ink: "#102033",
+    mark: "STEAM",
+    image: "/covers/games.jpg",
+    hero: "/covers/games.jpg",
+  },
+  steam: {
+    from: "#1b2838",
+    to: "#66c0f4",
+    ink: "#fff",
+    mark: "STEAM",
+    image: "/covers/steam.jpg",
+    hero: "/covers/steam.jpg",
+  },
+  discord: {
+    from: "#5865f2",
+    to: "#1b1e3a",
+    ink: "#fff",
+    mark: "DC",
+    image: "/covers/discord.jpg",
+    hero: "/covers/discord.jpg",
+  },
+  riot: {
+    from: "#ff4655",
+    to: "#1a0d10",
+    ink: "#fff",
+    mark: "RIOT",
+    image: "/covers/riot.jpg",
+    hero: "/covers/riot.jpg",
+  },
+  epic: {
+    from: "#2f2f2f",
+    to: "#111",
+    ink: "#fff",
+    mark: "EPIC",
+    image: "/covers/epic.jpg",
+    hero: "/covers/epic.jpg",
+  },
+}
+
+function coverUrl(value) {
+  const cover = String(value || "").trim()
+  if (cover.startsWith("/") || /^https?:\/\//i.test(cover)) {
+    return cover
+  }
+  return ""
 }
 
 export function coverArt(item) {
   const known = COVER_ART[item?.id]
+  const custom = coverUrl(item?.cover)
   if (known) {
-    return known
+    return custom ? { ...known, image: custom, hero: custom } : known
   }
   if (typeof item?.cover === "string" && /^#[0-9a-fA-F]{6}$/.test(item.cover)) {
     return { from: item.cover, to: "#10131a", ink: "#fff", mark: (item.name || "GD").slice(0, 3).toUpperCase() }
@@ -132,7 +207,14 @@ export function coverArt(item) {
   const hues = ["#1d4ed8", "#7c3aed", "#0f766e", "#b45309", "#be123c", "#0369a1", "#4338ca"]
   const id = item?.id || "gd"
   const from = hues[[...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % hues.length]
-  return { from, to: "#10131a", ink: "#fff", mark: (item?.name || "GD").slice(0, 3).toUpperCase() }
+  return {
+    from,
+    to: "#10131a",
+    ink: "#fff",
+    mark: (item?.name || "GD").slice(0, 3).toUpperCase(),
+    image: custom || undefined,
+    hero: custom || undefined,
+  }
 }
 
 export function launcherKey(item) {

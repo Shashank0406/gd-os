@@ -343,6 +343,15 @@ function StationPlay({ pair, kiosk }) {
               setNav("games")
               setQuery("")
             }}
+            save={
+              view?.launched_app ? (
+                <CloudSave
+                  token={token}
+                  game={catalog.find((item) => item.id === view.launched_app)}
+                  onChanged={reload}
+                />
+              ) : null
+            }
           />
         ) : null}
         {canPlay && nav !== "home" ? (
@@ -354,16 +363,18 @@ function StationPlay({ pair, kiosk }) {
             launchers={apps}
             recent={recent}
             onLaunch={launch}
+            save={
+              view?.launched_app ? (
+                <CloudSave
+                  token={token}
+                  game={catalog.find((item) => item.id === view.launched_app)}
+                  onChanged={reload}
+                />
+              ) : null
+            }
           />
         ) : null}
         {view?.launched_app ? <p className="leap-starting">Starting {view.launched_app}</p> : null}
-        {canPlay && view?.launched_app ? (
-          <CloudSave
-            token={token}
-            game={catalog.find((item) => item.id === view.launched_app)}
-            onChanged={reload}
-          />
-        ) : null}
         {error ? <p className="error leap-error">{error}</p> : null}
         <div className="leap-edge" />
       </div>
@@ -399,7 +410,7 @@ function LoginStage({ station, children }) {
   )
 }
 
-function HomeBoard({ station, name, remaining, view, games, apps, recent = [], onLaunch, onAllGames }) {
+function HomeBoard({ station, name, remaining, view, games, apps, recent = [], onLaunch, onAllGames, save = null }) {
   const featured = continueTile(games, recent)
   const titles = games.filter(isTitle)
   const recents = recent.filter(isTitle)
@@ -408,7 +419,15 @@ function HomeBoard({ station, name, remaining, view, games, apps, recent = [], o
   const showcase = strip.find((item) => item.id === pickedId) || featured || strip[0] || null
   const art = coverArt(showcase || { id: "gd", name: "Home" })
   return (
-    <section className="leap-home" style={{ "--hero": art.from, "--hero-to": art.to, "--hero-ink": art.ink }}>
+    <section
+      className="leap-home"
+      style={{
+        "--hero": art.from,
+        "--hero-to": art.to,
+        "--hero-ink": art.ink,
+        "--hero-image": art.hero ? `url(${art.hero})` : "none",
+      }}
+    >
       <div className="leap-home-main">
         <div className="leap-coverstrip">
           {strip.map((item) => (
@@ -433,9 +452,13 @@ function HomeBoard({ station, name, remaining, view, games, apps, recent = [], o
                 Play now
               </button>
             </div>
-            <div className="leap-feature-art" aria-hidden="true">
-              {art.mark}
-            </div>
+            {art.logo ? (
+              <img className="leap-feature-logo" src={art.logo} alt="" />
+            ) : (
+              <div className="leap-feature-art" aria-hidden="true">
+                {art.mark}
+              </div>
+            )}
           </div>
         ) : (
           <div className="leap-feature">
@@ -463,27 +486,40 @@ function HomeBoard({ station, name, remaining, view, games, apps, recent = [], o
         <div className="leap-launchers">
           <h2>Apps</h2>
           <div>
-            {apps.map((item) => (
-              <AppTile key={item.id} item={item} onLaunch={onLaunch} compact />
-            ))}
+            {apps.map((item) =>
+              coverArt(item).image ? (
+                <Poster key={item.id} item={item} onLaunch={onLaunch} />
+              ) : (
+                <AppTile key={item.id} item={item} onLaunch={onLaunch} compact />
+              ),
+            )}
           </div>
         </div>
         <button type="button" className="leap-all wide" onClick={onAllGames}>
           All games
         </button>
+        {save}
       </aside>
     </section>
   )
 }
 
-function Library({ nav, query, onQuery, tiles, launchers, recent, onLaunch }) {
+function Library({ nav, query, onQuery, tiles, launchers, recent, onLaunch, save = null }) {
   const keys = filterKeys(tiles)
   const [filter, setFilter] = useState("")
   useEffect(() => {
     setFilter("")
   }, [nav])
   const shown = filter ? tiles.filter((item) => launcherKey(item) === filter || item.genre === filter) : tiles
+  const steamTile = launchers.find((item) => item.id === "steam")
+  const needle = query.trim().toLowerCase()
+  const steamShown =
+    nav === "games" &&
+    steamTile &&
+    (!filter || launcherKey(steamTile) === filter || steamTile.genre === filter) &&
+    (!needle || `${steamTile.name} ${steamTile.blurb || ""}`.toLowerCase().includes(needle))
   const titles = shown.filter((item) => (nav === "apps" ? true : isTitle(item) || item.id === "games"))
+  const posters = nav === "games" ? [...(steamShown ? [steamTile] : []), ...titles] : titles
   const recentShown = recent
     .filter((item) => (nav === "apps" ? item.group === "apps" : isTitle(item)))
     .filter((item) => !filter || launcherKey(item) === filter || item.genre === filter)
@@ -519,9 +555,13 @@ function Library({ nav, query, onQuery, tiles, launchers, recent, onLaunch }) {
               <h2>Access your own games</h2>
             </header>
             <div className="leap-appgrid wide">
-              {launchers.map((item) => (
-                <AppTile key={item.id} item={item} onLaunch={onLaunch} />
-              ))}
+              {launchers.map((item) =>
+                coverArt(item).image ? (
+                  <Poster key={item.id} item={item} onLaunch={onLaunch} />
+                ) : (
+                  <AppTile key={item.id} item={item} onLaunch={onLaunch} />
+                ),
+              )}
             </div>
           </section>
         ) : null}
@@ -532,16 +572,20 @@ function Library({ nav, query, onQuery, tiles, launchers, recent, onLaunch }) {
           <header>
             <h2>{nav === "apps" ? "All apps" : "All games"}</h2>
           </header>
-          {titles.length ? (
-            nav === "apps" ? (
+          {posters.length ? (
+            nav === "apps" && posters.some((item) => !coverArt(item).image) ? (
               <div className="leap-appgrid wide">
-                {titles.map((item) => (
-                  <AppTile key={item.id} item={item} onLaunch={onLaunch} />
-                ))}
+                {posters.map((item) =>
+                  coverArt(item).image ? (
+                    <Poster key={item.id} item={item} onLaunch={onLaunch} />
+                  ) : (
+                    <AppTile key={item.id} item={item} onLaunch={onLaunch} />
+                  ),
+                )}
               </div>
             ) : (
               <div className="leap-grid">
-                {titles.map((item) => (
+                {posters.map((item) => (
                   <Poster key={item.id} item={item} onLaunch={onLaunch} />
                 ))}
               </div>
@@ -550,6 +594,7 @@ function Library({ nav, query, onQuery, tiles, launchers, recent, onLaunch }) {
             <p className="leap-empty">Nothing matches that search.</p>
           )}
         </section>
+        {save}
       </div>
     </section>
   )
@@ -571,7 +616,9 @@ function Shelf({ title, items, onLaunch, actionLabel, onAction, compact = false 
       </header>
       <div className={compact ? "leap-appgrid wide" : "leap-row"}>
         {items.map((item) =>
-          compact || item.group === "apps" ? (
+          coverArt(item).image ? (
+            <Poster key={item.id} item={item} onLaunch={onLaunch} compact={!compact && item.group !== "apps"} />
+          ) : compact || item.group === "apps" ? (
             <AppTile key={item.id} item={item} onLaunch={onLaunch} />
           ) : (
             <Poster key={item.id} item={item} onLaunch={onLaunch} compact />
@@ -706,11 +753,12 @@ function Poster({ item, onLaunch, compact = false, selected = false }) {
       type="button"
       className={`leap-poster${compact ? " compact" : ""}${selected ? " selected" : ""}`}
       style={{ "--cover": art.from, "--cover-to": art.to, "--cover-ink": art.ink }}
+      aria-label={item.name}
       onClick={() => onLaunch(item)}
       disabled={item.installed === false}
     >
       <span aria-hidden="true">
-        <b>{art.mark}</b>
+        {art.image ? <img src={art.image} alt="" /> : <b>{art.mark}</b>}
         <em>Play</em>
       </span>
       {compact ? null : <strong>{item.name}</strong>}

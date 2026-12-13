@@ -127,10 +127,20 @@ test("game covers and launcher filters follow the café catalog", () => {
     { code: "valorant", name: "Valorant", group: "games", blurb: "Riot", launch_uri: "riotclient://" },
     { code: "cs2", name: "CS2", group: "games", blurb: "Steam", launch_uri: "steam://rungameid/730" },
     { code: "steam", name: "Steam", group: "apps", blurb: "Library", launch_uri: "steam://open/games" },
+    { code: "discord", name: "Discord", group: "apps", blurb: "Chat", launch_uri: "discord://" },
+    { code: "riot", name: "Riot", group: "apps", blurb: "Riot Client", launch_uri: "riotclient://" },
+    { code: "epic", name: "Epic", group: "apps", blurb: "Epic Games", launch_uri: "com.epicgames.launcher://" },
   ])
   assert.equal(coverArt(catalog[0]).mark, "VAL")
+  assert.equal(coverArt(catalog[1]).image, "/covers/cs2.jpg")
+  assert.equal(coverArt(catalog[1]).hero, "/covers/cs2-hero.jpg")
+  assert.equal(coverArt(catalog[2]).image, "/covers/steam.jpg")
+  assert.equal(coverArt(catalog[3]).image, "/covers/discord.jpg")
+  assert.equal(coverArt(catalog[4]).image, "/covers/riot.jpg")
+  assert.equal(coverArt(catalog[5]).image, "/covers/epic.jpg")
+  assert.equal(coverArt({ id: "games", name: "All games" }).image, "/covers/games.jpg")
   assert.equal(launcherKey(catalog[1]), "Steam")
-  assert.deepEqual(filterKeys(catalog), ["Riot", "Steam"])
+  assert.deepEqual(filterKeys(catalog), ["Riot", "Steam", "Discord", "Epic"])
   assert.equal(remainingNow({ remaining_seconds: 120, clock_started: true, paused: false }, 1000, 4000), 117)
   assert.equal(remainingNow({ remaining_seconds: 120, clock_started: true, paused: true }, 1000, 4000), 120)
 })

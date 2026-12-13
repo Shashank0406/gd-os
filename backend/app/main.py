@@ -28,7 +28,7 @@ settings = get_settings()
 app = FastAPI(
     title="GD OS",
     summary="Gamers District Operating System",
-    version="0.76.0",
+    version="0.77.0",
 )
 app.include_router(auth_router)
 app.include_router(customers_router)
@@ -75,6 +75,9 @@ if _cashier_static is not None:
     _assets = _cashier_static / "assets"
     if _assets.is_dir():
         app.mount("/assets", StaticFiles(directory=_assets), name="cashier-assets")
+    _covers = _cashier_static / "covers"
+    if _covers.is_dir():
+        app.mount("/covers", StaticFiles(directory=_covers), name="play-covers")
 
     @app.get("/", include_in_schema=False)
     def cashier_app() -> FileResponse:

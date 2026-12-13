@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.77.0 — Game tiles show cover art
+
+- Home and Games show the CS2, Valorant, GTA, and Dota 2 covers. The featured game uses that game's wide art. Cloud save stays under the library so the tiles stay on screen.
+- Steam and All games use the same portrait cover tiles.
+- Discord, Riot, and Epic use the same portrait cover tiles on Home, Games, and Apps.
+
 ## 0.76.0 — Play client follows the café kiosk home
 
 - The paired PC login is a cinematic screen: venue mark at the top, GD account form in the center, station and clock along the bottom.

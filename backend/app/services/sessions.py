@@ -312,6 +312,8 @@ def extend_session(
 ) -> PlaySession:
     moment = _utc(now)
     play = _active(db, session_id)
+    if play.billing_mode == BillingMode.ACCOUNT_TIME:
+        raise SessionError(422, "Recharge this GD account. PC time is not added on the session")
     added = extension_seconds(duration_seconds, play.billing_increment_seconds)
     amount = ZERO if play.billing_mode == BillingMode.POSTPAID or play.billing_mode == BillingMode.FREE_PLAY else charge_rupees(play.hourly_rate_rupees, added)
     if amount > 0 and payment_method not in CASH_IN and payment_method != PaymentMethod.WALLET:

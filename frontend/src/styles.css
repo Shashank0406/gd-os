@@ -249,7 +249,8 @@ body.play-kiosk {
   color: rgba(255, 255, 255, 0.72);
 }
 
-.client-login button[type="submit"] {
+.client-login button[type="submit"],
+.client-login button.secondary {
   width: 100%;
 }
 

@@ -117,6 +117,7 @@ class MineOut(BaseModel):
 class SessionOut(BaseModel):
     id: str
     station_code: str
+    customer_id: str | None = None
     holder_name: str
     guest_label: str | None
     status: SessionStatus
@@ -180,6 +181,7 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
     return SessionOut(
         id=str(play.id),
         station_code="" if station is None else station.code,
+        customer_id=None if play.customer_id is None else str(play.customer_id),
         holder_name=_holder_name(db, play),
         guest_label=play.guest_label,
         status=play.status,
@@ -221,7 +223,18 @@ def list_active(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("sessions.read")),
 ) -> list[SessionOut]:
-    rows = db.scalars(select(PlaySession).where(PlaySession.status == SessionStatus.ACTIVE).order_by(PlaySession.started_at))
+    from app.services.time_ledger import start_ready_clocks
+
+    rows = list(db.scalars(select(PlaySession).where(PlaySession.status == SessionStatus.ACTIVE).order_by(PlaySession.started_at)))
+    started = False
+    for play in rows:
+        if play.customer_id is not None and play.player_logged_in_at is not None and play.clock_started_at is None:
+            start_ready_clocks(db, play.customer_id)
+            started = True
+    if started:
+        db.commit()
+        for play in rows:
+            db.refresh(play)
     return [_out(db, play) for play in rows]
 
 

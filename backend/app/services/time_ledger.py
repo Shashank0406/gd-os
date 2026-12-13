@@ -168,7 +168,8 @@ def recharge(
         entity_id=str(customer.id),
         detail=f"product={product.code}; amount={rupees_text(price)}; method={payment_method.value}",
     )
-    _maybe_start_clocks(db, customer.id, moment)
+    db.flush()
+    start_ready_clocks(db, customer.id, moment)
     db.commit()
     db.refresh(lot)
     return lot
@@ -185,6 +186,10 @@ def deduct_played(db: Session, customer_id, seconds: int, now: datetime | None =
         take = min(lot.seconds_remaining, leftover)
         lot.seconds_remaining -= take
         leftover -= take
+
+
+def start_ready_clocks(db: Session, customer_id, now: datetime | None = None) -> None:
+    _maybe_start_clocks(db, customer_id, _utc(now))
 
 
 def _maybe_start_clocks(db: Session, customer_id, moment: datetime) -> None:

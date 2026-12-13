@@ -35,6 +35,9 @@ internal sealed class WindowsPlayScreen : IPlayScreen
     {
         private const int IdSignIn = 101;
         private const int IdSignOut = 102;
+        private const int IdCreateAccount = 103;
+        private const int IdRegister = 104;
+        private const int IdBackToSignIn = 105;
         private const int IdHome = 201;
         private const int IdGames = 202;
         private const int IdApps = 203;
@@ -47,9 +50,14 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private readonly Native.WndProc _proc;
         private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(5) };
         private IntPtr _hwnd;
+        private IntPtr _displayName;
+        private IntPtr _mobile;
         private IntPtr _user;
         private IntPtr _pass;
         private IntPtr _signIn;
+        private IntPtr _createAccount;
+        private IntPtr _register;
+        private IntPtr _backToSignIn;
         private IntPtr _signOut;
         private IntPtr _home;
         private IntPtr _games;
@@ -64,6 +72,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private string _nav = "home";
         private string? _error;
         private bool _busy;
+        private bool _registering;
         private IReadOnlyList<PlayTile> _catalog = Array.Empty<PlayTile>();
         private HashSet<int> _warningSeen = new();
         private string? _warning;
@@ -122,9 +131,14 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             var cx = Math.Max(320, width / 4);
             var left = (width - cx) / 2;
             var top = height / 2 - 120;
+            _displayName = Edit(instance, left, top - 96, cx, 36);
+            _mobile = Edit(instance, left, top - 48, cx, 36);
             _user = Edit(instance, left, top, cx, 36);
             _pass = Edit(instance, left, top + 48, cx, 36, password: true);
             _signIn = Button(instance, IdSignIn, "Sign in", left, top + 100, cx, 40);
+            _createAccount = Button(instance, IdCreateAccount, "Create account", left, top + 148, cx, 36);
+            _register = Button(instance, IdRegister, "Create account", left, top + 100, cx, 40);
+            _backToSignIn = Button(instance, IdBackToSignIn, "I already have an account", left, top + 148, cx, 36);
             _signOut = Button(instance, IdSignOut, "Sign out", width - 140, 24, 116, 36);
             _home = Button(instance, IdHome, "Home", 24, 120, 140, 36);
             _games = Button(instance, IdGames, "Games", 24, 164, 140, 36);
@@ -212,11 +226,14 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             var state = Current();
             var width = Native.GetSystemMetrics(0);
             var height = Native.GetSystemMetrics(1);
-            Native.TextOut(dc, width / 2 - 16, height / 2 - 200, "GD", 2);
-            Native.TextOut(dc, width / 2 - 70, height / 2 - 168, "Gamers District", 15);
+            var brandY = state.Screen == "login" && _registering ? height / 2 - 300 : height / 2 - 200;
+            Native.TextOut(dc, width / 2 - 16, brandY, "GD", 2);
+            Native.TextOut(dc, width / 2 - 70, brandY + 32, "Gamers District", 15);
             if (state.Screen == "login")
             {
-                Native.TextOut(dc, width / 2 - 90, height / 2 - 140, "Sign in with your GD account", 28);
+                var heading = _registering ? "Create your GD account" : "Sign in with your GD account";
+                var headingY = _registering ? height / 2 - 240 : height / 2 - 140;
+                Native.TextOut(dc, width / 2 - heading.Length * 3, headingY, heading, heading.Length);
             }
             else if (state.Screen == "recharge")
             {
@@ -284,6 +301,27 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 SignIn();
                 return;
             }
+            if (id == IdCreateAccount)
+            {
+                _registering = true;
+                _error = null;
+                Layout();
+                Native.InvalidateRect(_hwnd, IntPtr.Zero, true);
+                return;
+            }
+            if (id == IdBackToSignIn)
+            {
+                _registering = false;
+                _error = null;
+                Layout();
+                Native.InvalidateRect(_hwnd, IntPtr.Zero, true);
+                return;
+            }
+            if (id == IdRegister)
+            {
+                Register();
+                return;
+            }
             if (id >= IdTile)
             {
                 var tiles = Current().Tiles;
@@ -314,6 +352,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                     _token = "";
                     _name = "";
                     _error = null;
+                    _registering = false;
                 }
                 catch (Exception ex)
                 {
@@ -350,6 +389,46 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                     _name = name;
                     _view = view;
                     _error = null;
+                    _registering = false;
+                }
+                catch (Exception ex)
+                {
+                    _error = ex.Message;
+                }
+                finally
+                {
+                    _busy = false;
+                    Native.PostMessage(_hwnd, WmAppRefresh, IntPtr.Zero, IntPtr.Zero);
+                }
+            });
+        }
+
+        private void Register()
+        {
+            if (_busy)
+            {
+                return;
+            }
+            var displayName = TextOf(_displayName);
+            var mobile = TextOf(_mobile);
+            var username = TextOf(_user);
+            var password = TextOf(_pass);
+            if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(mobile) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            {
+                return;
+            }
+            _busy = true;
+            Task.Run(async () =>
+            {
+                try
+                {
+                    var (token, name) = await _api.RegisterAsync(username, password, displayName, mobile, CancellationToken.None);
+                    var view = await _api.ClaimAsync(token, CancellationToken.None);
+                    _token = token;
+                    _name = name;
+                    _view = view;
+                    _error = null;
+                    _registering = false;
                 }
                 catch (Exception ex)
                 {
@@ -400,6 +479,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                     {
                         _token = "";
                         _name = "";
+                        _registering = false;
                     }
                     if (_error == "The café server is unreachable.")
                     {
@@ -432,9 +512,14 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             }
             var login = state.Screen == "login";
             var home = state.Screen == "home";
+            Show(_displayName, login && _registering);
+            Show(_mobile, login && _registering);
             Show(_user, login);
             Show(_pass, login);
-            Show(_signIn, login);
+            Show(_signIn, login && !_registering);
+            Show(_createAccount, login && !_registering);
+            Show(_register, login && _registering);
+            Show(_backToSignIn, login && _registering);
             Show(_signOut, !login);
             Show(_home, home);
             Show(_games, home);

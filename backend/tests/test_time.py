@@ -40,7 +40,11 @@ def test_recharge_adds_pc_time_and_session_close_is_free(db) -> None:
             json={"station_code": "PC-04", "billing_mode": "ACCOUNT_TIME", "customer_id": str(customer.id)},
         )
         assert started.status_code == 201, started.text
+        assert started.json()["customer_id"] == str(customer.id)
         assert started.json()["clock_started"] is False
+        blocked = client.post(f"/sessions/{started.json()['id']}/extend", json={"duration_seconds": 3600})
+        assert blocked.status_code == 422
+        assert blocked.json()["detail"] == "Recharge this GD account. PC time is not added on the session"
         login = player_login(db, customer=customer, station=db.scalar(select(Station).where(Station.code == "PC-04")), now=START)
         assert login.clock_started_at == START
         ended = client.post(f"/sessions/{started.json()['id']}/end", json={})
@@ -158,8 +162,10 @@ def test_recharge_while_waiting_starts_the_clock(db) -> None:
     station = db.scalar(select(Station).where(Station.code == "PC-08"))
     play = player_login(db, customer=customer, station=station, now=START)
     assert play.clock_started_at is None
+    db.autoflush = False
     with staff_client(db, "CASHIER", "time-wait") as client:
-        client.post(f"/customers/{customer.id}/time", json={"product_code": "PC-1H", "payment_method": "UPI"})
+        sold = client.post(f"/customers/{customer.id}/time", json={"product_code": "PC-1H", "payment_method": "UPI"})
+    assert sold.status_code == 201, sold.text
     db.refresh(play)
     assert play.clock_started_at is not None
 

@@ -128,6 +128,45 @@ public sealed class PlayClientTests
     }
 
     [Fact]
+    public async Task Register_reads_the_customer_token()
+    {
+        var port = FreePort();
+        using var listener = new HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        string? path = null;
+        string? body = null;
+        var serve = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            path = context.Request.Url?.AbsolutePath;
+            using var reader = new StreamReader(context.Request.InputStream, context.Request.ContentEncoding);
+            body = await reader.ReadToEndAsync();
+            var json = Encoding.UTF8.GetBytes("{\"access_token\":\"new-tok\",\"customer\":{\"display_name\":\"Neha\"}}");
+            context.Response.StatusCode = 201;
+            context.Response.ContentType = "application/json";
+            await context.Response.OutputStream.WriteAsync(json);
+            context.Response.Close();
+        });
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            var api = new PlayClientApi(http, new PlayIdentity($"http://127.0.0.1:{port}", "aa", "bb"));
+            var (token, name) = await api.RegisterAsync("neha.play", "secret12", "Neha", "9876500099", CancellationToken.None);
+            await serve;
+            Assert.Equal("/customers/register", path);
+            Assert.Contains("\"display_name\":\"Neha\"", body);
+            Assert.Contains("\"mobile\":\"9876500099\"", body);
+            Assert.Equal("new-tok", token);
+            Assert.Equal("Neha", name);
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
+    [Fact]
     public void Api_errors_use_the_server_detail()
     {
         Assert.Equal("Invalid credentials", PlayClientApi.DetailFrom("{\"detail\":\"Invalid credentials\"}"));

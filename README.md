@@ -69,6 +69,9 @@ Working now:
 - PC play uses prepaid GD account time. Cashier recharge or walk-up login. Countdown starts after sign-in when time remains. Play is a GD client home; heartbeat UNLOCK only while the clock is running
 - A play-home pick is sent on the next heartbeat so the Windows agent can start Steam, Discord, Riot, or a game
 - Signing in on a paired PC starts that station's session. Signing out ends it
+- A player can create a GD account from the play client on that PC
+- The open PC panel recharges that account. It does not extend the session as a paid hour
+- After a player signs in on a paired PC, the floor opens that station with every recharge offer and cash, UPI, or card
 
 The Windows cover has not been tried on a diskless PC. The Mac build prints `LOCK`, `UNLOCK`, and `LAUNCH`. Food and beverage, and loyalty, are later.
 

@@ -100,7 +100,12 @@ def heartbeat(
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     station.last_heartbeat_at = moment.astimezone(timezone.utc)
-    play = _expire_if_empty(db, _active_play(db, station), moment)
+    play = _active_play(db, station)
+    if play is not None and play.customer_id is not None:
+        from app.services.time_ledger import start_ready_clocks
+
+        start_ready_clocks(db, play.customer_id, moment)
+    play = _expire_if_empty(db, play, moment)
     from app.services.venue_accounts import note_heartbeat
 
     note_heartbeat(db, station=station, game_running=game_running, now=moment)
@@ -151,7 +156,14 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
     moment = now or datetime.now(timezone.utc)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
-    play = _expire_if_empty(db, _active_play(db, station), moment)
+    play = _active_play(db, station)
+    if play is not None and play.customer_id is not None:
+        from app.services.time_ledger import start_ready_clocks
+
+        start_ready_clocks(db, play.customer_id, moment)
+        db.commit()
+        db.refresh(play)
+    play = _expire_if_empty(db, play, moment)
     if play is None:
         return {
             "station_code": station.code,

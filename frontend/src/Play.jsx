@@ -529,17 +529,28 @@ function BrandMark({ compact = false }) {
 }
 
 function ClientLogin({ station, onSuccess, error }) {
+  const [mode, setMode] = useState("signin")
+  const [displayName, setDisplayName] = useState("")
+  const [mobile, setMobile] = useState("")
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [busy, setBusy] = useState(false)
   const [localError, setLocalError] = useState("")
+  const registering = mode === "register"
+  const ready = registering
+    ? Boolean(displayName.trim() && mobile.trim() && username.trim() && password)
+    : Boolean(username.trim() && password)
 
   async function submit(event) {
     event.preventDefault()
     setBusy(true)
     setLocalError("")
     try {
-      const body = await api("/customers/login", { method: "POST", body: { username, password } })
+      const path = registering ? "/customers/register" : "/customers/login"
+      const payload = registering
+        ? { username, password, display_name: displayName, mobile }
+        : { username, password }
+      const body = await api(path, { method: "POST", body: payload })
       onSuccess(body.access_token, body.customer.display_name)
     } catch (err) {
       setLocalError(err.message)
@@ -548,23 +559,54 @@ function ClientLogin({ station, onSuccess, error }) {
     }
   }
 
+  function switchMode(next) {
+    setMode(next)
+    setLocalError("")
+  }
+
   return (
     <form className="client-login" onSubmit={submit}>
       <BrandMark />
       <p className="client-product">Gamers District</p>
-      <h1>Sign in with your GD account</h1>
+      <h1>{registering ? "Create your GD account" : "Sign in with your GD account"}</h1>
+      {registering ? (
+        <>
+          <label>
+            Name
+            <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" />
+          </label>
+          <label>
+            Mobile
+            <input value={mobile} onChange={(event) => setMobile(event.target.value)} inputMode="numeric" autoComplete="tel" />
+          </label>
+        </>
+      ) : null}
       <label>
         Username
         <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
       </label>
       <label>
         Password
-        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+        <input
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete={registering ? "new-password" : "current-password"}
+        />
       </label>
       {localError || error ? <p className="error">{localError || error}</p> : null}
-      <button type="submit" disabled={busy || !username || !password}>
-        Sign in
+      <button type="submit" disabled={busy || !ready}>
+        {registering ? "Create account" : "Sign in"}
       </button>
+      {registering ? (
+        <button className="secondary" type="button" onClick={() => switchMode("signin")}>
+          I already have an account
+        </button>
+      ) : (
+        <button className="secondary" type="button" onClick={() => switchMode("register")}>
+          Create account
+        </button>
+      )}
       <p className="client-station">{station || "PC"}</p>
     </form>
   )

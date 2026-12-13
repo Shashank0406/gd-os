@@ -290,3 +290,40 @@ def test_play_sign_in_starts_the_pc_session_and_sign_out_ends_it(db) -> None:
     assert station.status == StationStatus.AVAILABLE
     assert play is not None
     assert play.status == SessionStatus.ENDED
+
+
+def test_play_client_can_register_then_start_the_pc_session(db) -> None:
+    seed(db)
+    mac = "aa:bb:cc:dd:ee:61"
+    hardware = "66666666-6666-4666-8666-666666666666"
+    with staff_client(db, "MANAGER", "play-register-pair") as client:
+        paired = client.post("/stations/PC-06/agent", json={"mac_address": mac, "hardware_uuid": hardware})
+    assert paired.status_code == 201, paired.text
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    probe = TestClient(app)
+    body = {"mac_address": mac, "hardware_uuid": hardware}
+    try:
+        created = probe.post(
+            "/customers/register",
+            json={
+                "username": "play.register",
+                "password": PLAYER_PASSWORD,
+                "display_name": "Register",
+                "mobile": "9876500016",
+            },
+        )
+        token = created.json()["access_token"]
+        claimed = probe.post("/agent/play/login", headers={"Authorization": f"Bearer {token}"}, json=body)
+    finally:
+        app.dependency_overrides.clear()
+
+    assert created.status_code == 201, created.text
+    assert created.json()["customer"]["has_password"] is True
+    assert claimed.status_code == 200, claimed.text
+    assert claimed.json()["holder_name"] == "Register"
+    assert claimed.json()["player_logged_in"] is True
+    assert claimed.json()["remaining_seconds"] == 0

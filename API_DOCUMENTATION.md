@@ -35,7 +35,7 @@ Staff username and password. Returns a bearer token. The password is checked wit
 
 ## POST /customers/register
 
-Public on the café LAN. Body: `username`, `password`, `display_name`, `mobile`. The password is hashed with Argon2id. The response includes a customer token. There is no OTP route.
+Public on the café LAN. Body: `username`, `password`, `display_name`, `mobile`. The password is hashed with Argon2id. The response includes a customer token. There is no OTP route. The play client on a paired PC uses this route to create a GD account, then signs that account in.
 
 ## POST /customers/login
 
@@ -115,7 +115,7 @@ Requires `sessions.operate`. Sets who is playing on an open session. Send either
 
 ## POST /sessions/{id}/extend
 
-Adds time. A prepaid extension is charged immediately from the saved hourly rate. A postpaid extension only moves the planned end.
+Adds time on a prepaid or postpaid session. A prepaid extension is charged immediately from the saved hourly rate. A postpaid extension only moves the planned end. An ACCOUNT TIME PC session is refused. That player is recharged with `POST /customers/{id}/time`.
 
 ## POST /sessions/{id}/end
 
@@ -123,7 +123,7 @@ Closes the session using the server clock. The final rupee amount uses the price
 
 ## GET /sessions/active
 
-Requires `sessions.read`. Lists sessions that are still open. Each row includes `holder_name` for the guest or the customer. `remaining_seconds` is set on prepaid play and is null on postpaid. Zero remaining time is overtime; extra play is billed from the saved rate. `balance_rupees` is the amount still due at the server clock, using the same rules as `GET /sessions/{id}/due`. Open rows also include the saved `billing_increment_seconds`, `minimum_duration_seconds`, and `package_price_rupees` so the floor tile can step the due amount with the clock. The amount stored at close still comes from the server.
+Requires `sessions.read`. Lists sessions that are still open. Each row includes `holder_name` for the guest or the customer, and `customer_id` when a GD account is on that session. `remaining_seconds` is set on prepaid play and is null on postpaid. Zero remaining time is overtime; extra play is billed from the saved rate. `balance_rupees` is the amount still due at the server clock, using the same rules as `GET /sessions/{id}/due`. Open rows also include the saved `billing_increment_seconds`, `minimum_duration_seconds`, and `package_price_rupees` so the floor tile can step the due amount with the clock. The amount stored at close still comes from the server. After a player signs in on a paired PC, that row is the open ACCOUNT TIME session the cashier recharges with `POST /customers/{id}/time`.
 
 ## POST /stations/{code}/status
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.71.0 — Recharge as soon as the player signs in
+
+- When a player signs in on a paired PC, the floor opens that station. Add time lists every recharge offer. Cash, UPI, and card sit on that panel so the cashier can take the recharge immediately.
+
+## 0.70.0 — Recharge from the open PC panel
+
+- On an ACCOUNT TIME PC session, the floor sells a time pack to that GD account. Cash, UPI, or card is chosen only when that pack is sold. Adding session time is refused. Pause, lock, resume, and end with nothing due do not ask for a payment. A recharge while the player is signed in starts the clock.
+
+## 0.69.0 — Register a GD account on the play client
+
+- A player can create a GD account from the play client on a paired PC. The same form is on `/play` and in `gdos-agent.exe`. After create, that account is signed in on the PC. PC time is still added at the desk.
+
 ## 0.68.0 — Play sign-in starts the PC session
 
 - Signing in on a paired PC starts that station's session if none is open. Signing out ends it, so the floor shows the PC free again.

@@ -8,6 +8,7 @@ import {
   isOvertime,
   overtimeCue,
   playedSeconds,
+  playClockLine,
   playOvertimeChime,
   runningCharge,
   runningDue,
@@ -134,6 +135,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [floorQuery, setFloorQuery] = useState("")
   const [floorFilter, setFloorFilter] = useState("all")
   const overtimeSeen = useRef(null)
+  const knownSessions = useRef(null)
 
   async function reload() {
     try {
@@ -180,12 +182,31 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
         }
       })
     reload()
-    const timer = setInterval(reload, 10000)
+    const timer = setInterval(reload, 2000)
     return () => {
       stopped = true
       clearInterval(timer)
     }
   }, [token])
+
+  useEffect(() => {
+    if (screen !== "floor") {
+      return
+    }
+    const codes = sessions.map((item) => item.station_code)
+    if (knownSessions.current == null) {
+      knownSessions.current = new Set(codes)
+      if (!selectedCode && sessions.length === 1) {
+        setSelectedCode(sessions[0].station_code)
+      }
+      return
+    }
+    const arrived = sessions.find((item) => !knownSessions.current.has(item.station_code))
+    knownSessions.current = new Set(codes)
+    if (arrived && (!selectedCode || selectedCode === arrived.station_code)) {
+      setSelectedCode(arrived.station_code)
+    }
+  }, [sessions, screen, selectedCode])
 
   useEffect(() => {
     if (screen !== "floor") {
@@ -341,6 +362,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             session={active}
             stations={stations}
             sessions={sessions}
+            timeProducts={timeProducts}
             onChanged={reload}
             onMoved={setSelectedCode}
             onUnauthorized={onUnauthorized}
@@ -574,7 +596,7 @@ function StartPanel({ token, station, pricing, timeProducts = [], utilisation, o
       {customer && station.device_type === "PC" && timeProducts.length > 0 ? (
         <>
           <label>
-            Recharge
+            Add time
             <select value={productCode} onChange={(event) => setProductCode(event.target.value)}>
               {timeProducts.map((item) => (
                 <option key={item.code} value={item.code}>
@@ -718,8 +740,9 @@ function Receipt({ slip }) {
   )
 }
 
-function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, onUnauthorized, onNotice, onReceipt, utilisation, nowMs }) {
+function SessionPanel({ token, session, stations, sessions, timeProducts = [], onChanged, onMoved, onUnauthorized, onNotice, onReceipt, utilisation, nowMs }) {
   const [extendFor, setExtendFor] = useState(1800)
+  const [productCode, setProductCode] = useState((timeProducts[0] && timeProducts[0].code) || "")
   const [method, setMethod] = useState("CASH")
   const [moveTo, setMoveTo] = useState("")
   const [note, setNote] = useState("")
@@ -743,8 +766,13 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
   const balance = runningDue(session, nowMs)
   const billed = runningCharge(session, nowMs)
 
+  const accountTime = session.billing_mode === "ACCOUNT_TIME"
   const extensionDue =
     session.billing_mode === "PREPAID" ? prepaidDue(session.hourly_rate_rupees, extendFor, 60, 0) : "0.00"
+
+  useEffect(() => {
+    setProductCode((current) => current || (timeProducts[0] && timeProducts[0].code) || "")
+  }, [timeProducts])
 
   async function extendSession() {
     setBusy(true)
@@ -759,6 +787,31 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         },
       })
       onNotice(`Added time on ${session.station_code}. Paid ₹${updated.amount_paid_rupees}.`)
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function rechargeTime() {
+    if (!session.customer_id || !productCode) {
+      return
+    }
+    setBusy(true)
+    setError("")
+    try {
+      const sold = await api(`/customers/${session.customer_id}/time`, {
+        method: "POST",
+        token,
+        body: { product_code: productCode, payment_method: method },
+      })
+      onNotice(`Recharged ${sold.product_code} for ${session.holder_name} · ₹${sold.amount_rupees}.`)
       await onChanged()
     } catch (err) {
       if (err.status === 401) {
@@ -1000,10 +1053,14 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
         {session.screen_locked ? <p>This PC is locked. Time is still billed.</p> : null}
         {isOvertime(session, nowMs) ? <p>Overtime</p> : null}
         {session.player_message ? <p>{session.player_message}</p> : null}
-        <p>
-          {elapsed} · ₹{session.hourly_rate_rupees}/hour
-          {session.package_code ? ` · ${session.package_code}` : ""}
-        </p>
+        {accountTime ? (
+          <p>{playClockLine(session, nowMs)}</p>
+        ) : (
+          <p>
+            {elapsed} · ₹{session.hourly_rate_rupees}/hour
+            {session.package_code ? ` · ${session.package_code}` : ""}
+          </p>
+        )}
         <p>Used today {formatUse(usedSeconds(utilisation, session.station_code))}</p>
         {session.wallet_balance_rupees ? <p>Wallet ₹{session.wallet_balance_rupees}</p> : null}
       </div>
@@ -1013,15 +1070,39 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
           <small> of ₹{billed}</small>
         </p>
       ) : null}
-      <label>
-        Add time
-        <select value={extendFor} onChange={(event) => setExtendFor(Number(event.target.value))}>
-          <option value={1800}>30 min{session.billing_mode === "PREPAID" ? ` · ₹${prepaidDue(session.hourly_rate_rupees, 1800, 60, 0)}` : ""}</option>
-          <option value={3600}>1 hour{session.billing_mode === "PREPAID" ? ` · ₹${prepaidDue(session.hourly_rate_rupees, 3600, 60, 0)}` : ""}</option>
-        </select>
-      </label>
-      {Number(extensionDue) > 0 || Number(balance) > 0 ? (
-        <MethodPicker method={method} onChange={setMethod} wallet={Number(session.wallet_balance_rupees) > 0} />
+      {accountTime && session.customer_id && timeProducts.length > 0 ? (
+        <>
+          <label>
+            Add time
+            <select value={productCode} onChange={(event) => setProductCode(event.target.value)}>
+              {timeProducts.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.name} · ₹{item.price_rupees}
+                </option>
+              ))}
+            </select>
+          </label>
+          <MethodPicker method={method} onChange={setMethod} wallet={false} />
+          <button className="secondary" type="button" onClick={rechargeTime} disabled={busy || !productCode}>
+            Take recharge
+          </button>
+        </>
+      ) : null}
+      {accountTime && session.customer_id && timeProducts.length === 0 ? <p>No recharge offers are set.</p> : null}
+      {accountTime && !session.customer_id ? <p>This PC has no GD account to recharge.</p> : null}
+      {!accountTime ? (
+        <>
+          <label>
+            Add time
+            <select value={extendFor} onChange={(event) => setExtendFor(Number(event.target.value))}>
+              <option value={1800}>30 min{session.billing_mode === "PREPAID" ? ` · ₹${prepaidDue(session.hourly_rate_rupees, 1800, 60, 0)}` : ""}</option>
+              <option value={3600}>1 hour{session.billing_mode === "PREPAID" ? ` · ₹${prepaidDue(session.hourly_rate_rupees, 3600, 60, 0)}` : ""}</option>
+            </select>
+          </label>
+          {Number(extensionDue) > 0 || Number(balance) > 0 ? (
+            <MethodPicker method={method} onChange={setMethod} wallet={Number(session.wallet_balance_rupees) > 0} />
+          ) : null}
+        </>
       ) : null}
       {destinations.length > 0 ? (
         <label>
@@ -1096,9 +1177,11 @@ function SessionPanel({ token, session, stations, sessions, onChanged, onMoved, 
           </button>
         )
       ) : null}
-      <button className="secondary" type="button" onClick={extendSession} disabled={busy}>
-        {Number(extensionDue) > 0 ? `Add time · ₹${extensionDue}` : "Add time"}
-      </button>
+      {accountTime ? null : (
+        <button className="secondary" type="button" onClick={extendSession} disabled={busy}>
+          {Number(extensionDue) > 0 ? `Add time · ₹${extensionDue}` : "Add time"}
+        </button>
+      )}
       <button type="button" onClick={endSession} disabled={busy}>
         {endButtonLabel(session, nowMs)}
       </button>

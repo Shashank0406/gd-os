@@ -20,12 +20,24 @@ public sealed class PlayClientApi
         return SendPlayAsync("play", null, cancellationToken);
     }
 
-    public async Task<(string Token, string DisplayName)> LoginAsync(string username, string password, CancellationToken cancellationToken)
+    public Task<(string Token, string DisplayName)> LoginAsync(string username, string password, CancellationToken cancellationToken)
     {
-        using var response = await _http.PostAsJsonAsync(
-            $"{_pc.BaseUrl}/customers/login",
-            new LoginRequest(username, password),
-            cancellationToken);
+        return AuthenticateAsync("login", new LoginRequest(username, password), cancellationToken);
+    }
+
+    public Task<(string Token, string DisplayName)> RegisterAsync(
+        string username,
+        string password,
+        string displayName,
+        string mobile,
+        CancellationToken cancellationToken)
+    {
+        return AuthenticateAsync("register", new RegisterRequest(username, password, displayName, mobile), cancellationToken);
+    }
+
+    private async Task<(string Token, string DisplayName)> AuthenticateAsync(string path, object body, CancellationToken cancellationToken)
+    {
+        using var response = await _http.PostAsJsonAsync($"{_pc.BaseUrl}/customers/{path}", body, cancellationToken);
         await EnsureOk(response, cancellationToken);
         var parsed = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken);
         if (parsed is null || string.IsNullOrWhiteSpace(parsed.access_token) || parsed.customer is null)
@@ -127,6 +139,8 @@ public sealed class PlayClientApi
     }
 
     private sealed record LoginRequest(string username, string password);
+
+    private sealed record RegisterRequest(string username, string password, string display_name, string mobile);
 
     private sealed class LoginResponse
     {

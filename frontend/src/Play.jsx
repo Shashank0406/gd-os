@@ -1,7 +1,24 @@
 import { useEffect, useRef, useState } from "react"
 
 import { api } from "./api.js"
-import { continueTile, formatClock, formatRemain, fromApi, hudLines, nextTimeWarning, recentTiles, savePath, tileNote, tilesFor, WARNINGS } from "./playCatalog.js"
+import {
+  continueTile,
+  coverArt,
+  filterKeys,
+  formatClock,
+  formatRemain,
+  fromApi,
+  hudLines,
+  isTitle,
+  launcherKey,
+  nextTimeWarning,
+  recentTiles,
+  remainingNow,
+  savePath,
+  tileNote,
+  tilesFor,
+  WARNINGS,
+} from "./playCatalog.js"
 import { pairFromLocation } from "./playState.js"
 import "./play.css"
 
@@ -71,24 +88,26 @@ function PairGate({ onPair }) {
   }
 
   return (
-    <main className="client-shell leap-shell">
+    <main className="client-shell leap-shell logged-out">
       <LeapBackdrop />
-      <form className="leap-auth" onSubmit={submit}>
-        <AuthBrand />
-        <h1>This PC is not paired</h1>
-        <label>
-          MAC address
-          <input value={mac} onChange={(event) => setMac(event.target.value)} autoComplete="off" />
-        </label>
-        <label>
-          Hardware id
-          <input value={hardware} onChange={(event) => setHardware(event.target.value)} autoComplete="off" />
-        </label>
-        {error ? <p className="error">{error}</p> : null}
-        <button className="leap-go" type="submit" disabled={busy || !mac || !hardware}>
-          Continue
-        </button>
-      </form>
+      <LoginStage station="">
+        <form className="leap-auth" onSubmit={submit}>
+          <h1>This PC is not paired</h1>
+          <p>Enter the MAC address and hardware id from Office.</p>
+          <label>
+            MAC address
+            <input value={mac} onChange={(event) => setMac(event.target.value)} autoComplete="off" placeholder="MAC address" />
+          </label>
+          <label>
+            Hardware id
+            <input value={hardware} onChange={(event) => setHardware(event.target.value)} autoComplete="off" placeholder="Hardware id" />
+          </label>
+          {error ? <p className="error">{error}</p> : null}
+          <button className="leap-go" type="submit" disabled={busy || !mac || !hardware}>
+            Continue
+          </button>
+        </form>
+      </LoginStage>
     </main>
   )
 }
@@ -97,8 +116,11 @@ function StationPlay({ pair, kiosk }) {
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) || "")
   const [name, setName] = useState(() => sessionStorage.getItem(NAME_KEY) || "")
   const [view, setView] = useState(null)
+  const [receivedAt, setReceivedAt] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
   const [nav, setNav] = useState("home")
   const [query, setQuery] = useState("")
+  const [menu, setMenu] = useState(false)
   const [warning, setWarning] = useState("")
   const [seen, setSeen] = useState(() => new Set())
   const [error, setError] = useState("")
@@ -111,6 +133,7 @@ function StationPlay({ pair, kiosk }) {
         body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid },
       })
       setView(next)
+      setReceivedAt(Date.now())
       setError("")
     } catch (err) {
       setError(err.message)
@@ -120,7 +143,11 @@ function StationPlay({ pair, kiosk }) {
   useEffect(() => {
     reload()
     const timer = setInterval(reload, 3000)
-    return () => clearInterval(timer)
+    const clock = setInterval(() => setNow(Date.now()), 1000)
+    return () => {
+      clearInterval(timer)
+      clearInterval(clock)
+    }
   }, [pair.mac_address, pair.hardware_uuid])
 
   useEffect(() => {
@@ -143,13 +170,15 @@ function StationPlay({ pair, kiosk }) {
     return () => window.removeEventListener("click", enter)
   }, [kiosk])
 
+  const remaining = remainingNow(view, receivedAt, now)
+
   useEffect(() => {
-    const next = nextTimeWarning(view?.remaining_seconds, Boolean(view?.clock_started), seen)
+    const next = nextTimeWarning(remaining, Boolean(view?.clock_started), seen)
     setSeen(new Set(next.seen))
     if (next.replace) {
       setWarning(next.text)
     }
-  }, [view?.remaining_seconds, view?.clock_started])
+  }, [remaining, view?.clock_started])
 
   async function signOut() {
     if (token) {
@@ -160,6 +189,7 @@ function StationPlay({ pair, kiosk }) {
           body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid },
         })
         setView(next)
+        setReceivedAt(Date.now())
       } catch (err) {
         setError(err.message)
         return
@@ -170,6 +200,8 @@ function StationPlay({ pair, kiosk }) {
     setToken("")
     setName("")
     setNav("home")
+    setQuery("")
+    setMenu(false)
     setError("")
   }
 
@@ -186,6 +218,7 @@ function StationPlay({ pair, kiosk }) {
         body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid },
       })
       setView(next)
+      setReceivedAt(Date.now())
     } catch (err) {
       setError(err.message)
     }
@@ -207,103 +240,133 @@ function StationPlay({ pair, kiosk }) {
         body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid, app },
       })
       setView(next)
+      setReceivedAt(Date.now())
     } catch (err) {
       setError(err.message)
     }
   }
 
-  const remaining = view?.remaining_seconds ?? 0
   const loggedIn = Boolean(token) && Boolean(view?.player_logged_in)
   const needsRecharge = loggedIn && remaining <= 0
   const canPlay = loggedIn && remaining > 0
-  const tiles = tilesFor(nav, catalog, nav === "home" ? "" : query)
   const games = tilesFor("games", catalog)
   const apps = tilesFor("apps", catalog)
   const recent = recentTiles(catalog, view?.recent_codes)
   const station = view?.station_code || "PC"
 
+  if (!loggedIn) {
+    return (
+      <main className="client-shell leap-shell logged-out">
+        <LeapBackdrop />
+        <LoginStage station={view?.station_code}>
+          <ClientLogin station={view?.station_code} onSuccess={onSignedIn} error={error} />
+        </LoginStage>
+      </main>
+    )
+  }
+
   return (
-    <main className="client-shell leap-shell">
+    <main className="client-shell leap-shell logged-in" onClick={() => setMenu(false)}>
       <LeapBackdrop />
-      {!loggedIn ? (
-        <ClientLogin station={view?.station_code} onSuccess={onSignedIn} error={error} />
-      ) : (
-        <div className="leap-client">
-          <header className="leap-top">
-            <AuthBrand compact />
-            <nav>
-              {NAV.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={nav === item.id ? "active" : ""}
-                  onClick={() => {
-                    setNav(item.id)
-                    setQuery("")
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </nav>
-            <div className="leap-user">
-              <div>
-                <strong>{formatRemain(remaining)}</strong>
-                <small>{name}</small>
-              </div>
-              <button className="leap-signout" type="button" onClick={signOut}>
-                Sign out
+      <div className="leap-app">
+        <header className="leap-top">
+          <AuthBrand compact />
+          <nav className="leap-pills">
+            {NAV.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={nav === item.id ? "active" : ""}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setNav(item.id)
+                  setQuery("")
+                  setMenu(false)
+                }}
+              >
+                {item.label}
               </button>
+            ))}
+          </nav>
+          <div className="leap-user">
+            <div>
+              <strong>{name}</strong>
+              <small>{formatClock(remaining)}</small>
             </div>
-          </header>
-          {warning ? <p className="leap-warn">{warning}</p> : null}
-          {needsRecharge ? (
-            <section className="leap-recharge">
-              <h1>Recharge</h1>
-              <p>{name}, this GD account has no PC time.</p>
-              <p>Pay at the desk. This screen unlocks when time is added.</p>
-              {hudLines(view).map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-            </section>
-          ) : null}
-          {canPlay && nav === "home" ? (
-            <HomeBoard
-              station={station}
-              name={name}
-              remaining={remaining}
-              view={view}
-              games={games}
-              apps={apps}
-              recent={recent}
-              onLaunch={launch}
-              onAllGames={() => {
-                setNav("games")
-                setQuery("")
+            <button
+              className="leap-avatar"
+              type="button"
+              aria-label="Account"
+              onClick={(event) => {
+                event.stopPropagation()
+                setMenu((open) => !open)
               }}
-            />
-          ) : null}
-          {canPlay && nav !== "home" ? (
-            <Library
-              nav={nav}
-              query={query}
-              onQuery={setQuery}
-              tiles={tiles}
-              apps={apps}
-              onLaunch={launch}
-            />
-          ) : null}
-          {view?.launched_app ? <p className="leap-starting">Starting {view.launched_app}</p> : null}
-          {canPlay && view?.launched_app ? (
-            <CloudSave
-              token={token}
-              game={catalog.find((item) => item.id === view.launched_app)}
-              onChanged={reload}
-            />
-          ) : null}
-          {error ? <p className="error leap-error">{error}</p> : null}
-        </div>
-      )}
+            >
+              {(name || "P").slice(0, 1).toUpperCase()}
+            </button>
+            {menu ? (
+              <div className="leap-menu" onClick={(event) => event.stopPropagation()}>
+                <p>{station}</p>
+                <button type="button" onClick={signOut}>
+                  Sign out
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </header>
+        {warning ? <p className="leap-warn">{warning}</p> : null}
+        {view?.paused ? <p className="leap-warn">Paused. The desk stopped this session clock.</p> : null}
+        {view?.screen_locked ? <p className="leap-warn">Floor lock. Ask the desk to unlock this PC.</p> : null}
+        {view?.player_message ? <p className="leap-note">{view.player_message}</p> : null}
+        {needsRecharge ? (
+          <section className="leap-recharge">
+            <p className="leap-kicker">Account</p>
+            <h1>Recharge</h1>
+            <p>{name}, this GD account has no PC time.</p>
+            <p>Pay at the desk. This screen unlocks when time is added.</p>
+            {hudLines(view).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </section>
+        ) : null}
+        {canPlay && nav === "home" ? (
+          <HomeBoard
+            station={station}
+            name={name}
+            remaining={remaining}
+            view={view}
+            games={games}
+            apps={apps}
+            recent={recent}
+            onLaunch={launch}
+            onAllGames={() => {
+              setNav("games")
+              setQuery("")
+            }}
+          />
+        ) : null}
+        {canPlay && nav !== "home" ? (
+          <Library
+            nav={nav}
+            query={query}
+            onQuery={setQuery}
+            tiles={tilesFor(nav, catalog, query)}
+            launchers={apps}
+            recent={recent}
+            onLaunch={launch}
+          />
+        ) : null}
+        {view?.launched_app ? <p className="leap-starting">Starting {view.launched_app}</p> : null}
+        {canPlay && view?.launched_app ? (
+          <CloudSave
+            token={token}
+            game={catalog.find((item) => item.id === view.launched_app)}
+            onChanged={reload}
+          />
+        ) : null}
+        {error ? <p className="error leap-error">{error}</p> : null}
+        <div className="leap-edge" />
+      </div>
     </main>
   )
 }
@@ -314,31 +377,71 @@ const NAV = [
   { id: "apps", label: "Apps" },
 ]
 
+function LoginStage({ station, children }) {
+  const [clock, setClock] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setClock(new Date()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <div className="leap-login-stage">
+      <header className="leap-login-top">
+        <AuthBrand />
+      </header>
+      {children}
+      <footer className="leap-login-foot">
+        <span>{station || "PC"}</span>
+        <span>
+          {clock.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false })}
+        </span>
+      </footer>
+    </div>
+  )
+}
+
 function HomeBoard({ station, name, remaining, view, games, apps, recent = [], onLaunch, onAllGames }) {
   const featured = continueTile(games, recent)
-  const posters = (recent.length ? recent : games).slice(0, 6)
+  const titles = games.filter(isTitle)
+  const recents = recent.filter(isTitle)
+  const strip = [...recents, ...titles.filter((item) => !recents.some((recentItem) => recentItem.id === item.id))].slice(0, 8)
+  const [pickedId, setPickedId] = useState("")
+  const showcase = strip.find((item) => item.id === pickedId) || featured || strip[0] || null
+  const art = coverArt(showcase || { id: "gd", name: "Home" })
   return (
-    <section className="leap-home" style={{ "--hero": coverFor(featured || games[0] || apps[0] || { id: "gd" }) }}>
+    <section className="leap-home" style={{ "--hero": art.from, "--hero-to": art.to, "--hero-ink": art.ink }}>
       <div className="leap-home-main">
-        <div className="leap-recents">
-          {posters.map((item) => (
-            <Poster key={item.id} item={item} onLaunch={onLaunch} compact />
+        <div className="leap-coverstrip">
+          {strip.map((item) => (
+            <Poster
+              key={item.id}
+              item={item}
+              selected={showcase?.id === item.id}
+              compact
+              onLaunch={() => setPickedId(item.id)}
+            />
           ))}
-          <button type="button" className="leap-all" onClick={onAllGames}>
-            All games
-          </button>
         </div>
-        {featured ? (
+        {showcase ? (
           <div className="leap-feature">
-            <p>{recent.some((item) => item.id === featured.id) ? "Continue" : "Play"}</p>
-            <h1>{featured.name}</h1>
-            <button className="leap-go" type="button" onClick={() => onLaunch(featured)} disabled={featured.installed === false}>
-              Play now!
-            </button>
+            <div className="leap-feature-copy">
+              <p>{recents.some((item) => item.id === showcase.id) ? "Continue" : "Featured"}</p>
+              <h1>{showcase.name}</h1>
+              <small>
+                {launcherKey(showcase)} · {tileNote(showcase)}
+              </small>
+              <button className="leap-go" type="button" onClick={() => onLaunch(showcase)} disabled={showcase.installed === false}>
+                Play now
+              </button>
+            </div>
+            <div className="leap-feature-art" aria-hidden="true">
+              {art.mark}
+            </div>
           </div>
         ) : (
           <div className="leap-feature">
-            <h1>Home</h1>
+            <div className="leap-feature-copy">
+              <h1>Home</h1>
+            </div>
           </div>
         )}
       </div>
@@ -346,12 +449,13 @@ function HomeBoard({ station, name, remaining, view, games, apps, recent = [], o
         <div className="leap-welcome">
           <p>Welcome to</p>
           <strong>Gamers District</strong>
-          <small>{name}</small>
-          <span>{station}</span>
+          <small>
+            {name} · {station}
+          </small>
         </div>
         <div className="leap-time-card">
+          <p>Time to logout</p>
           <strong>{formatClock(remaining)}</strong>
-          <p>PC time left</p>
           {hudLines(view).map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -360,66 +464,118 @@ function HomeBoard({ station, name, remaining, view, games, apps, recent = [], o
           <h2>Apps</h2>
           <div>
             {apps.map((item) => (
-              <button key={item.id} type="button" className={`launcher ${item.id}`} onClick={() => onLaunch(item)} disabled={item.installed === false}>
-                <LauncherIcon id={item.id} />
-                {item.name}
-              </button>
+              <AppTile key={item.id} item={item} onLaunch={onLaunch} compact />
             ))}
           </div>
         </div>
+        <button type="button" className="leap-all wide" onClick={onAllGames}>
+          All games
+        </button>
       </aside>
     </section>
   )
 }
 
-function Library({ nav, query, onQuery, tiles, apps, onLaunch }) {
-  const genres = [...new Set(tiles.map((item) => item.genre).filter(Boolean))]
-  const [genre, setGenre] = useState("")
+function Library({ nav, query, onQuery, tiles, launchers, recent, onLaunch }) {
+  const keys = filterKeys(tiles)
+  const [filter, setFilter] = useState("")
   useEffect(() => {
-    setGenre("")
+    setFilter("")
   }, [nav])
-  const shown = genre ? tiles.filter((item) => item.genre === genre) : tiles
+  const shown = filter ? tiles.filter((item) => launcherKey(item) === filter || item.genre === filter) : tiles
+  const titles = shown.filter((item) => (nav === "apps" ? true : isTitle(item) || item.id === "games"))
+  const recentShown = recent
+    .filter((item) => (nav === "apps" ? item.group === "apps" : isTitle(item)))
+    .filter((item) => !filter || launcherKey(item) === filter || item.genre === filter)
   return (
     <section className="leap-library">
-      <aside>
-        <p>Browse</p>
-        <button type="button" className={!genre ? "active" : ""} onClick={() => setGenre("")}>
+      <aside className="leap-tags">
+        <h1>{nav === "apps" ? "Apps" : "Games"}</h1>
+        <p>Browse by tag</p>
+        <button type="button" className={!filter ? "active" : ""} onClick={() => setFilter("")}>
           All
         </button>
-        {genres.map((item) => (
-          <button key={item} type="button" className={genre === item ? "active" : ""} onClick={() => setGenre(item)}>
+        {keys.map((item) => (
+          <button key={item} type="button" className={filter === item ? "active" : ""} onClick={() => setFilter(item)}>
             {item}
           </button>
         ))}
       </aside>
-      <div>
-        <h1>{nav === "apps" ? "Apps" : `Discover ${shown.length} games available`}</h1>
-        <label className="leap-search">
-          Search {nav === "apps" ? "apps" : "games"}
-          <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder={nav === "apps" ? "Search app" : "Search game"} />
-        </label>
-        {nav === "games" ? (
-          <div className="leap-own">
-            <h2>Access your own games</h2>
-            <div>
-              {apps.map((item) => (
-                <button key={item.id} type="button" className={`launcher ${item.id}`} onClick={() => onLaunch(item)} disabled={item.installed === false}>
-                  <LauncherIcon id={item.id} />
-                  <strong>{item.name}</strong>
-                  <small>{item.blurb}</small>
-                </button>
+      <div className="leap-library-main">
+        <header className="leap-library-head">
+          <h1>{nav === "apps" ? `${shown.length} apps available` : `Discover ${titles.filter(isTitle).length} games available`}</h1>
+          <label className="leap-search">
+            <span>Search</span>
+            <input
+              value={query}
+              onChange={(event) => onQuery(event.target.value)}
+              placeholder={nav === "apps" ? "Search app" : "Search game"}
+            />
+          </label>
+        </header>
+        {nav === "games" && !query ? (
+          <section className="leap-shelf">
+            <header>
+              <h2>Access your own games</h2>
+            </header>
+            <div className="leap-appgrid wide">
+              {launchers.map((item) => (
+                <AppTile key={item.id} item={item} onLaunch={onLaunch} />
               ))}
             </div>
-          </div>
+          </section>
         ) : null}
-        {shown.length ? (
-          <div className="leap-grid">
-            {shown.map((item) => (
-              <Poster key={item.id} item={item} onLaunch={onLaunch} />
-            ))}
-          </div>
-        ) : (
-          <p className="leap-empty">Nothing matches that search.</p>
+        {recentShown.length && !query ? (
+          <Shelf title={nav === "apps" ? "Recently used" : "Recently played"} items={recentShown.slice(0, 8)} onLaunch={onLaunch} compact={nav === "apps"} />
+        ) : null}
+        <section className="leap-shelf">
+          <header>
+            <h2>{nav === "apps" ? "All apps" : "All games"}</h2>
+          </header>
+          {titles.length ? (
+            nav === "apps" ? (
+              <div className="leap-appgrid wide">
+                {titles.map((item) => (
+                  <AppTile key={item.id} item={item} onLaunch={onLaunch} />
+                ))}
+              </div>
+            ) : (
+              <div className="leap-grid">
+                {titles.map((item) => (
+                  <Poster key={item.id} item={item} onLaunch={onLaunch} />
+                ))}
+              </div>
+            )
+          ) : (
+            <p className="leap-empty">Nothing matches that search.</p>
+          )}
+        </section>
+      </div>
+    </section>
+  )
+}
+
+function Shelf({ title, items, onLaunch, actionLabel, onAction, compact = false }) {
+  if (!items.length) {
+    return null
+  }
+  return (
+    <section className="leap-shelf">
+      <header>
+        <h2>{title}</h2>
+        {actionLabel ? (
+          <button type="button" className="leap-all" onClick={onAction}>
+            {actionLabel}
+          </button>
+        ) : null}
+      </header>
+      <div className={compact ? "leap-appgrid wide" : "leap-row"}>
+        {items.map((item) =>
+          compact || item.group === "apps" ? (
+            <AppTile key={item.id} item={item} onLaunch={onLaunch} />
+          ) : (
+            <Poster key={item.id} item={item} onLaunch={onLaunch} compact />
+          ),
         )}
       </div>
     </section>
@@ -543,30 +699,39 @@ function CloudSave({ token, game, onChanged }) {
   )
 }
 
-function Poster({ item, onLaunch, compact = false }) {
+function Poster({ item, onLaunch, compact = false, selected = false }) {
+  const art = coverArt(item)
   return (
     <button
       type="button"
-      className={compact ? "leap-poster compact" : "leap-poster"}
-      style={{ "--cover": coverFor(item) }}
+      className={`leap-poster${compact ? " compact" : ""}${selected ? " selected" : ""}`}
+      style={{ "--cover": art.from, "--cover-to": art.to, "--cover-ink": art.ink }}
       onClick={() => onLaunch(item)}
       disabled={item.installed === false}
     >
-      <span aria-hidden="true">{item.group === "apps" ? <LauncherIcon id={item.id} /> : item.name.slice(0, 1)}</span>
-      <strong>{item.name}</strong>
-      {compact ? null : <small>{item.genre || item.blurb || tileNote(item)}</small>}
+      <span aria-hidden="true">
+        <b>{art.mark}</b>
+        <em>Play</em>
+      </span>
+      {compact ? null : <strong>{item.name}</strong>}
+      {compact ? null : <small>{item.genre || launcherKey(item) || tileNote(item)}</small>}
     </button>
   )
 }
 
-function coverFor(item) {
-  const id = item?.id || ""
-  if (typeof item?.cover === "string" && /^#[0-9a-fA-F]{6}$/.test(item.cover)) {
-    return item.cover
-  }
-  const hues = ["#1d4ed8", "#7c3aed", "#0f766e", "#b45309", "#be123c", "#0369a1", "#4338ca"]
-  const index = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % hues.length
-  return hues[index]
+function AppTile({ item, onLaunch, compact = false }) {
+  return (
+    <button
+      type="button"
+      className={`leap-apptile launcher ${item.id}${compact ? " compact" : ""}`}
+      onClick={() => onLaunch(item)}
+      disabled={item.installed === false}
+    >
+      <LauncherIcon id={item.id} />
+      <strong>{item.name}</strong>
+      {compact ? null : <small>{item.blurb || tileNote(item)}</small>}
+    </button>
+  )
 }
 
 function LeapBackdrop() {
@@ -583,10 +748,10 @@ function LeapBackdrop() {
     }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const blobs = [
-      { x: 0.16, y: 0.2, r: 0.42, color: "78, 146, 255", speed: 0.00032 },
-      { x: 0.84, y: 0.68, r: 0.38, color: "214, 72, 118", speed: 0.00027 },
-      { x: 0.52, y: 0.12, r: 0.3, color: "132, 86, 230", speed: 0.0004 },
-      { x: 0.28, y: 0.82, r: 0.34, color: "36, 176, 164", speed: 0.0003 },
+      { x: 0.18, y: 0.22, r: 0.42, color: "40, 78, 120", speed: 0.00022 },
+      { x: 0.82, y: 0.68, r: 0.38, color: "28, 92, 108", speed: 0.0002 },
+      { x: 0.5, y: 0.1, r: 0.28, color: "70, 62, 140", speed: 0.00026 },
+      { x: 0.28, y: 0.84, r: 0.26, color: "24, 48, 78", speed: 0.00018 },
     ]
     let frame = 0
 
@@ -600,24 +765,17 @@ function LeapBackdrop() {
     function draw(time) {
       const width = canvas.clientWidth
       const height = canvas.clientHeight
-      context.fillStyle = "#07080c"
+      context.fillStyle = "#141416"
       context.fillRect(0, 0, width, height)
       for (const blob of blobs) {
-        const x = (blob.x + Math.sin(time * blob.speed + blob.y * 7) * 0.09) * width
-        const y = (blob.y + Math.cos(time * blob.speed * 1.25 + blob.x * 5) * 0.08) * height
+        const x = (blob.x + Math.sin(time * blob.speed + blob.y * 7) * 0.08) * width
+        const y = (blob.y + Math.cos(time * blob.speed * 1.25 + blob.x * 5) * 0.07) * height
         const glow = context.createRadialGradient(x, y, 0, x, y, blob.r * Math.max(width, height))
-        glow.addColorStop(0, `rgba(${blob.color}, 0.62)`)
+        glow.addColorStop(0, `rgba(${blob.color}, 0.42)`)
         glow.addColorStop(1, `rgba(${blob.color}, 0)`)
         context.fillStyle = glow
         context.fillRect(0, 0, width, height)
       }
-      const sweep = ((time / 7000) % 1) * (width + height) - height * 0.2
-      const band = context.createLinearGradient(sweep, 0, sweep + width * 0.28, height)
-      band.addColorStop(0, "rgba(255, 255, 255, 0)")
-      band.addColorStop(0.5, "rgba(255, 255, 255, 0.08)")
-      band.addColorStop(1, "rgba(255, 255, 255, 0)")
-      context.fillStyle = band
-      context.fillRect(0, 0, width, height)
       if (!reduce) {
         frame = window.requestAnimationFrame(draw)
       }
@@ -653,12 +811,12 @@ function AuthBrand({ compact = false }) {
   return (
     <div className={compact ? "leap-brand compact" : "leap-brand"}>
       <span>GD</span>
-      {compact ? null : <strong>Gamers District</strong>}
+      <strong>Gamers District</strong>
     </div>
   )
 }
 
-function ClientLogin({ station, onSuccess, error }) {
+function ClientLogin({ onSuccess, error }) {
   const [mode, setMode] = useState("signin")
   const [displayName, setDisplayName] = useState("")
   const [mobile, setMobile] = useState("")
@@ -698,32 +856,26 @@ function ClientLogin({ station, onSuccess, error }) {
 
   if (creating) {
     return (
-      <>
-        <section className="leap-auth">
-          <AuthBrand />
-          <h1>Create account</h1>
-          <p>Create a GD account on this PC.</p>
-          <button className="leap-choice" type="button" onClick={() => switchMode("register")}>
-            Register manually
+      <section className="leap-auth">
+        <h1>Create account</h1>
+        <p>Create a GD account on this PC.</p>
+        <button className="leap-choice" type="button" onClick={() => switchMode("register")}>
+          Register manually
+        </button>
+        <p className="leap-switch">
+          Already have an account?{" "}
+          <button type="button" onClick={() => switchMode("signin")}>
+            Log in
           </button>
-          <p className="leap-switch">
-            Already have an account?{" "}
-            <button type="button" onClick={() => switchMode("signin")}>
-              Log in
-            </button>
-          </p>
-        </section>
-        <p className="client-station">{station || "PC"}</p>
-      </>
+        </p>
+      </section>
     )
   }
 
   return (
-    <>
     <form className="leap-auth" onSubmit={submit}>
-      <AuthBrand />
-      <h1>{registering ? "Register manually" : "Log in with your GD account"}</h1>
-      <p>{registering ? "Enter your details to create this GD account." : "No account yet? Create one with GD."}</p>
+      <h1>{registering ? "Register manually" : "Log in"}</h1>
+      <p>{registering ? "Enter your details to create this GD account." : "Use your GD account to start this PC."}</p>
       {registering ? (
         <>
           <label>
@@ -773,8 +925,6 @@ function ClientLogin({ station, onSuccess, error }) {
         </p>
       )}
     </form>
-    <p className="client-station">{station || "PC"}</p>
-    </>
   )
 }
 

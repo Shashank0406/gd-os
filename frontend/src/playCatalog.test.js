@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { APPS, GAMES, continueTile, formatClock, fromApi, headingFor, hudLines, nextTimeWarning, recentTiles, savePath, tileNote, tilesFor } from "./playCatalog.js"
+import { APPS, GAMES, continueTile, coverArt, filterKeys, formatClock, fromApi, headingFor, hudLines, launcherKey, nextTimeWarning, recentTiles, remainingNow, savePath, tileNote, tilesFor } from "./playCatalog.js"
 
 test("home mixes apps and games the way a café client does after boot", () => {
   const home = tilesFor("home")
@@ -120,6 +120,19 @@ test("a cloud save stays inside the game folder", () => {
   assert.equal(savePath("", "slot.txt"), "")
   const catalog = fromApi([{ code: "cs2", name: "CS2", group: "games", blurb: "Steam", save_allowlist: "saves;config" }])
   assert.deepEqual(catalog[0].saveFolders, ["saves", "config"])
+})
+
+test("game covers and launcher filters follow the café catalog", () => {
+  const catalog = fromApi([
+    { code: "valorant", name: "Valorant", group: "games", blurb: "Riot", launch_uri: "riotclient://" },
+    { code: "cs2", name: "CS2", group: "games", blurb: "Steam", launch_uri: "steam://rungameid/730" },
+    { code: "steam", name: "Steam", group: "apps", blurb: "Library", launch_uri: "steam://open/games" },
+  ])
+  assert.equal(coverArt(catalog[0]).mark, "VAL")
+  assert.equal(launcherKey(catalog[1]), "Steam")
+  assert.deepEqual(filterKeys(catalog), ["Riot", "Steam"])
+  assert.equal(remainingNow({ remaining_seconds: 120, clock_started: true, paused: false }, 1000, 4000), 117)
+  assert.equal(remainingNow({ remaining_seconds: 120, clock_started: true, paused: true }, 1000, 4000), 120)
 })
 
 test("a game search keeps the section and matches the title", () => {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.76.0 — Play client follows the café kiosk home
+
+- The paired PC login is a cinematic screen: venue mark at the top, GD account form in the center, station and clock along the bottom.
+- After login the client uses a top bar: Home, Games, and Apps, with the player, time to logout, and an account menu. Home shows a cover strip, a featured game with Play now, and a right column for welcome, time, and apps. Games opens with launcher tiles, recent titles, and tag filters. Apps is a separate grid.
+
 ## 0.75.0 — Moving background on the play client
 
 - Login and Home show a moving café background, glass panels, and hover glow on games and launchers.

@@ -109,6 +109,62 @@ export function continueTile(games, recent) {
   return (recent || []).find(isTitle) || (games || []).find(isTitle) || null
 }
 
+const COVER_ART = {
+  valorant: { from: "#ff4655", to: "#12080c", ink: "#fff", mark: "VAL" },
+  cs2: { from: "#f0a43a", to: "#1a2230", ink: "#1a1408", mark: "CS2" },
+  dota2: { from: "#c23b2e", to: "#14080a", ink: "#fff", mark: "DOTA" },
+  gta: { from: "#4c9a4a", to: "#0e160e", ink: "#fff", mark: "GTA" },
+  games: { from: "#66c0f4", to: "#1b2838", ink: "#102033", mark: "STEAM" },
+  steam: { from: "#1b2838", to: "#66c0f4", ink: "#fff", mark: "STEAM" },
+  discord: { from: "#5865f2", to: "#1b1e3a", ink: "#fff", mark: "DC" },
+  riot: { from: "#ff4655", to: "#1a0d10", ink: "#fff", mark: "RIOT" },
+  epic: { from: "#2f2f2f", to: "#111", ink: "#fff", mark: "EPIC" },
+}
+
+export function coverArt(item) {
+  const known = COVER_ART[item?.id]
+  if (known) {
+    return known
+  }
+  if (typeof item?.cover === "string" && /^#[0-9a-fA-F]{6}$/.test(item.cover)) {
+    return { from: item.cover, to: "#10131a", ink: "#fff", mark: (item.name || "GD").slice(0, 3).toUpperCase() }
+  }
+  const hues = ["#1d4ed8", "#7c3aed", "#0f766e", "#b45309", "#be123c", "#0369a1", "#4338ca"]
+  const id = item?.id || "gd"
+  const from = hues[[...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % hues.length]
+  return { from, to: "#10131a", ink: "#fff", mark: (item?.name || "GD").slice(0, 3).toUpperCase() }
+}
+
+export function launcherKey(item) {
+  const blob = `${item?.id || ""} ${item?.blurb || ""} ${item?.launchUri || ""} ${item?.publisher || ""}`.toLowerCase()
+  if (blob.includes("steam")) {
+    return "Steam"
+  }
+  if (blob.includes("riot")) {
+    return "Riot"
+  }
+  if (blob.includes("epic")) {
+    return "Epic"
+  }
+  if (blob.includes("discord")) {
+    return "Discord"
+  }
+  return item?.blurb || "Other"
+}
+
+export function filterKeys(tiles) {
+  return [...new Set((tiles || []).map(launcherKey).filter(Boolean))]
+}
+
+export function remainingNow(view, receivedAt, now = Date.now()) {
+  const remaining = Math.max(0, view?.remaining_seconds ?? 0)
+  if (!view?.clock_started || view?.paused || remaining <= 0) {
+    return remaining
+  }
+  const elapsed = Math.max(0, Math.floor((now - (receivedAt || now)) / 1000))
+  return Math.max(0, remaining - elapsed)
+}
+
 export function tilesFor(nav, catalog, query = "") {
   const items = catalog && catalog.length ? catalog : HOME
   const scoped =

@@ -170,6 +170,9 @@ public sealed class PlayClientTests
     public void Api_errors_use_the_server_detail()
     {
         Assert.Equal("Invalid credentials", PlayClientApi.DetailFrom("{\"detail\":\"Invalid credentials\"}"));
+        Assert.Equal(
+            "String should have at least 8 characters",
+            PlayClientApi.DetailFrom("{\"detail\":[{\"type\":\"string_too_short\",\"loc\":[\"body\",\"password\"],\"msg\":\"String should have at least 8 characters\"}]}"));
         Assert.Equal("Request failed.", PlayClientApi.DetailFrom("not-json"));
     }
 

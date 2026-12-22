@@ -51,6 +51,23 @@ def test_customer_registers_and_logs_in_with_password(db) -> None:
     assert "player-pass-1" not in stored.password_hash
 
 
+def test_placeholder_jwt_does_not_create_the_customer(db, monkeypatch) -> None:
+    seed(db)
+    monkeypatch.setenv("JWT_SECRET", "change-me")
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        created = TestClient(app).post("/customers/register", json=CUSTOMER)
+    finally:
+        app.dependency_overrides.clear()
+    assert created.status_code == 503
+    assert created.json()["detail"] == "JWT_SECRET is not configured"
+    assert db.scalar(select(Customer).where(Customer.username == "rahul.gamer")) is None
+
+
 def test_duplicate_mobile_is_rejected(db) -> None:
     seed(db)
 

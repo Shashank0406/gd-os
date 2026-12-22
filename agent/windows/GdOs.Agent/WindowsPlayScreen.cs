@@ -432,6 +432,24 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             {
                 return;
             }
+            if (username.Trim().Length < 3 || username.Trim().Length > 32)
+            {
+                _error = "Username must be 3 to 32 characters";
+                Native.PostMessage(_hwnd, WmAppRefresh, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+            if (password.Length < 8)
+            {
+                _error = "Password must be at least 8 characters";
+                Native.PostMessage(_hwnd, WmAppRefresh, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+            if (mobile.Trim().Length < 10)
+            {
+                _error = "Enter a 10-digit Indian mobile number";
+                Native.PostMessage(_hwnd, WmAppRefresh, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
             _busy = true;
             Task.Run(async () =>
             {

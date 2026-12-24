@@ -906,8 +906,23 @@ function ClientLogin({ onSuccess, error }) {
 
   async function submit(event) {
     event.preventDefault()
-    setBusy(true)
     setLocalError("")
+    if (registering) {
+      const name = username.trim()
+      if (name.length < 3 || name.length > 32) {
+        setLocalError("Username must be 3 to 32 characters")
+        return
+      }
+      if (password.length < 8) {
+        setLocalError("Password must be at least 8 characters")
+        return
+      }
+      if (mobile.trim().length < 10) {
+        setLocalError("Enter a 10-digit Indian mobile number")
+        return
+      }
+    }
+    setBusy(true)
     try {
       const path = registering ? "/customers/register" : "/customers/login"
       const payload = registering

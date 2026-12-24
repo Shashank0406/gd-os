@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_customer, require_permission
 from app.core.login_limit import login_limiter
-from app.core.security import create_access_token, dummy_password_hash, verify_password
+from app.core.security import create_access_token, dummy_password_hash, require_jwt_secret, verify_password
 from app.db.session import get_db
 from app.models.customer import Customer
 from app.models.enums import PaymentMethod
@@ -94,6 +94,7 @@ def _auth(db: Session, customer: Customer) -> CustomerAuthOut:
 
 @router.post("/register", response_model=CustomerAuthOut, status_code=201)
 def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)) -> CustomerAuthOut:
+    require_jwt_secret()
     client_key = f"customer-register:{_client(request)}"
     login_limiter.check(client_key)
     login_limiter.record_failure(client_key)

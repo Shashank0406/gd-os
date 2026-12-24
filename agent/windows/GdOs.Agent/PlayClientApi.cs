@@ -85,9 +85,28 @@ public sealed class PlayClientApi
         try
         {
             using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("detail", out var detail) && detail.ValueKind == JsonValueKind.String)
+            if (doc.RootElement.TryGetProperty("detail", out var detail))
             {
-                return detail.GetString() ?? "Request failed.";
+                if (detail.ValueKind == JsonValueKind.String)
+                {
+                    return detail.GetString() ?? "Request failed.";
+                }
+                if (detail.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in detail.EnumerateArray())
+                    {
+                        if (item.ValueKind == JsonValueKind.Object
+                            && item.TryGetProperty("msg", out var msg)
+                            && msg.ValueKind == JsonValueKind.String)
+                        {
+                            var text = msg.GetString();
+                            if (!string.IsNullOrWhiteSpace(text))
+                            {
+                                return text;
+                            }
+                        }
+                    }
+                }
             }
         }
         catch (JsonException)

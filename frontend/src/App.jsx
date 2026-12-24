@@ -157,6 +157,8 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [timeProducts, setTimeProducts] = useState([])
   const [role, setRole] = useState("")
   const [venue, setVenue] = useState({ cafe_name: "Gamers District", currency_symbol: "₹" })
+  const [holds, setHolds] = useState([])
+  const [posItems, setPosItems] = useState([])
   const [screen, setScreen] = useState("floor")
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [floorQuery, setFloorQuery] = useState("")
@@ -166,7 +168,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
 
   async function reload() {
     try {
-      const [nextStations, nextSessions, nextPricing, nextTakings, nextUse, nextTime, nextVenue] = await Promise.all([
+      const [nextStations, nextSessions, nextPricing, nextTakings, nextUse, nextTime, nextVenue, nextHolds, nextPos] = await Promise.all([
         api("/stations", { token }),
         api("/sessions/active", { token }),
         api("/pricing", { token }),
@@ -174,6 +176,8 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
         api("/reports/utilisation", { token }),
         api("/time-products", { token }),
         api("/venue"),
+        api("/reservations", { token }),
+        api("/pos/items", { token }),
       ])
       setStations(nextStations)
       setSessions(nextSessions)
@@ -182,6 +186,8 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
       setUtilisation(nextUse)
       setTimeProducts(nextTime)
       setVenue(nextVenue)
+      setHolds(nextHolds)
+      setPosItems(nextPos.filter((item) => item.is_active))
       setError("")
     } catch (err) {
       if (err.status === 401) {
@@ -371,7 +377,10 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
                     }}
                   >
                     <strong>{station.code}</strong>
-                    <small>{tileLabel(station, sessions, nowMs)}</small>
+                    <small>
+                      {tileLabel(station, sessions, nowMs)}
+                      {holdLine(holds, station.code, nowMs)}
+                    </small>
                   </button>
                 ))}
               </div>
@@ -384,6 +393,16 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
       </section>
       <section className="panel session-panel">
         {!selected ? <p className="empty-pick">Select a station to start, recharge, or end play.</p> : null}
+        {!selected ? (
+          <SnackSale
+            token={token}
+            items={posItems}
+            venue={venue}
+            onSold={reload}
+            onUnauthorized={onUnauthorized}
+            onNotice={setNotice}
+          />
+        ) : null}
         {selected ? (
           <div className="panel-head">
             <p className="eyebrow">{selected.device_type.replaceAll("_", " ")}</p>
@@ -408,6 +427,17 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             nowMs={nowMs}
           />
         ) : null}
+        {selected && selected.is_billable && active ? (
+          <SnackSale
+            token={token}
+            items={posItems}
+            venue={venue}
+            session={active}
+            onSold={reload}
+            onUnauthorized={onUnauthorized}
+            onNotice={setNotice}
+          />
+        ) : null}
         {selected && selected.is_billable && !active && selected.status === "AVAILABLE" ? (
           <StartPanel
             token={token}
@@ -419,7 +449,28 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             onUnauthorized={onUnauthorized}
             onNotice={setNotice}
             utilisation={utilisation}
+            hold={coveringHold(holds, selected.code, nowMs)}
           />
+        ) : null}
+        {selected && selected.is_billable && !active && selected.status === "AVAILABLE" ? (
+          <HoldPanel
+            token={token}
+            station={selected}
+            holds={holds.filter((item) => item.station_code === selected.code)}
+            onChanged={reload}
+            onUnauthorized={onUnauthorized}
+            onNotice={setNotice}
+          />
+        ) : null}
+        {holds.length > 0 && !selected ? (
+          <div className="group holds">
+            <h2>Holds</h2>
+            {holds.map((item) => (
+              <p key={item.id} className="takings">
+                {item.station_code} · {item.holder_name} · {item.starts_at_local.slice(11, 16)}–{item.ends_at_local.slice(11, 16)}
+              </p>
+            ))}
+          </div>
         ) : null}
         {selected && selected.is_billable && !active && canManage ? (
           <StatusControls
@@ -444,7 +495,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   )
 }
 
-function StartPanel({ token, station, pricing, timeProducts = [], venue, utilisation, onStarted, onUnauthorized, onNotice }) {
+function StartPanel({ token, station, pricing, timeProducts = [], venue, utilisation, hold, onStarted, onUnauthorized, onNotice }) {
   const [lookup, setLookup] = useState("")
   const [matches, setMatches] = useState([])
   const [customer, setCustomer] = useState(null)
@@ -554,6 +605,9 @@ function StartPanel({ token, station, pricing, timeProducts = [], venue, utilisa
     if (mode === "PREPAID") {
       body.duration_seconds = duration
     }
+    if (hold) {
+      body.reservation_id = hold.id
+    }
     try {
       const started = await api("/sessions", { method: "POST", token, body })
       onNotice(`${station.code} started. Paid ₹${started.amount_paid_rupees}. Rate ₹${started.hourly_rate_rupees}/hour.`)
@@ -579,6 +633,7 @@ function StartPanel({ token, station, pricing, timeProducts = [], venue, utilisa
           {plan?.effective_label ? ` · ${plan.effective_label}` : ""}
         </p>
         <p>Used today {formatUse(usedSeconds(utilisation, station.code))}</p>
+        {hold ? <p className="takings">Held for {hold.holder_name} until {hold.ends_at_local.slice(11, 16)}</p> : null}
       </div>
       <label>
         Mobile, name, or username
@@ -1171,6 +1226,197 @@ function MethodPicker({ method, onChange, wallet, venue }) {
         </button>
       ))}
     </div>
+  )
+}
+
+function SnackSale({ token, items, venue, session, onSold, onUnauthorized, onNotice }) {
+  const [code, setCode] = useState((items[0] && items[0].code) || "")
+  const [quantity, setQuantity] = useState("1")
+  const [method, setMethod] = useState("CASH")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const chosen = items.find((item) => item.code === code)
+  const symbol = venue?.currency_symbol || "₹"
+  const due = chosen ? (Number(chosen.price_rupees) * Number(quantity || 0)).toFixed(2) : "0.00"
+
+  useEffect(() => {
+    setCode((current) => current || (items[0] && items[0].code) || "")
+  }, [items])
+
+  async function sell(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError("")
+    try {
+      const sold = await api("/pos/sales", {
+        method: "POST",
+        token,
+        body: {
+          item_code: code,
+          quantity: Number(quantity),
+          payment_method: method,
+          session_id: session ? session.id : null,
+        },
+      })
+      onNotice(`Sold ${sold.quantity} · ${sold.item_name} · ${symbol}${sold.amount_rupees}.`)
+      await onSold()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (items.length === 0) {
+    return null
+  }
+
+  return (
+    <form className="stack" onSubmit={sell}>
+      <h2>{session ? `Snacks for ${session.station_code}` : "Counter snacks"}</h2>
+      <label>
+        Item
+        <select value={code} onChange={(event) => setCode(event.target.value)}>
+          {items.map((item) => (
+            <option key={item.code} value={item.code}>
+              {item.name} · {symbol}
+              {item.price_rupees}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Quantity
+        <input type="number" min="1" max="20" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+      </label>
+      <MethodPicker method={method} onChange={setMethod} wallet={Boolean(session?.customer_id && Number(session.wallet_balance_rupees) > 0)} venue={venue} />
+      {error ? <p className="error">{error}</p> : null}
+      <button type="submit" disabled={busy || !code}>
+        Sell {symbol}
+        {due}
+      </button>
+    </form>
+  )
+}
+
+function coveringHold(holds, stationCode, nowMs) {
+  return (holds || []).find((item) => {
+    if (item.station_code !== stationCode) {
+      return false
+    }
+    const start = Date.parse(item.starts_at_utc)
+    const end = Date.parse(item.ends_at_utc)
+    return start <= nowMs && end > nowMs
+  })
+}
+
+function holdLine(holds, stationCode, nowMs) {
+  const hold = coveringHold(holds, stationCode, nowMs) || (holds || []).find((item) => item.station_code === stationCode)
+  return hold ? ` · Hold ${hold.holder_name}` : ""
+}
+
+function localInputValue(date = new Date()) {
+  const pad = (value) => String(value).padStart(2, "0")
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function HoldPanel({ token, station, holds, onChanged, onUnauthorized, onNotice }) {
+  const [holder, setHolder] = useState("")
+  const [starts, setStarts] = useState(() => localInputValue())
+  const [hours, setHours] = useState("1")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    setHolder("")
+    setStarts(localInputValue())
+    setHours("1")
+    setError("")
+  }, [station.code])
+
+  async function book(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError("")
+    try {
+      await api("/reservations", {
+        method: "POST",
+        token,
+        body: {
+          station_code: station.code,
+          guest_label: holder,
+          starts_at: new Date(starts).toISOString(),
+          duration_seconds: Math.round(Number(hours) * 3600),
+        },
+      })
+      onNotice(`${station.code} held for ${holder}.`)
+      setHolder("")
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function cancel(id) {
+    setBusy(true)
+    setError("")
+    try {
+      await api(`/reservations/${id}/cancel`, { method: "POST", token })
+      onNotice("Hold cancelled.")
+      await onChanged()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+      } else {
+        setError(err.message)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack" onSubmit={book}>
+      <h2>Hold {station.code}</h2>
+      <label>
+        Guest name
+        <input value={holder} onChange={(event) => setHolder(event.target.value)} />
+      </label>
+      <div className="row">
+        <label>
+          Starts
+          <input type="datetime-local" value={starts} onChange={(event) => setStarts(event.target.value)} />
+        </label>
+        <label>
+          Hours
+          <input type="number" min="0.5" max="12" step="0.5" value={hours} onChange={(event) => setHours(event.target.value)} />
+        </label>
+      </div>
+      {error ? <p className="error">{error}</p> : null}
+      <button type="submit" disabled={busy || !holder.trim()}>
+        Hold station
+      </button>
+      {holds.map((item) => (
+        <div className="hold-row" key={item.id}>
+          <p className="takings">
+            {item.holder_name} · {item.starts_at_local.slice(11, 16)}–{item.ends_at_local.slice(11, 16)}
+          </p>
+          <button type="button" className="secondary" disabled={busy} onClick={() => cancel(item.id)}>
+            Cancel
+          </button>
+        </div>
+      ))}
+    </form>
   )
 }
 

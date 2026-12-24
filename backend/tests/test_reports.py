@@ -193,6 +193,86 @@ def test_utilisation_splits_when_a_session_moves(db) -> None:
     assert report["occupied_seconds"] == 100
 
 
+def test_day_report_splits_revenue_occupancy_and_staff_actions(db) -> None:
+    seed(db)
+    cashier = create_user(
+        db,
+        username="day-desk",
+        password=TEST_PASSWORD,
+        display_name="Desk",
+        role_name="CASHIER",
+        actor=None,
+    )
+    from app.services.time_ledger import recharge
+
+    morning_player = make_player(db)
+    lot = recharge(
+        db,
+        customer_id=str(morning_player.id),
+        staff=cashier,
+        product_code="PC-1H",
+        payment_method=PaymentMethod.UPI,
+        now=MORNING_UTC,
+    )
+    sold = f"{lot.amount_rupees:.2f}"
+    play = start_session(
+        db,
+        station_code="PC-07",
+        staff=cashier,
+        billing_mode=BillingMode.ACCOUNT_TIME,
+        customer_id=str(morning_player.id),
+        now=MORNING_UTC,
+    )
+    end_session(
+        db,
+        session_id=str(play.id),
+        staff=cashier,
+        payment_method=PaymentMethod.CASH,
+        now=MORNING_UTC + timedelta(minutes=30),
+    )
+    live_player = make_player(db)
+    recharge(
+        db,
+        customer_id=str(live_player.id),
+        staff=cashier,
+        product_code="PC-1H",
+        payment_method=PaymentMethod.CASH,
+        now=datetime.now(timezone.utc),
+    )
+
+    with staff_client(db, "MANAGER", "day-manager") as client:
+        report = client.get("/reports/day?date=2026-11-22")
+        today = client.get("/reports/day")
+        denied_day = None
+    with staff_client(db, "CASHIER", "day-cashier") as client:
+        denied_day = client.get("/reports/day?date=2026-11-22")
+
+    assert report.status_code == 200, report.text
+    body = report.json()
+    assert body["timezone"] == "Asia/Kolkata"
+    assert body["takings"]["total_rupees"] == sold
+    hours = {row["hour"]: row for row in body["revenue_by_hour"]}
+    assert hours[9]["amount_rupees"] == sold
+    assert hours[9]["payment_count"] == 1
+    assert hours[10]["amount_rupees"] == "0.00"
+    packages = {row["code"]: row for row in body["revenue_by_package"]}
+    assert packages["PC-1H"]["count"] == 1
+    assert packages["PC-1H"]["amount_rupees"] == sold
+    assert packages["PC-1H"]["kind"] == "TIME"
+    pc07 = {row["station_code"]: row for row in body["occupancy"]["stations"]}
+    assert pc07["PC-07"]["occupied_seconds"] == 1800
+    assert body["occupancy"]["billable_stations"] == 20
+    assert body["occupancy"]["occupied_seconds"] == 1800
+    assert body["occupancy"]["available_seconds"] == 20 * 86400
+    assert float(body["occupancy"]["occupancy_percent"]) > 0
+    assert today.status_code == 200, today.text
+    actions = {row["action"]: row["count"] for row in today.json()["staff_actions"]["by_action"]}
+    assert actions["time.recharged"] >= 1
+    actors = {row["username"]: row["count"] for row in today.json()["staff_actions"]["by_actor"]}
+    assert actors["day-desk"] >= 1
+    assert denied_day.status_code == 403
+
+
 def test_customer_cannot_read_takings(db) -> None:
     seed(db)
 
@@ -214,7 +294,9 @@ def test_customer_cannot_read_takings(db) -> None:
         token = registered.json()["access_token"]
         denied = client.get("/reports/takings", headers={"Authorization": f"Bearer {token}"})
         denied_use = client.get("/reports/utilisation", headers={"Authorization": f"Bearer {token}"})
+        denied_day = client.get("/reports/day", headers={"Authorization": f"Bearer {token}"})
     finally:
         app.dependency_overrides.clear()
     assert denied.status_code == 401
     assert denied_use.status_code == 401
+    assert denied_day.status_code == 401

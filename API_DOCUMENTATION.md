@@ -75,7 +75,7 @@ Requires a customer token. Returns the customer's open session, the amount due, 
 
 ## POST /sessions
 
-Requires `sessions.operate`. Starts a session on an available customer station. `CASHIER-01` is rejected. `billing_mode` is `POSTPAID`, `PREPAID`, or `FREE_PLAY`. Prepaid hourly needs `duration_seconds` and a payment method. A package needs `package_code`. `payment_method` may be `WALLET` when a customer has enough balance. A guest cannot use the wallet. If a reservation covers the start time, `reservation_id` is required. The response includes the saved hourly rate and the start time in UTC and Asia/Kolkata.
+Requires `sessions.operate`. Starts a session on an available customer station. `CASHIER-01` is rejected. `billing_mode` is `POSTPAID`, `PREPAID`, or `FREE_PLAY`. Prepaid hourly needs `duration_seconds` and a payment method. A package needs `package_code`. `payment_method` may be `WALLET` when a customer has enough balance. A guest cannot use the wallet. If a reservation covers the start time, `reservation_id` is required unless the signed-in GD account is the customer on that hold. The response includes the saved hourly rate and the start time in UTC and Asia/Kolkata.
 
 ## GET /sessions/{id}/due
 
@@ -161,6 +161,30 @@ Customer token. Body is the paired MAC, hardware id, and `app` from `GET /agent/
 
 No staff token. The active Home / Games / Apps tiles for the PC client.
 
+## GET /booking/link
+
+No token. Returns the café name and the LAN `/book` URL for this server.
+
+## GET /booking/qr.svg
+
+No token. SVG QR for the LAN `/book` URL.
+
+## GET /booking/stations
+
+Customer token. Billable stations that can be held.
+
+## GET /booking/mine
+
+Customer token. Upcoming holds for that GD account.
+
+## POST /booking
+
+Customer token. Holds a station on that account. `starts_at` is an ISO time. `duration_seconds` is from 1800 to 43200. Two upcoming holds per account is the limit.
+
+## POST /booking/{id}/cancel
+
+Customer token. Cancels that account's scheduled hold.
+
 ## POST /reservations
 
 Requires `sessions.operate`. Holds a billable station for a guest or customer. `starts_at` is an ISO time. `duration_seconds` is from 1800 to 43200. Overlapping holds on the same station return 409. The cashier workstation is rejected.
@@ -177,9 +201,29 @@ Requires `sessions.operate`. Cancels a scheduled hold.
 
 Requires `sessions.read`. Optional `date` is `YYYY-MM-DD` in Asia/Kolkata. Each billable station has `occupied_seconds` for that day. An open session is counted up to the server clock. A session that crosses midnight is split. A move splits occupied time across the stations that were used. `CASHIER-01` is omitted. Occupied time is not the billed duration.
 
+## GET /reports/day
+
+Requires `audit.read`. Managers and the owner can open it. A cashier receives `403`. Optional `date` is `YYYY-MM-DD` in the café timezone. The body has the day’s takings, occupancy percent against elapsed billable station time, revenue for each local hour, revenue grouped by time pack, membership, wallet top-up, snack or drink, or station session, and staff audit actions for that day.
+
 ## GET /reports/takings
 
-Requires `sessions.read`. Optional `date` is `YYYY-MM-DD`. When it is omitted, the date is today in Asia/Kolkata. The total is the sum of session payments, membership sales, and wallet top-ups recorded on that local day. A payment just before midnight stays on that day, and one at midnight belongs to the next day. Membership sales use station code `MEMBER`. Wallet top-ups use station code `WALLET`. Spending from a wallet is not counted again.
+Requires `sessions.read`. Optional `date` is `YYYY-MM-DD`. When it is omitted, the date is today in Asia/Kolkata. The total is the sum of session payments, membership sales, wallet top-ups, PC time packs, and snack or drink sales recorded on that local day. A payment just before midnight stays on that day, and one at midnight belongs to the next day. Membership sales use station code `MEMBER`. Wallet top-ups use station code `WALLET`. Spending from a wallet is not counted again.
+
+## GET /pos/items
+
+Requires `pricing.read`. Active snacks and drinks. The owner also sees hidden items.
+
+## POST /pos/items
+
+Requires `pricing.write`. Body: `code`, `name`, `category` (`SNACK` or `DRINK`), and `price_rupees`.
+
+## PATCH /pos/items/{id}
+
+Requires `pricing.write`. Can change name, category, price, or hide the item.
+
+## POST /pos/sales
+
+Requires `sessions.operate`. Body: `item_code`, `quantity` from 1 to 20, `payment_method`, and optional `session_id` or `customer_id`. A session sale copies that session’s GD account when one is present. Wallet needs that account. The play bill is unchanged. Cash, UPI, and card count in takings. A wallet sale does not count again.
 
 ## GET /venue
 

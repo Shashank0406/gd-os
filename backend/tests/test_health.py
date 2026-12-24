@@ -14,3 +14,4 @@ def test_health_reports_gd_os_and_utc() -> None:
     assert body["service"] == "gd-os"
     assert body["product"] == "Gamers District Operating System"
     assert body["time_utc"].endswith("+00:00")
+    assert body["version"] == app.version

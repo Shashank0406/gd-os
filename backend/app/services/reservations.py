@@ -27,7 +27,7 @@ def book_reservation(
     db: Session,
     *,
     station_code: str,
-    staff: User,
+    staff: User | None,
     starts_at: datetime,
     duration_seconds: int,
     customer_id: str | None = None,
@@ -46,12 +46,16 @@ def book_reservation(
     label = guest_label.strip() if guest_label else None
     if customer is None and not label:
         raise ReservationError(422, "Choose a customer or enter a guest name")
+    if staff is None and customer is not None:
+        held = upcoming_for_customer(db, customer.id, now=moment)
+        if len(held) >= 2:
+            raise ReservationError(409, "This account already has two upcoming bookings")
     _reject_overlap(db, station, start, end)
     reservation = Reservation(
         station_id=station.id,
         customer_id=None if customer is None else customer.id,
         guest_label=label,
-        staff_user_id=staff.id,
+        staff_user_id=None if staff is None else staff.id,
         status=ReservationStatus.SCHEDULED,
         starts_at=start,
         ends_at=end,
@@ -75,9 +79,26 @@ def book_reservation(
     return reservation
 
 
-def cancel_reservation(db: Session, *, reservation_id: str, staff: User) -> Reservation:
+def upcoming_for_customer(db: Session, customer_id, *, now: datetime | None = None) -> list[Reservation]:
+    moment = _utc(now)
+    return list(
+        db.scalars(
+            select(Reservation)
+            .where(
+                Reservation.customer_id == customer_id,
+                Reservation.status == ReservationStatus.SCHEDULED,
+                Reservation.ends_at > moment,
+            )
+            .order_by(Reservation.starts_at)
+        )
+    )
+
+
+def cancel_reservation(db: Session, *, reservation_id: str, staff: User | None, customer_id: str | None = None) -> Reservation:
     reservation = db.get(Reservation, reservation_id)
     if reservation is None:
+        raise ReservationError(404, "Reservation not found")
+    if customer_id is not None and str(reservation.customer_id) != customer_id:
         raise ReservationError(404, "Reservation not found")
     if reservation.status != ReservationStatus.SCHEDULED:
         raise ReservationError(409, "That reservation is no longer scheduled")
@@ -111,7 +132,14 @@ def upcoming(db: Session, *, now: datetime | None = None) -> list[Reservation]:
     )
 
 
-def claim_for_start(db: Session, *, station: Station, reservation_id: str | None, started_at: datetime) -> Reservation | None:
+def claim_for_start(
+    db: Session,
+    *,
+    station: Station,
+    reservation_id: str | None,
+    started_at: datetime,
+    customer_id: str | None = None,
+) -> Reservation | None:
     covering = db.scalar(
         select(Reservation).where(
             Reservation.station_id == station.id,
@@ -124,9 +152,11 @@ def claim_for_start(db: Session, *, station: Station, reservation_id: str | None
         if reservation_id:
             raise ReservationError(422, "That reservation does not cover this start time")
         return None
-    if reservation_id is None or str(covering.id) != reservation_id:
-        raise ReservationError(409, "This station is reserved")
-    return covering
+    if reservation_id is not None and str(covering.id) == reservation_id:
+        return covering
+    if customer_id and covering.customer_id is not None and str(covering.customer_id) == customer_id:
+        return covering
+    raise ReservationError(409, "This station is reserved")
 
 
 def mark_started(reservation: Reservation, session_id) -> None:
@@ -153,7 +183,7 @@ def _station(db: Session, code: str) -> Station:
         raise ReservationError(404, "Station not found")
     if not station.is_customer_station or not station.is_billable:
         raise ReservationError(422, "This station cannot be reserved")
-    if station.status != StationStatus.AVAILABLE:
+    if station.status in {StationStatus.MAINTENANCE, StationStatus.DISABLED}:
         raise ReservationError(409, "This station is not available")
     return station
 

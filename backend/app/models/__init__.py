@@ -12,6 +12,7 @@ from app.models.pricing import Package, PriceChangeLog, PricingPlan, PricingSche
 from app.models.play_session import Payment, PlaySession, SessionExtension, SessionStay
 from app.models.time_ledger import AccountTimeLot, TimeProduct
 from app.models.wallet import WalletEntry
+from app.models.pos import PosItem, PosSale
 from app.models.reservation import Reservation
 from app.models.station import Station
 
@@ -29,6 +30,8 @@ __all__ = [
     "Payment",
     "Permission",
     "PlaySession",
+    "PosItem",
+    "PosSale",
     "PriceChangeLog",
     "PricingPlan",
     "PricingSchedule",

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.agent import router as agent_router
 from app.api.audit import router as audit_router
+from app.api.booking import router as booking_router
 from app.api.auth import router as auth_router
 from app.api.customers import router as customers_router
 from app.api.memberships import router as memberships_router
@@ -19,6 +20,7 @@ from app.api.sessions import router as sessions_router
 from app.api.staff import router as staff_router
 from app.api.stations import router as stations_router
 from app.api.play_apps import router as play_apps_router
+from app.api.pos import router as pos_router
 from app.api.time_products import router as time_products_router
 from app.api.venue import router as venue_router
 from app.core.config import get_settings
@@ -29,7 +31,7 @@ settings = get_settings()
 app = FastAPI(
     title="GD OS",
     summary="Gamers District Operating System",
-    version="0.78.0",
+    version="0.82.0",
 )
 app.include_router(auth_router)
 app.include_router(customers_router)
@@ -44,7 +46,9 @@ app.include_router(reports_router)
 app.include_router(reservations_router)
 app.include_router(time_products_router)
 app.include_router(play_apps_router)
+app.include_router(pos_router)
 app.include_router(venue_router)
+app.include_router(booking_router)
 
 
 @app.get("/health")
@@ -55,6 +59,7 @@ def health() -> dict[str, str]:
         "service": settings.service_name,
         "product": settings.product_name,
         "time_utc": datetime.now(timezone.utc).isoformat(),
+        "version": app.version,
     }
 
 
@@ -87,4 +92,8 @@ if _cashier_static is not None:
 
     @app.get("/play", include_in_schema=False)
     def play_app() -> FileResponse:
+        return FileResponse(_cashier_static / "index.html")
+
+    @app.get("/book", include_in_schema=False)
+    def book_app() -> FileResponse:
         return FileResponse(_cashier_static / "index.html")

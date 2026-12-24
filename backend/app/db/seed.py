@@ -17,7 +17,9 @@ from app.services.access import ensure_access
 from app.models.enums import TimeValidity
 from app.models.membership import MembershipPlan
 from app.models.pricing import Package, PriceChangeLog, PricingPlan
+from app.models.enums import PosCategory
 from app.models.play_app import PlayApp
+from app.models.pos import PosItem
 from app.models.time_ledger import TimeProduct
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
@@ -64,6 +66,13 @@ PLAY_APPS: tuple[tuple[str, str, str, str, str, int], ...] = (
     ("games", "All games", "games", "Steam library", "steam://open/games", 99),
 )
 
+POS_ITEMS: tuple[tuple[str, str, PosCategory, str, int], ...] = (
+    ("WATER", "Water", PosCategory.DRINK, "20.00", 1),
+    ("COLA", "Cola", PosCategory.DRINK, "40.00", 2),
+    ("TEA", "Tea", PosCategory.DRINK, "25.00", 3),
+    ("CHIPS", "Chips", PosCategory.SNACK, "30.00", 4),
+)
+
 
 @dataclass(frozen=True)
 class SeedResult:
@@ -73,6 +82,7 @@ class SeedResult:
     memberships_inserted: int
     time_products_inserted: int
     play_apps_inserted: int
+    pos_items_inserted: int
 
 
 def seed(session: Session) -> SeedResult:
@@ -82,6 +92,7 @@ def seed(session: Session) -> SeedResult:
     memberships_inserted = _seed_memberships(session)
     time_products_inserted = _seed_time_products(session)
     play_apps_inserted = _seed_play_apps(session)
+    pos_items_inserted = _seed_pos_items(session)
     from app.services.venue_settings import ensure_venue
 
     ensure_venue(session)
@@ -94,6 +105,7 @@ def seed(session: Session) -> SeedResult:
         memberships_inserted,
         time_products_inserted,
         play_apps_inserted,
+        pos_items_inserted,
     )
 
 
@@ -273,6 +285,27 @@ def _seed_play_apps(session: Session) -> int:
     return inserted
 
 
+def _seed_pos_items(session: Session) -> int:
+    inserted = 0
+    for code, name, category, price, sort_order in POS_ITEMS:
+        exists = session.scalar(select(PosItem.id).where(PosItem.code == code))
+        if exists is not None:
+            continue
+        session.add(
+            PosItem(
+                code=code,
+                name=name,
+                category=category,
+                price_rupees=rupees(price),
+                is_active=True,
+                sort_order=sort_order,
+            )
+        )
+        inserted += 1
+    session.flush()
+    return inserted
+
+
 def _log_initial_price(session: Session, entity_type: str, entity_id, field_name: str, value: Decimal) -> None:
     session.add(
         PriceChangeLog(
@@ -299,7 +332,8 @@ def main() -> None:
         f"packages={result.packages_inserted} "
         f"memberships={result.memberships_inserted} "
         f"time_products={result.time_products_inserted} "
-        f"play_apps={result.play_apps_inserted}"
+        f"play_apps={result.play_apps_inserted} "
+        f"pos_items={result.pos_items_inserted}"
     )
 
 

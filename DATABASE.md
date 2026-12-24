@@ -25,6 +25,8 @@ Migrations:
 - `0017_play_apps` stores the café play catalog.
 - `0018_launcher_phase` and `0019_play_recents` store launcher tiles and recent play-home picks.
 - `0020_venue_settings` stores one café row: name, timezone, currency, symbol, and payment methods. Seed is Gamers District, Asia/Kolkata, INR, ₹, and cash, UPI, and card.
+- `0021_pos` stores snack and drink items and sales. A sale can attach to a session. Seed is water ₹20, cola ₹40, tea ₹25, and chips ₹30.
+- `0022_customer_booking` lets a GD account hold a station without a staff actor. `reservations.staff_user_id` can be empty on that self-booked hold.
 
 Tables in this migration:
 

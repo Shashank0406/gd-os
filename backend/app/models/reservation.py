@@ -22,7 +22,7 @@ class Reservation(Base):
     station_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("stations.id"), nullable=False)
     customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id"))
     guest_label: Mapped[str | None] = mapped_column(String(80))
-    staff_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    staff_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     session_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sessions.id"))
     status: Mapped[ReservationStatus] = mapped_column(
         Enum(ReservationStatus, native_enum=False, length=16),

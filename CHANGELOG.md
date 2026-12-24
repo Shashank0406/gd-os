@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.82.0 — LAN booking and QR
+
+- A player on café Wi-Fi can open `/book`, sign in with a GD account, and hold a station. The floor lists that hold.
+- Office shows a QR for the LAN booking page. The QR is drawn on this server.
+- A player can cancel only their own upcoming hold. Two upcoming holds per account is the limit.
+
+## 0.81.0 — Desk snacks and drinks
+
+- Office can keep a snack and drink list. The seed starts with water, cola, tea, and chips.
+- The floor can sell those items at the counter or onto an open session. A session sale does not change the play bill.
+- Cash, UPI, card, and a GD wallet can pay. Cash sales count in today’s takings and the day report.
+
+## 0.80.0 — Desk holds and café server ops
+
+- The floor can hold a free station for a guest, list upcoming holds, and start that hold from the station panel.
+- A GD account booked onto a station can start that hold by signing in. Another account is still refused.
+- Office shows API version, database readiness, Windows backup commands, and reboot recovery notes.
+- `scripts/backup.ps1` and `scripts/restore.ps1` dump and restore the café database from Windows without UTF-16 redirection.
+
+## 0.79.0 — Manager day report
+
+- Office shows one café-day report: occupancy, takings, revenue by hour, revenue by pack, and staff actions. A manager can download that day as CSV.
+- `GET /reports/day` is for managers and the owner. A cashier still sees today’s takings on the floor.
+
 ## 0.78.0 — Café desk, venue settings, and a quieter agent heartbeat
 
 - The cashier floor and Office use a black and ice-blue desk: occupancy chips, station tiles, and a session panel on the right. Sign-in, the floor header, and the play client show the café name from venue settings.

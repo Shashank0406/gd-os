@@ -28,7 +28,8 @@ Working now:
 - PC pairing and a heartbeat that returns lock or unlock from the server
 - Daily takings in rupees, using the café timezone day, on the cashier floor
 - Database backup and a confirmed restore that leaves the Docker volume in place
-- Desk recharge in cash, UPI, or card (no Stripe, no public booking portal, no membership perks)
+- Desk recharge in cash, UPI, or card (no Stripe, no internet booking portal, no membership perks)
+- A player on café Wi-Fi can book a station at `/book`. Office shows the QR for that LAN page
 - A receipt for each closed session, shown after payment
 - Maintenance and disabled stations, which stay out of play until a manager returns them
 - A Windows PC agent that covers the desktop when the server says lock, and hides that cover when a session is active
@@ -77,9 +78,14 @@ Working now:
 - Office sets the café name, timezone, currency, and payment methods. Those values brand sign-in, the floor, and the play client
 - A manager can add stations from Office instead of relying only on the seed layout
 - The cashier floor and Office use a black and ice-blue desk layout
+- Office shows a day report for occupancy, revenue by hour and pack, and staff actions
+- The floor can hold a station for a guest and start that hold from the desk
+- Office shows server version, database readiness, and Windows backup steps
+- The desk can sell snacks and drinks at the counter or onto an open session
+- A player on café Wi-Fi can hold a station from `/book` after signing in with a GD account
 - The Windows agent keeps play open after one missed heartbeat, closes idle HTTP connections, and retries the next tick
 
-The Windows cover has not been tried on a diskless PC. The Mac build prints `LOCK`, `UNLOCK`, and `LAUNCH`. Food and beverage, and loyalty, are later.
+The Windows cover has not been tried on a diskless PC. The Mac build prints `LOCK`, `UNLOCK`, and `LAUNCH`. Loyalty is later.
 
 A second café installs the same self-hosted stack on its own server. Steps are in [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -101,7 +107,7 @@ docker compose up -d --build
 curl http://localhost:8000/health
 ```
 
-The cashier screen is `http://localhost:8000` after the containers are up. Sign in with the staff username from `.env`. On this Mac, `http://localhost:8000/play` is a browser check of the same flow. Café PCs run `gdos-agent.exe` as the play client.
+The cashier screen is `http://localhost:8000` after the containers are up. Sign in with the staff username from `.env`. On this Mac, `http://localhost:8000/play` is a browser check of the same flow. `http://localhost:8000/book` is the LAN booking page. Café PCs run `gdos-agent.exe` as the play client.
 
 Windows production steps are in [DEPLOYMENT.md](DEPLOYMENT.md).
 

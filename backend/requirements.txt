@@ -10,3 +10,4 @@ httpx==0.28.1
 tzdata==2025.2
 pytest==8.3.4
 cryptography==44.0.0
+segno==1.6.1

@@ -51,3 +51,8 @@ class PaymentMethod(str, Enum):
 class WalletEntryKind(str, Enum):
     TOPUP = "TOPUP"
     SPEND = "SPEND"
+
+
+class PosCategory(str, Enum):
+    SNACK = "SNACK"
+    DRINK = "DRINK"

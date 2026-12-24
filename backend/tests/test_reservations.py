@@ -76,6 +76,32 @@ def test_overlapping_reservation_is_rejected_and_a_start_uses_the_hold(db) -> No
     assert reservation.status == ReservationStatus.STARTED
 
 
+def test_booked_customer_can_start_the_held_station(db) -> None:
+    seed(db)
+    player = make_player(db)
+    with staff_client(db, "CASHIER", "reserve-member") as client:
+        booked = client.post(
+            "/reservations",
+            json={
+                "station_code": "PC-14",
+                "customer_id": str(player.id),
+                "starts_at": _now().isoformat(),
+                "duration_seconds": 3600,
+            },
+        )
+        assert booked.status_code == 201, booked.text
+        other = client.post(
+            "/sessions",
+            json={"station_code": "PC-14", "billing_mode": "ACCOUNT_TIME", "customer_id": str(make_player(db).id)},
+        )
+        started = client.post(
+            "/sessions",
+            json={"station_code": "PC-14", "billing_mode": "ACCOUNT_TIME", "customer_id": str(player.id)},
+        )
+    assert other.status_code == 409
+    assert started.status_code == 201, started.text
+
+
 def test_future_reservation_does_not_block_play_now(db) -> None:
     seed(db)
     with staff_client(db, "CASHIER", "reserve-later") as client:

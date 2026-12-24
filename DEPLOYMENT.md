@@ -51,7 +51,15 @@ Restoring replaces the target database. It does not delete the Docker volume. Th
 GD_OS_RESTORE_CONFIRM=yes sh scripts/restore.sh backups/gdos-YYYYMMDDTHHMMSSZ.sql
 ```
 
-On the Windows server, run these from WSL in the repository folder. PowerShell redirection can corrupt a SQL dump. A Windows reboot of Docker has still not been tested.
+On the Windows server, from the repository folder in PowerShell:
+
+```powershell
+.\scripts\backup.ps1
+$env:GD_OS_RESTORE_CONFIRM = "yes"
+.\scripts\restore.ps1 backups\gdos-YYYYMMDDTHHMMSSZ.sql
+```
+
+Those scripts dump through `cmd` redirection so the SQL file stays UTF-8. WSL can still run `scripts/backup.sh`. A Windows reboot of Docker has still not been tested.
 
 ## Windows agent
 
@@ -82,7 +90,7 @@ Each café runs its own GD OS server. There is no shared cloud tenant.
 1. Copy this repository onto that café's Windows server. Do not copy another café's `.env`, database volume, or `gdos-agent.json`.
 2. Copy `.env.example` to `.env`. Set a new `POSTGRES_PASSWORD`, `DATABASE_URL`, `JWT_SECRET`, and admin password. `CAFE_TIMEZONE` is the fallback until Office saves the venue timezone.
 3. Start the stack with `docker compose up -d --build`. Confirm `GET /health` and `GET /ready`.
-4. Open `http://<server-lan-ip>:8000`, sign in as the admin, and in Office save the café name, timezone, currency, and payment methods.
+4. Open `http://<server-lan-ip>:8000`, sign in as the admin, and in Office save the café name, timezone, currency, and payment methods. Players on café Wi-Fi book from `http://<server-lan-ip>:8000/book`, or by scanning the Office QR.
 5. Add this café's PCs, PS5s, and simulators from Office if the seed layout is not the floor you have. Pair each gaming PC with its MAC address and hardware id.
 6. On each gaming PC, copy `gdos-agent.exe` and `gdos-agent.json` with that café's `base_url`. Run `install-startup.ps1` in the player account.
 7. Allow inbound TCP 8000 from that café LAN only. Keep PostgreSQL off the public firewall.

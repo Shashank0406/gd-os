@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
+import { BookingQr } from "./BookingQr.jsx"
+import { Ops } from "./Ops.jsx"
+import { Reports } from "./Reports.jsx"
 
 export function Office({ token, role, staffName, pricing, stations, venue, onReload, onUnauthorized }) {
   const canWriteStaff = role === "SUPER_ADMIN"
@@ -37,6 +40,9 @@ export function Office({ token, role, staffName, pricing, stations, venue, onRel
     <section className="office">
       {error ? <p className="error">{error}</p> : null}
       {notice ? <p className="takings">{notice}</p> : null}
+      <Reports token={token} venue={venue} onUnauthorized={onUnauthorized} />
+      <Ops token={token} onUnauthorized={onUnauthorized} />
+      <BookingQr />
       <VenueCard
         token={token}
         venue={venue}
@@ -70,6 +76,14 @@ export function Office({ token, role, staffName, pricing, stations, venue, onRel
       <PlayHome
         token={token}
         canWrite={canWritePrice}
+        onUnauthorized={onUnauthorized}
+        onNotice={setNotice}
+        onError={setError}
+      />
+      <PosCatalog
+        token={token}
+        canWrite={canWritePrice}
+        venue={venue}
         onUnauthorized={onUnauthorized}
         onNotice={setNotice}
         onError={setError}
@@ -1352,6 +1366,142 @@ function StationSetup({ token, canWrite, onReload, onUnauthorized, onNotice, onE
         Add station
       </button>
     </form>
+  )
+}
+
+function PosCatalog({ token, canWrite, venue, onUnauthorized, onNotice, onError }) {
+  const [items, setItems] = useState([])
+  const [code, setCode] = useState("")
+  const [name, setName] = useState("")
+  const [category, setCategory] = useState("DRINK")
+  const [price, setPrice] = useState("")
+  const [busy, setBusy] = useState(false)
+  const symbol = venue?.currency_symbol || "₹"
+
+  async function reload() {
+    try {
+      setItems(await api("/pos/items", { token }))
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      onError(err.message)
+    }
+  }
+
+  useEffect(() => {
+    reload()
+  }, [token])
+
+  async function add(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await api("/pos/items", {
+        method: "POST",
+        token,
+        body: { code, name, category, price_rupees: price },
+      })
+      onNotice(`${code.toUpperCase()} added.`)
+      setCode("")
+      setName("")
+      setPrice("")
+      await reload()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      onError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function save(item, next) {
+    try {
+      await api(`/pos/items/${item.id}`, { method: "PATCH", token, body: next })
+      onNotice(`${item.code} saved.`)
+      await reload()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      onError(err.message)
+    }
+  }
+
+  return (
+    <div className="group">
+      <h2>Snacks and drinks</h2>
+      <p className="takings">Desk sales can attach to an open session. They do not change the play bill.</p>
+      {items.map((item) => (
+        <PosItemRow key={item.id} item={item} symbol={symbol} canWrite={canWrite} onSave={save} />
+      ))}
+      {canWrite ? (
+        <form className="stack" onSubmit={add}>
+          <div className="row">
+            <label>
+              Code
+              <input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="WATER" />
+            </label>
+            <label>
+              Name
+              <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Water" />
+            </label>
+            <label>
+              Kind
+              <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                <option value="DRINK">Drink</option>
+                <option value="SNACK">Snack</option>
+              </select>
+            </label>
+            <label>
+              Price
+              <input value={price} onChange={(event) => setPrice(event.target.value)} placeholder="20.00" />
+            </label>
+          </div>
+          <button type="submit" disabled={busy || !code.trim() || !price.trim()}>
+            Add item
+          </button>
+        </form>
+      ) : (
+        <p className="hint">Owner can change the snack list.</p>
+      )}
+    </div>
+  )
+}
+
+function PosItemRow({ item, symbol, canWrite, onSave }) {
+  const [price, setPrice] = useState(item.price_rupees)
+
+  useEffect(() => {
+    setPrice(item.price_rupees)
+  }, [item.price_rupees])
+
+  return (
+    <div className="pos-row">
+      <p>
+        {item.name} · {item.category.toLowerCase()}
+        {item.is_active ? "" : " · hidden"}
+      </p>
+      <label>
+        {symbol}
+        <input value={price} onChange={(event) => setPrice(event.target.value)} disabled={!canWrite} />
+      </label>
+      {canWrite ? (
+        <>
+          <button type="button" className="secondary" onClick={() => onSave(item, { price_rupees: price })}>
+            Save
+          </button>
+          <button type="button" className="secondary" onClick={() => onSave(item, { is_active: !item.is_active })}>
+            {item.is_active ? "Hide" : "Show"}
+          </button>
+        </>
+      ) : null}
+    </div>
   )
 }
 

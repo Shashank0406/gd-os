@@ -2,13 +2,16 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 
 import { App } from "./App.jsx"
+import { Book } from "./Book.jsx"
 import { Play } from "./Play.jsx"
 import "./styles.css"
 
-const play = window.location.pathname === "/play" || window.location.pathname === "/play/"
+const path = window.location.pathname
+const play = path === "/play" || path === "/play/"
+const book = path === "/book" || path === "/book/"
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    {play ? <Play /> : <App />}
+    {play ? <Play /> : book ? <Book /> : <App />}
   </StrictMode>,
 )

@@ -56,10 +56,6 @@ def start_session(
 
     started_at = _utc(now)
     station = _available_station(db, station_code)
-    try:
-        reservation = claim_for_start(db, station=station, reservation_id=reservation_id, started_at=started_at)
-    except ReservationError as exc:
-        raise SessionError(exc.status_code, exc.detail) from exc
     if billing_mode == BillingMode.POSTPAID:
         raise SessionError(422, "Pay upfront. Postpaid play is not used")
     if guest_label:
@@ -67,6 +63,16 @@ def start_session(
     customer = _customer(db, customer_id) if customer_id else None
     if customer is None:
         raise SessionError(422, "Choose a GD account")
+    try:
+        reservation = claim_for_start(
+            db,
+            station=station,
+            reservation_id=reservation_id,
+            started_at=started_at,
+            customer_id=str(customer.id),
+        )
+    except ReservationError as exc:
+        raise SessionError(exc.status_code, exc.detail) from exc
     if billing_mode == BillingMode.ACCOUNT_TIME and station.device_type != DeviceType.PC:
         raise SessionError(422, "Account time is for PCs")
     if station.device_type == DeviceType.PC and billing_mode not in {BillingMode.ACCOUNT_TIME, BillingMode.FREE_PLAY}:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.82.2 — Play home after login
+
+- After a GD account with PC time signs in, Home opens. The café name is passed into that screen, so the client does not go blank.
+
 ## 0.82.1 — Booking QR uses the café LAN address
 
 - A phone scan of the Office QR opens the café LAN `/book` page. localhost is rewritten to the saved LAN address.

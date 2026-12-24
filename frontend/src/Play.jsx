@@ -344,6 +344,7 @@ function StationPlay({ pair, kiosk, cafeName }) {
         ) : null}
         {canPlay && nav === "home" ? (
           <HomeBoard
+            cafeName={cafeName}
             station={station}
             name={name}
             remaining={remaining}
@@ -423,7 +424,7 @@ function LoginStage({ station, children, cafeName }) {
   )
 }
 
-function HomeBoard({ station, name, remaining, view, games, apps, recent = [], onLaunch, onAllGames, save = null }) {
+function HomeBoard({ cafeName, station, name, remaining, view, games, apps, recent = [], onLaunch, onAllGames, save = null }) {
   const featured = continueTile(games, recent)
   const titles = games.filter(isTitle)
   const recents = recent.filter(isTitle)

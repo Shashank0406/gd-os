@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import test from "node:test"
 
 import { APPS, GAMES, continueTile, coverArt, filterKeys, formatClock, fromApi, headingFor, hudLines, launcherKey, nextTimeWarning, recentTiles, remainingNow, savePath, tileNote, tilesFor } from "./playCatalog.js"
@@ -143,6 +144,12 @@ test("game covers and launcher filters follow the café catalog", () => {
   assert.deepEqual(filterKeys(catalog), ["Riot", "Steam", "Discord", "Epic"])
   assert.equal(remainingNow({ remaining_seconds: 120, clock_started: true, paused: false }, 1000, 4000), 117)
   assert.equal(remainingNow({ remaining_seconds: 120, clock_started: true, paused: true }, 1000, 4000), 120)
+})
+
+test("play home receives the cafe name after login", () => {
+  const source = readFileSync(new URL("./Play.jsx", import.meta.url), "utf8")
+  assert.match(source, /function HomeBoard\(\{ cafeName,/)
+  assert.match(source, /<HomeBoard\s+cafeName=\{cafeName\}/)
 })
 
 test("a game search keeps the section and matches the title", () => {

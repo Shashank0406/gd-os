@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
 
-export function Office({ token, role, staffName, pricing, stations, onReload, onUnauthorized }) {
+export function Office({ token, role, staffName, pricing, stations, venue, onReload, onUnauthorized }) {
   const canWriteStaff = role === "SUPER_ADMIN"
   const canWritePrice = role === "SUPER_ADMIN"
   const canPair = role === "SUPER_ADMIN" || role === "MANAGER"
@@ -37,6 +37,23 @@ export function Office({ token, role, staffName, pricing, stations, onReload, on
     <section className="office">
       {error ? <p className="error">{error}</p> : null}
       {notice ? <p className="takings">{notice}</p> : null}
+      <VenueCard
+        token={token}
+        venue={venue}
+        canWrite={canWritePrice}
+        onReload={onReload}
+        onUnauthorized={onUnauthorized}
+        onNotice={setNotice}
+        onError={setError}
+      />
+      <StationSetup
+        token={token}
+        canWrite={canPair}
+        onReload={onReload}
+        onUnauthorized={onUnauthorized}
+        onNotice={setNotice}
+        onError={setError}
+      />
       <Prices
         token={token}
         pricing={pricing}
@@ -1178,6 +1195,164 @@ async function setStaffActive(person, token, onReload, onUnauthorized, onNotice,
     }
     onError(err.message)
   }
+}
+
+function VenueCard({ token, venue, canWrite, onReload, onUnauthorized, onNotice, onError }) {
+  const [cafeName, setCafeName] = useState(venue?.cafe_name || "")
+  const [timezone, setTimezone] = useState(venue?.timezone || "Asia/Kolkata")
+  const [currency, setCurrency] = useState(venue?.currency_code || "INR")
+  const [symbol, setSymbol] = useState(venue?.currency_symbol || "₹")
+  const [methods, setMethods] = useState(venue?.payment_methods || ["CASH"])
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    setCafeName(venue?.cafe_name || "")
+    setTimezone(venue?.timezone || "Asia/Kolkata")
+    setCurrency(venue?.currency_code || "INR")
+    setSymbol(venue?.currency_symbol || "₹")
+    setMethods(venue?.payment_methods || ["CASH"])
+  }, [venue])
+
+  async function save(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await api("/venue", {
+        method: "PATCH",
+        token,
+        body: {
+          cafe_name: cafeName,
+          timezone,
+          currency_code: currency,
+          currency_symbol: symbol,
+          payment_methods: methods,
+        },
+      })
+      onNotice("Venue settings saved.")
+      await onReload()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      onError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function toggle(method) {
+    setMethods((current) =>
+      current.includes(method) ? current.filter((item) => item !== method) : [...current, method],
+    )
+  }
+
+  return (
+    <form className="panel" onSubmit={save}>
+      <h2>Venue</h2>
+      <label>
+        Café name
+        <input value={cafeName} onChange={(event) => setCafeName(event.target.value)} disabled={!canWrite} />
+      </label>
+      <div className="row">
+        <label>
+          Timezone
+          <input value={timezone} onChange={(event) => setTimezone(event.target.value)} disabled={!canWrite} />
+        </label>
+        <label>
+          Currency
+          <input value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} disabled={!canWrite} maxLength={3} />
+        </label>
+        <label>
+          Symbol
+          <input value={symbol} onChange={(event) => setSymbol(event.target.value)} disabled={!canWrite} />
+        </label>
+      </div>
+      <div className="method-row">
+        {["CASH", "UPI", "CARD"].map((method) => (
+          <label key={method} className="check">
+            <input
+              type="checkbox"
+              checked={methods.includes(method)}
+              onChange={() => toggle(method)}
+              disabled={!canWrite}
+            />
+            {method}
+          </label>
+        ))}
+      </div>
+      {canWrite ? (
+        <button type="submit" disabled={busy || !cafeName.trim() || methods.length === 0}>
+          Save venue
+        </button>
+      ) : (
+        <p className="hint">Owner can change venue settings.</p>
+      )}
+    </form>
+  )
+}
+
+function StationSetup({ token, canWrite, onReload, onUnauthorized, onNotice, onError }) {
+  const [code, setCode] = useState("")
+  const [name, setName] = useState("")
+  const [zone, setZone] = useState("PC")
+  const [busy, setBusy] = useState(false)
+
+  if (!canWrite) {
+    return null
+  }
+
+  async function save(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await api("/stations", {
+        method: "POST",
+        token,
+        body: { code, display_name: name.trim() || code, device_type: zone },
+      })
+      onNotice(`${code.toUpperCase()} added.`)
+      setCode("")
+      setName("")
+      await onReload()
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      onError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="panel" onSubmit={save}>
+      <h2>Add station</h2>
+      <div className="row">
+        <label>
+          Code
+          <input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="PC-12" />
+        </label>
+        <label>
+          Name
+          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="PC 12" />
+        </label>
+        <label>
+          Zone
+          <select value={zone} onChange={(event) => setZone(event.target.value)}>
+            <option value="PC">PC</option>
+            <option value="PS5">PS5</option>
+            <option value="RACING_SIMULATOR">SIM</option>
+            <option value="ADMIN_WORKSTATION">Cashier</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit" disabled={busy || !code.trim()}>
+        Add station
+      </button>
+    </form>
+  )
 }
 
 function AuditLog({ rows }) {

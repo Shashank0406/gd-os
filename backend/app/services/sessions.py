@@ -16,6 +16,7 @@ from app.models.pricing import Package, PricingPlan
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
 from app.services.access import record_audit
+from app.services.memberships import active_membership, member_hourly_rate
 from app.services.pricing import PricingError, hourly_rate_at
 from app.services.wallet import CASH_IN, WalletError, spend as spend_wallet
 from app.services.billing import (
@@ -75,6 +76,12 @@ def start_session(
         hourly_rate, schedule_label = hourly_rate_at(db, plan, started_at)
     except PricingError as exc:
         raise SessionError(exc.status_code, exc.detail) from exc
+    membership = active_membership(db, customer.id, started_at)
+    if membership is not None and station.device_type != DeviceType.PC:
+        member_rate = member_hourly_rate(membership, station.device_type)
+        if member_rate is not None:
+            hourly_rate = rupees(member_rate)
+            schedule_label = membership.plan_name or "Member"
     package = _package_for(db, station, package_code, started_at) if package_code else None
     if station.device_type in {DeviceType.PS5, DeviceType.RACING_SIMULATOR} and billing_mode != BillingMode.FREE_PLAY:
         if package is None:
@@ -280,7 +287,12 @@ def recent_codes(db: Session, customer_id, limit: int = 6) -> list[str]:
 def _remember_launch(db: Session, customer_id, code: str) -> None:
     from app.models.play_recent import PlayRecent
 
+    from sqlalchemy import func
+
     moment = datetime.now(timezone.utc)
+    latest = db.scalar(select(func.max(PlayRecent.used_at)).where(PlayRecent.customer_id == customer_id))
+    if latest is not None and moment <= latest:
+        moment = latest + timedelta(microseconds=1)
     row = db.scalar(
         select(PlayRecent).where(PlayRecent.customer_id == customer_id, PlayRecent.game_code == code)
     )

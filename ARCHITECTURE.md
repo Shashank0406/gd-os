@@ -31,21 +31,25 @@ PS5 consoles and racing simulators have no agent. Staff start and end those sess
 
 Money is stored in rupees with two decimal places (`numeric(12,2)`). ₹150 is `150.00`. Decimal arithmetic is used so amounts are not binary floats. A session copies the hourly rate, increment, minimum, and package price at start.
 
-- A price edit affects new sessions only. A station override does the same for that station only. A peak or off-peak window does the same: the rate is chosen from Asia/Kolkata time at the start, then copied onto the session.
+Office stores one venue row: café name, timezone, currency, symbol, and payment methods. The default timezone is Asia/Kolkata. Happy hour, peak windows, takings, and the displayed local clock use that timezone.
+
+- A price edit affects new sessions only. A station override does the same for that station only. A peak or off-peak window does the same: the rate is chosen from café local time at the start, then copied onto the session.
+- PC time packs show `current_price_rupees` on the floor. Happy hour uses the venue timezone.
+- New PS5 and sim sessions for a member snapshot that membership's hourly rate. PC sessions stay on prepaid account time.
 - `started_at` and `ended_at` come from the server clock in UTC.
-- Screens show Asia/Kolkata.
+- Screens show the café timezone.
 - Postpaid amount is computed once at the end: round elapsed time up to the billing increment, apply the minimum duration, then round half-up to `0.01` rupee.
 - A prepaid package is charged at its saved price. Ending early does not refund it. Time beyond the package is charged from the saved hourly rate.
 - Daily takings sum the payments recorded on the Asia/Kolkata calendar day.
 
 ## Station rule
 
-`CASHIER-01` is an admin workstation. It is not a billable gaming station and is excluded from utilisation. Utilisation is occupied time on the Asia/Kolkata day, not the billed amount. A move splits that occupied time across the stations the session actually used.
+`CASHIER-01` is an admin workstation. It is not a billable gaming station and is excluded from utilisation. Utilisation is occupied time on the café local day, not the billed amount. A move splits that occupied time across the stations the session actually used. Office can add more stations after the seed layout.
 
 ## Boundaries for later modules
 
-A sold membership is a customer record with a start and end. Selling again while it is still in force starts the new days at the current end. An expired membership starts from now. Super admin can change the plan from Office; that change applies to new sales only. New sessions for that customer snapshot the member hourly rate for that station kind from the membership that covers the start. Guests and sessions that already started keep the café rate. Membership sales are takings on the Asia/Kolkata day. A customer wallet holds rupees from a cashier top-up. That top-up is takings. Paying a session from the wallet reduces the balance and is not counted again.
+A sold membership is a customer record with a start and end. Selling again while it is still in force starts the new days at the current end. An expired membership starts from now. Super admin can change the plan from Office; that change applies to new sales only. New PS5 and sim sessions for that customer snapshot the member hourly rate from the membership that covers the start. PC play stays prepaid account time. Guests and sessions that already started keep the café rate. Membership sales are takings on the café local day. A customer wallet holds rupees from a cashier top-up. That top-up is takings. Paying a session from the wallet reduces the balance and is not counted again.
 
 Food and beverage, and loyalty, are later. Do not build them until they are asked for. A future food order can still attach to a session id without changing the billing formula.
 
-The server identifies a diskless PC by MAC and hardware id on every heartbeat, because a shared CCBoot image cannot store a unique secret per PC and write-back is discarded on reboot. The server returns lock or unlock. An active session is the only unlock. Lock and unlock on a physical PC stay unverified until one diskless PC test passes.
+The server identifies a diskless PC by MAC and hardware id on every heartbeat, because a shared CCBoot image cannot store a unique secret per PC and write-back is discarded on reboot. The server returns lock or unlock. An active session is the only unlock. The agent closes each heartbeat connection, retries one failed tick, and keeps play up through one missed heartbeat. A second miss covers the desktop. Lock and unlock on a physical PC stay unverified until one diskless PC test passes.

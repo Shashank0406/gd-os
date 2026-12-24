@@ -73,6 +73,22 @@ From that folder, in the player account (not a service):
 
 After CCBoot, that account should start the GD client at sign-in. Pair the PC from Office. The published program was built on this Mac. It has not been run on a diskless PC, so the cover is not claimed to work yet.
 
+Keep `interval_seconds` at `5`. The agent closes each heartbeat connection so a 5 second tick does not reuse a socket the café server already closed.
+
+## Second café
+
+Each café runs its own GD OS server. There is no shared cloud tenant.
+
+1. Copy this repository onto that café's Windows server. Do not copy another café's `.env`, database volume, or `gdos-agent.json`.
+2. Copy `.env.example` to `.env`. Set a new `POSTGRES_PASSWORD`, `DATABASE_URL`, `JWT_SECRET`, and admin password. `CAFE_TIMEZONE` is the fallback until Office saves the venue timezone.
+3. Start the stack with `docker compose up -d --build`. Confirm `GET /health` and `GET /ready`.
+4. Open `http://<server-lan-ip>:8000`, sign in as the admin, and in Office save the café name, timezone, currency, and payment methods.
+5. Add this café's PCs, PS5s, and simulators from Office if the seed layout is not the floor you have. Pair each gaming PC with its MAC address and hardware id.
+6. On each gaming PC, copy `gdos-agent.exe` and `gdos-agent.json` with that café's `base_url`. Run `install-startup.ps1` in the player account.
+7. Allow inbound TCP 8000 from that café LAN only. Keep PostgreSQL off the public firewall.
+
+CCBoot still boots the diskless PCs. GD OS starts after Windows.
+
 ## One test PC shell
 
 `agent/windows/install-player-shell.ps1` is opt-in. Without `-Apply` it changes nothing. With `-Apply` on a single test PC it creates a standard user, if needed, and sets that user's shell to `gdos-agent.exe`. It does not disable Task Manager, and it does not edit the CCBoot image.

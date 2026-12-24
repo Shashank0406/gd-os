@@ -39,7 +39,7 @@ def takings(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("sessions.read")),
 ) -> TakingsOut:
-    return TakingsOut.model_validate(takings_for(db, day or kolkata_today()))
+    return TakingsOut.model_validate(takings_for(db, day or kolkata_today(db=db)))
 
 
 class StationUse(BaseModel):
@@ -62,5 +62,5 @@ def utilisation(
     _: User = Depends(require_permission("sessions.read")),
 ) -> UtilisationOut:
     return UtilisationOut.model_validate(
-        utilisation_for(db, day or kolkata_today(), now=datetime.now(timezone.utc))
+        utilisation_for(db, day or kolkata_today(db=db), now=datetime.now(timezone.utc))
     )

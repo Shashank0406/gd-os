@@ -63,7 +63,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private readonly PlayIdentity _pc;
         private readonly PlayClientApi _api;
         private readonly Native.WndProc _proc;
-        private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(5) };
+        private readonly HttpClient _http = CafeHttp.CreateClient();
         private IntPtr _hwnd;
         private IntPtr _displayName;
         private IntPtr _mobile;

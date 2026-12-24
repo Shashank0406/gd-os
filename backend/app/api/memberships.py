@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -12,10 +11,10 @@ from app.models.enums import PaymentMethod
 from app.models.identity import User
 from app.models.membership import CustomerMembership, MembershipPlan
 from app.schemas.money import rupees_text
+from app.services.cafe_clock import cafe_zone
 from app.services.memberships import MembershipError, list_plans, sell_membership, update_plan
 
 router = APIRouter(tags=["memberships"])
-KOLKATA = ZoneInfo("Asia/Kolkata")
 
 
 class MembershipPlanOut(BaseModel):
@@ -86,7 +85,7 @@ def _sold_out(sold: CustomerMembership) -> CustomerMembershipOut:
         payment_method=sold.payment_method,
         starts_at_utc=sold.starts_at.isoformat(),
         ends_at_utc=sold.ends_at.isoformat(),
-        ends_at_local=ends.astimezone(KOLKATA).isoformat(),
+        ends_at_local=ends.astimezone(cafe_zone()).isoformat(),
     )
 
 

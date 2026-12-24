@@ -12,7 +12,15 @@ from decimal import Decimal
 
 from app.models.time_ledger import TimeProduct
 from app.schemas.money import rupees_text
-from app.services.time_ledger import TimeLedgerError, list_products, recharge, remaining_seconds, update_product
+from app.services.time_ledger import (
+    TimeLedgerError,
+    current_price,
+    happy_hour_open,
+    list_products,
+    recharge,
+    remaining_seconds,
+    update_product,
+)
 
 router = APIRouter(tags=["time"])
 
@@ -27,6 +35,8 @@ class TimeProductOut(BaseModel):
     happy_hour_days: str | None
     happy_hour_start_local: str | None
     happy_hour_end_local: str | None
+    current_price_rupees: str
+    happy_hour_open: bool
     validity: str
     validity_days: int | None
 
@@ -45,7 +55,8 @@ class LotOut(BaseModel):
     expires_at_utc: str
 
 
-def _product_out(product: TimeProduct) -> TimeProductOut:
+def _product_out(product: TimeProduct, db: Session) -> TimeProductOut:
+    price, open_now = current_price(product, db=db)
     return TimeProductOut(
         id=str(product.id),
         code=product.code,
@@ -56,6 +67,8 @@ def _product_out(product: TimeProduct) -> TimeProductOut:
         happy_hour_days=product.happy_hour_days,
         happy_hour_start_local=None if product.happy_hour_start_local is None else product.happy_hour_start_local.strftime("%H:%M"),
         happy_hour_end_local=None if product.happy_hour_end_local is None else product.happy_hour_end_local.strftime("%H:%M"),
+        current_price_rupees=rupees_text(price),
+        happy_hour_open=open_now,
         validity=product.validity.value if hasattr(product.validity, "value") else str(product.validity),
         validity_days=product.validity_days,
     )
@@ -66,7 +79,7 @@ def products(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("pricing.read")),
 ) -> list[TimeProductOut]:
-    return [_product_out(item) for item in list_products(db)]
+    return [_product_out(item, db) for item in list_products(db)]
 
 
 class TimePriceIn(BaseModel):
@@ -98,7 +111,7 @@ def update_time_product(
         )
     except TimeLedgerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    return _product_out(product)
+    return _product_out(product, db)
 
 
 @router.post("/customers/{customer_id}/time", response_model=LotOut, status_code=201)

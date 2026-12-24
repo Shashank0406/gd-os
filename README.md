@@ -26,13 +26,13 @@ Working now:
 - Session start, extension, and end, with rupee charges calculated on the server
 - Cashier screen for the floor, session start, extension, and payment at the end
 - PC pairing and a heartbeat that returns lock or unlock from the server
-- Daily takings in rupees, using the Asia/Kolkata day, on the cashier floor
+- Daily takings in rupees, using the café timezone day, on the cashier floor
 - Database backup and a confirmed restore that leaves the Docker volume in place
 - Desk recharge in cash, UPI, or card (no Stripe, no public booking portal, no membership perks)
 - A receipt for each closed session, shown after payment
 - Maintenance and disabled stations, which stay out of play until a manager returns them
 - A Windows PC agent that covers the desktop when the server says lock, and hides that cover when a session is active
-- Peak and off-peak hourly rates for new sessions, set from Office, in Asia/Kolkata time
+- Peak and off-peak hourly rates for new sessions, set from Office, in the café timezone
 - Station use for the Asia/Kolkata day, separate from the amount billed
 - An office screen for staff, prices, and the audit log
 - Billing increment and minimum duration, changed from Office for new sessions only
@@ -61,7 +61,7 @@ Working now:
 - The floor chimes once when a prepaid session goes into overtime
 - A cashier can lock a paired PC from the floor without pausing the bill
 - Station use splits across the old and new station when a session moves
-- A cashier can sell a membership. New PC, PS5, and sim sessions for that customer use the member hourly rate
+- A cashier can sell a membership. New PS5 and sim sessions for that customer use the saved member hourly rate. PC play stays prepaid account time.
 - A cashier can renew a membership. Extra days start when the current membership ends
 - Super admin sets the Member sale price and PC, PS5, and sim rates from Office. New sales use it
 - A cashier tops up a customer wallet. Wallet is not used to start PC time-bank play
@@ -73,8 +73,15 @@ Working now:
 - The café PC client is a fullscreen kiosk: log in or create a GD account, then a top bar for Home / Games / Apps, time to logout, a featured game, CS2 and the other game covers, Steam, All games, Discord, Riot, and Epic on the same cover tiles
 - The open PC panel recharges that account. It does not extend the session as a paid hour
 - After a player signs in on a paired PC, the floor opens that station with every recharge offer and cash, UPI, or card
+- The floor Add time list shows the current PC time price, including happy hour
+- Office sets the café name, timezone, currency, and payment methods. Those values brand sign-in, the floor, and the play client
+- A manager can add stations from Office instead of relying only on the seed layout
+- The cashier floor and Office use a black and ice-blue desk layout
+- The Windows agent keeps play open after one missed heartbeat, closes idle HTTP connections, and retries the next tick
 
 The Windows cover has not been tried on a diskless PC. The Mac build prints `LOCK`, `UNLOCK`, and `LAUNCH`. Food and beverage, and loyalty, are later.
+
+A second café installs the same self-hosted stack on its own server. Steps are in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Run the health check on this Mac
 

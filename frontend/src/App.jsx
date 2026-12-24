@@ -40,6 +40,25 @@ const METHODS = [
   ["UPI", "UPI"],
   ["CARD", "Card"],
 ]
+
+function offerPrice(item) {
+  if (!item) {
+    return ""
+  }
+  return item.current_price_rupees || item.price_rupees
+}
+
+function offerLabel(item, symbol = "₹") {
+  const price = offerPrice(item)
+  const happy = item.happy_hour_open ? " · happy hour" : ""
+  return `${item.name} · ${symbol}${price}${happy}`
+}
+
+function methodChoices(venue) {
+  const allowed = venue?.payment_methods?.length ? venue.payment_methods : METHODS.map(([value]) => value)
+  return METHODS.filter(([value]) => allowed.includes(value))
+}
+
 const FLOOR_FILTERS = [
   ["all", "All"],
   ["busy", "In session"],
@@ -76,6 +95,13 @@ function Login({ onSuccess }) {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [cafeName, setCafeName] = useState("GD OS")
+
+  useEffect(() => {
+    api("/venue")
+      .then((venue) => setCafeName(venue.cafe_name || "GD OS"))
+      .catch(() => {})
+  }, [])
 
   async function submit(event) {
     event.preventDefault()
@@ -94,7 +120,7 @@ function Login({ onSuccess }) {
   return (
     <main className="login">
       <form onSubmit={submit}>
-        <p className="eyebrow">Gamers District</p>
+        <p className="eyebrow">{cafeName}</p>
         <h1>Sign in</h1>
         <label>
           Username
@@ -130,6 +156,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const [utilisation, setUtilisation] = useState(null)
   const [timeProducts, setTimeProducts] = useState([])
   const [role, setRole] = useState("")
+  const [venue, setVenue] = useState({ cafe_name: "Gamers District", currency_symbol: "₹" })
   const [screen, setScreen] = useState("floor")
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [floorQuery, setFloorQuery] = useState("")
@@ -139,13 +166,14 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
 
   async function reload() {
     try {
-      const [nextStations, nextSessions, nextPricing, nextTakings, nextUse, nextTime] = await Promise.all([
+      const [nextStations, nextSessions, nextPricing, nextTakings, nextUse, nextTime, nextVenue] = await Promise.all([
         api("/stations", { token }),
         api("/sessions/active", { token }),
         api("/pricing", { token }),
         api("/reports/takings", { token }),
         api("/reports/utilisation", { token }),
         api("/time-products", { token }),
+        api("/venue"),
       ])
       setStations(nextStations)
       setSessions(nextSessions)
@@ -153,6 +181,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
       setTakings(nextTakings)
       setUtilisation(nextUse)
       setTimeProducts(nextTime)
+      setVenue(nextVenue)
       setError("")
     } catch (err) {
       if (err.status === 401) {
@@ -167,6 +196,10 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
     const clock = setInterval(() => setNowMs(Date.now()), 1000)
     return () => clearInterval(clock)
   }, [])
+
+  useEffect(() => {
+    document.title = `${venue.cafe_name || "GD OS"} · ${screen === "office" ? "Office" : "Floor"}`
+  }, [venue.cafe_name, screen])
 
   useEffect(() => {
     let stopped = false
@@ -243,75 +276,74 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
   const occupancy = floorOccupancy(stations)
 
   return (
-    <main className="desk">
+    <main className={`desk ${screen === "office" ? "office-desk" : ""}`}>
+      <header className="desk-bar">
+        <div className="desk-brand">
+          <p className="eyebrow">{venue.cafe_name}</p>
+          <h1>{screen === "office" ? "Office" : "Floor"}</h1>
+        </div>
+        <div className="choices desk-nav">
+          {canOffice ? (
+            <>
+              <button type="button" className={screen === "floor" ? "selected" : "secondary"} onClick={() => setScreen("floor")}>
+                Floor
+              </button>
+              <button type="button" className={screen === "office" ? "selected" : "secondary"} onClick={() => setScreen("office")}>
+                Office
+              </button>
+            </>
+          ) : null}
+          <span className="staff-chip">{staffName}</span>
+          <button className="secondary" type="button" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
+      </header>
+      {error ? <p className="error desk-error">{error}</p> : null}
+      {screen === "office" && canOffice ? (
+        <Office
+          token={token}
+          role={role}
+          staffName={staffName}
+          pricing={pricing}
+          stations={stations}
+          venue={venue}
+          onReload={reload}
+          onUnauthorized={onUnauthorized}
+        />
+      ) : (
+      <>
       <section className="floor">
-        <div className="top">
-          <div>
-            <p className="eyebrow">Gamers District</p>
-            <h1>{screen === "office" ? "Office" : "Floor"}</h1>
-            {screen === "floor" && takings ? <p className="takings">{takingsLine(takings)}</p> : null}
-            {screen === "floor" && utilisation ? <p className="takings">Used today {formatUse(utilisation.occupied_seconds)}</p> : null}
-            {screen === "floor" ? (
-              <p className="takings">
-                In session {occupancy.busy} of {occupancy.total}
-              </p>
-            ) : null}
-            {screen === "floor" ? (
-              <label>
-                Find on floor
-                <input
-                  value={floorQuery}
-                  onChange={(event) => setFloorQuery(event.target.value)}
-                  placeholder="Name or station"
-                />
-              </label>
-            ) : null}
-            {screen === "floor" ? (
-              <div className="choices">
-                {FLOOR_FILTERS.map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={floorFilter === value ? "selected" : "secondary"}
-                    onClick={() => setFloorFilter(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+        <div className="floor-toolbar">
+          <div className="stat-row">
+            {takings ? <p className="stat">{takingsLine(takings)}</p> : null}
+            {utilisation ? <p className="stat">Used today {formatUse(utilisation.occupied_seconds)}</p> : null}
+            <p className="stat">
+              In session {occupancy.busy} of {occupancy.total}
+            </p>
           </div>
+          <label className="floor-search">
+            Find on floor
+            <input
+              value={floorQuery}
+              onChange={(event) => setFloorQuery(event.target.value)}
+              placeholder="Name or station"
+            />
+          </label>
           <div className="choices">
-            {canOffice ? (
-              <>
-                <button type="button" className={screen === "floor" ? "selected" : ""} onClick={() => setScreen("floor")}>
-                  Floor
-                </button>
-                <button type="button" className={screen === "office" ? "selected" : ""} onClick={() => setScreen("office")}>
-                  Office
-                </button>
-              </>
-            ) : null}
-            <span>{staffName}</span>
-            <button className="secondary" type="button" onClick={onSignOut}>
-              Sign out
-            </button>
+            {FLOOR_FILTERS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={floorFilter === value ? "selected" : "secondary"}
+                onClick={() => setFloorFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
-        {error ? <p className="error">{error}</p> : null}
-        {screen === "office" && canOffice ? (
-          <Office
-            token={token}
-            role={role}
-            staffName={staffName}
-            pricing={pricing}
-            stations={stations}
-            onReload={reload}
-            onUnauthorized={onUnauthorized}
-          />
-        ) : null}
-        {screen === "floor"
-          ? GROUPS.map(([deviceType, label]) => {
+        {GROUPS.map(([deviceType, label]) => {
           const rows = stations.filter(
             (station) => station.device_type === deviceType && tileShown(station, sessions, floorFilter, nowMs),
           )
@@ -345,16 +377,19 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
               </div>
             </div>
           )
-        })
-          : null}
-        {screen === "floor" &&
-        stations.filter((station) => tileShown(station, sessions, floorFilter, nowMs)).length === 0 ? (
+        })}
+        {stations.filter((station) => tileShown(station, sessions, floorFilter, nowMs)).length === 0 ? (
           <p>No stations in this view.</p>
         ) : null}
       </section>
-      {screen === "floor" ? (
-      <section className="panel">
-        {!selected ? <p>Select a station.</p> : null}
+      <section className="panel session-panel">
+        {!selected ? <p className="empty-pick">Select a station to start, recharge, or end play.</p> : null}
+        {selected ? (
+          <div className="panel-head">
+            <p className="eyebrow">{selected.device_type.replaceAll("_", " ")}</p>
+            <h2>{selected.code}</h2>
+          </div>
+        ) : null}
         {selected && !selected.is_billable ? <p>{selected.code} is the cashier workstation. It is not billed.</p> : null}
         {selected && selected.is_billable && active ? (
           <SessionPanel
@@ -363,6 +398,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             stations={stations}
             sessions={sessions}
             timeProducts={timeProducts}
+            venue={venue}
             onChanged={reload}
             onMoved={setSelectedCode}
             onUnauthorized={onUnauthorized}
@@ -378,6 +414,7 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
             station={selected}
             pricing={pricing}
             timeProducts={timeProducts}
+            venue={venue}
             onStarted={reload}
             onUnauthorized={onUnauthorized}
             onNotice={setNotice}
@@ -401,12 +438,13 @@ function Desk({ token, staffName, onSignOut, onUnauthorized }) {
         {receipt ? <Receipt slip={receipt} /> : null}
         {notice ? <div className="receipt">{notice}</div> : null}
       </section>
-      ) : null}
+      </>
+      )}
     </main>
   )
 }
 
-function StartPanel({ token, station, pricing, timeProducts = [], utilisation, onStarted, onUnauthorized, onNotice }) {
+function StartPanel({ token, station, pricing, timeProducts = [], venue, utilisation, onStarted, onUnauthorized, onNotice }) {
   const [lookup, setLookup] = useState("")
   const [matches, setMatches] = useState([])
   const [customer, setCustomer] = useState(null)
@@ -574,12 +612,12 @@ function StartPanel({ token, station, pricing, timeProducts = [], utilisation, o
             <select value={productCode} onChange={(event) => setProductCode(event.target.value)}>
               {timeProducts.map((item) => (
                 <option key={item.code} value={item.code}>
-                  {item.name} · ₹{item.price_rupees}
+                  {offerLabel(item, venue?.currency_symbol)}
                 </option>
               ))}
             </select>
           </label>
-          <MethodPicker method={method} onChange={setMethod} wallet={false} />
+          <MethodPicker method={method} onChange={setMethod} wallet={false} venue={venue} />
           <button className="secondary" type="button" onClick={rechargeTime} disabled={busy || !productCode}>
             Take recharge
           </button>
@@ -604,7 +642,7 @@ function StartPanel({ token, station, pricing, timeProducts = [], utilisation, o
       ) : Number(dueNow) > 0 ? (
         <>
           <p className="money">Due now ₹{dueNow}</p>
-          <MethodPicker method={method} onChange={setMethod} wallet={false} />
+          <MethodPicker method={method} onChange={setMethod} wallet={false} venue={venue} />
         </>
       ) : (
         <p>Choose a package.</p>
@@ -704,7 +742,7 @@ function Receipt({ slip }) {
   )
 }
 
-function SessionPanel({ token, session, stations, sessions, timeProducts = [], onChanged, onMoved, onUnauthorized, onNotice, onReceipt, utilisation, nowMs }) {
+function SessionPanel({ token, session, stations, sessions, timeProducts = [], venue, onChanged, onMoved, onUnauthorized, onNotice, onReceipt, utilisation, nowMs }) {
   const [extendFor, setExtendFor] = useState(1800)
   const [productCode, setProductCode] = useState((timeProducts[0] && timeProducts[0].code) || "")
   const [method, setMethod] = useState("CASH")
@@ -1017,12 +1055,12 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], o
             <select value={productCode} onChange={(event) => setProductCode(event.target.value)}>
               {timeProducts.map((item) => (
                 <option key={item.code} value={item.code}>
-                  {item.name} · ₹{item.price_rupees}
+                  {offerLabel(item, venue?.currency_symbol)}
                 </option>
               ))}
             </select>
           </label>
-          <MethodPicker method={method} onChange={setMethod} wallet={false} />
+          <MethodPicker method={method} onChange={setMethod} wallet={false} venue={venue} />
           <button className="secondary" type="button" onClick={rechargeTime} disabled={busy || !productCode}>
             Take recharge
           </button>
@@ -1040,7 +1078,7 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], o
             </select>
           </label>
           {Number(extensionDue) > 0 || Number(balance) > 0 ? (
-            <MethodPicker method={method} onChange={setMethod} wallet={Number(session.wallet_balance_rupees) > 0} />
+            <MethodPicker method={method} onChange={setMethod} wallet={Number(session.wallet_balance_rupees) > 0} venue={venue} />
           ) : null}
         </>
       ) : null}
@@ -1122,8 +1160,9 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], o
   )
 }
 
-function MethodPicker({ method, onChange, wallet }) {
-  const options = wallet ? [...METHODS, ["WALLET", "Wallet"]] : METHODS
+function MethodPicker({ method, onChange, wallet, venue }) {
+  const cashMethods = methodChoices(venue)
+  const options = wallet ? [...cashMethods, ["WALLET", "Wallet"]] : cashMethods
   return (
     <div className="choices">
       {options.map(([value, label]) => (

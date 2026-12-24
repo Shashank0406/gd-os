@@ -62,6 +62,34 @@ public sealed class AgentLoopTests
     }
 
     [Fact]
+    public async Task One_missed_heartbeat_keeps_play_open()
+    {
+        var guard = new RecordingGuard();
+        var play = new RecordingPlay();
+        var loop = new AgentLoop(new FlakyHeartbeat(), guard, play, "http://127.0.0.1:8000");
+
+        await loop.TickAsync("aa", "hardware", CancellationToken.None);
+        await Assert.ThrowsAsync<HttpRequestException>(() => loop.TickAsync("aa", "hardware", CancellationToken.None));
+
+        Assert.Equal(new[] { "UNLOCK" }, guard.Actions);
+        Assert.Single(play.Urls);
+    }
+
+    [Fact]
+    public async Task A_second_missed_heartbeat_covers_the_desktop()
+    {
+        var guard = new RecordingGuard();
+        var play = new RecordingPlay();
+        var loop = new AgentLoop(new FlakyHeartbeat(), guard, play, "http://127.0.0.1:8000");
+
+        await loop.TickAsync("aa", "hardware", CancellationToken.None);
+        await Assert.ThrowsAsync<HttpRequestException>(() => loop.TickAsync("aa", "hardware", CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => loop.TickAsync("aa", "hardware", CancellationToken.None));
+
+        Assert.Equal(new[] { "UNLOCK", "LOCK" }, guard.Actions);
+    }
+
+    [Fact]
     public async Task An_unknown_action_covers_the_desktop()
     {
         var guard = new RecordingGuard();
@@ -210,7 +238,7 @@ public sealed class AgentLoopTests
         });
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            using var http = CafeHttp.CreateClient();
             var client = new HttpHeartbeatClient(http, $"http://127.0.0.1:{port}");
             var tick = await client.SendAsync("aa:bb:cc:dd:ee:11", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", CancellationToken.None);
             var body = await seen.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -306,6 +334,21 @@ public sealed class AgentLoopTests
     {
         public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken, bool? gameRunning = null)
         {
+            throw new HttpRequestException("The server did not answer.");
+        }
+    }
+
+    private sealed class FlakyHeartbeat : IHeartbeatClient
+    {
+        private int _calls;
+
+        public Task<AgentTick> SendAsync(string macAddress, string hardwareUuid, CancellationToken cancellationToken, bool? gameRunning = null)
+        {
+            _calls++;
+            if (_calls == 1)
+            {
+                return Task.FromResult(new AgentTick("PC-01", "LOCK"));
+            }
             throw new HttpRequestException("The server did not answer.");
         }
     }

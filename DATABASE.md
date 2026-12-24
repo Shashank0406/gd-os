@@ -20,6 +20,11 @@ Migrations:
 - `0012_memberships` stores membership plans and sold memberships. Seed `MEMBER` is 30 days, ₹999.00, PC ₹120.00 / hour.
 - `0013_wallets` stores `customers.wallet_balance_rupees` and `wallet_entries`. A top-up is takings. A spend is not.
 - `0014_member_device_rates` adds PS5 and sim hourly rates on the plan and on each sold membership. Seed is ₹200.00 / hour PS5 and ₹640.00 / hour sim.
+- `0015_prepaid_account_time` stores PC time products and account time lots.
+- `0016_session_launch_seq` counts play-home picks so the agent can start the same app twice.
+- `0017_play_apps` stores the café play catalog.
+- `0018_launcher_phase` and `0019_play_recents` store launcher tiles and recent play-home picks.
+- `0020_venue_settings` stores one café row: name, timezone, currency, symbol, and payment methods. Seed is Gamers District, Asia/Kolkata, INR, ₹, and cash, UPI, and card.
 
 Tables in this migration:
 
@@ -44,7 +49,7 @@ PC time is sold as `time_products` lots on the GD account (`PC-1H` through `PC-1
 
 Staff roles are `SUPER_ADMIN`, `MANAGER`, and `CASHIER`. A user has one role. Permissions are rows, so a manager can read staff and audit records without changing prices. `users.is_active` is set false when a super admin deactivates an account. Login and staff tokens check that flag. The last active super admin cannot be turned off.
 
-Takings are not a separate table. They are the `payments` rows for one Asia/Kolkata calendar day. Session timestamps are `timestamptz` in UTC.
+Takings are not a separate table. They are the `payments` rows for one café local calendar day. Session timestamps are `timestamptz` in UTC.
 
 A receipt is not a separate table. It is a closed session plus the payments recorded for it.
 

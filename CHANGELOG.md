@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.78.0 — Café desk, venue settings, and a quieter agent heartbeat
+
+- The cashier floor and Office use a black and ice-blue desk: occupancy chips, station tiles, and a session panel on the right. Sign-in, the floor header, and the play client show the café name from venue settings.
+- Office can save café name, timezone, currency, and payment methods, and can add stations after the seed layout.
+- Floor Add time lists the current PC pack price, including happy hour.
+- New PS5 and sim member sessions use the saved member hourly rate. PC play stays prepaid account time.
+- The Windows agent closes idle HTTP connections, retries one failed heartbeat, and covers the desktop only after a second miss.
+
 ## 0.77.0 — Game tiles show cover art
 
 - Home and Games show the CS2, Valorant, GTA, and Dota 2 covers. The featured game uses that game's wide art. Cloud save stays under the library so the tiles stay on screen.

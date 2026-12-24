@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -15,6 +14,7 @@ from app.models.identity import User
 from app.models.play_session import Payment, PlaySession
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
+from app.services.cafe_clock import cafe_zone
 from app.services.sessions import (
     SessionError,
     amount_due_at,
@@ -32,7 +32,6 @@ from app.services.sessions import (
 )
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
-KOLKATA = ZoneInfo("Asia/Kolkata")
 
 
 class StartIn(BaseModel):
@@ -147,7 +146,7 @@ class SessionOut(BaseModel):
 
 
 def _local(moment: datetime) -> str:
-    return moment.astimezone(KOLKATA).isoformat()
+    return moment.astimezone(cafe_zone()).isoformat()
 
 
 def _holder_name(db: Session, play: PlaySession) -> str:

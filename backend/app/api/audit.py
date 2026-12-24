@@ -1,5 +1,4 @@
 from datetime import timezone
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -9,8 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_permission
 from app.db.session import get_db
 from app.models.identity import AuditLog, User
-
-KOLKATA = ZoneInfo("Asia/Kolkata")
+from app.services.cafe_clock import cafe_zone
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
@@ -46,14 +44,14 @@ def list_audit(
             detail=entry.detail,
             actor_username=username,
             created_at=entry.created_at.isoformat(),
-            created_at_local=_local(entry.created_at),
+            created_at_local=_local(entry.created_at, db),
         )
         for entry, username in rows
     ]
 
 
-def _local(moment) -> str:
+def _local(moment, db) -> str:
     current = moment
     if current.tzinfo is None:
         current = current.replace(tzinfo=timezone.utc)
-    return current.astimezone(KOLKATA).isoformat()
+    return current.astimezone(cafe_zone(db)).isoformat()

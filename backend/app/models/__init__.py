@@ -4,6 +4,7 @@ from app.models.cloud_save import CloudSave
 from app.models.play_app import PlayApp
 from app.models.play_recent import PlayRecent
 from app.models.venue import VenueAccount, VenueCheckout
+from app.models.venue_settings import VenueSettings
 from app.models.customer import Customer
 from app.models.membership import CustomerMembership, MembershipPlan
 from app.models.identity import AuditLog, Permission, Role, RolePermission, User
@@ -42,5 +43,6 @@ __all__ = [
     "User",
     "VenueAccount",
     "VenueCheckout",
+    "VenueSettings",
     "WalletEntry",
 ]

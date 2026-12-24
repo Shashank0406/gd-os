@@ -1,23 +1,31 @@
 import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 
+const apiTarget = process.env.GD_OS_API || "http://localhost:8000"
+
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
     proxy: {
-      "/auth": "http://localhost:8000",
-      "/stations": "http://localhost:8000",
-      "/sessions": "http://localhost:8000",
-      "/customers": "http://localhost:8000",
-      "/pricing": "http://localhost:8000",
-      "/reports": "http://localhost:8000",
-      "/reservations": "http://localhost:8000",
-      "/staff": "http://localhost:8000",
-      "/audit": "http://localhost:8000",
-      "/agent": "http://localhost:8000",
-      "/health": "http://localhost:8000",
-      "/ready": "http://localhost:8000",
+      "/auth": apiTarget,
+      "/stations": apiTarget,
+      "/sessions": apiTarget,
+      "/customers": apiTarget,
+      "/pricing": apiTarget,
+      "/reports": apiTarget,
+      "/reservations": apiTarget,
+      "/staff": apiTarget,
+      "/audit": apiTarget,
+      "/agent": apiTarget,
+      "/health": apiTarget,
+      "/ready": apiTarget,
+      "/venue": apiTarget,
+      "/time-products": apiTarget,
+      "/play-apps": apiTarget,
+      "/memberships": apiTarget,
+      "/wallet": apiTarget,
+      "/covers": apiTarget,
     },
   },
 })

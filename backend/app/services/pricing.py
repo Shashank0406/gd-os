@@ -2,8 +2,6 @@
 
 from datetime import datetime, time, timezone
 from decimal import Decimal
-from zoneinfo import ZoneInfo
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -12,8 +10,7 @@ from app.models.pricing import PriceChangeLog, PricingPlan, PricingSchedule
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
 from app.services.access import record_audit
-
-KOLKATA = ZoneInfo("Asia/Kolkata")
+from app.services.cafe_clock import cafe_zone
 
 
 class PricingError(Exception):
@@ -23,7 +20,7 @@ class PricingError(Exception):
 
 
 def hourly_rate_at(db: Session, plan: PricingPlan, moment: datetime) -> tuple[Decimal, str | None]:
-    local = _local(moment)
+    local = _local(moment, db)
     matches = [
         schedule
         for schedule in _active_schedules(db, plan.id)
@@ -258,6 +255,6 @@ def _days(days_of_week: list[int]) -> list[int]:
     return days
 
 
-def _local(moment: datetime) -> datetime:
+def _local(moment: datetime, db: Session | None = None) -> datetime:
     current = moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)
-    return current.astimezone(KOLKATA)
+    return current.astimezone(cafe_zone(db))

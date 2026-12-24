@@ -2,8 +2,6 @@
 
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
-from zoneinfo import ZoneInfo
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,8 +12,8 @@ from app.models.play_session import PlaySession
 from app.models.time_ledger import AccountTimeLot, TimeProduct
 from app.schemas.money import rupees, rupees_text
 from app.services.access import record_audit
+from app.services.cafe_clock import cafe_zone
 
-KOLKATA = ZoneInfo("Asia/Kolkata")
 CASH_IN = {PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD}
 
 
@@ -148,12 +146,12 @@ def recharge(
     product = db.scalar(select(TimeProduct).where(TimeProduct.code == product_code, TimeProduct.is_active.is_(True)))
     if product is None:
         raise TimeLedgerError(404, "Time product not found")
-    price = _price_at(product, moment)
+    price = _price_at(product, moment, db)
     lot = AccountTimeLot(
         customer_id=customer.id,
         product_code=product.code,
         seconds_remaining=product.duration_seconds,
-        expires_at=_expires_at(product, moment),
+        expires_at=_expires_at(product, moment, db),
         amount_rupees=price,
         payment_method=payment_method,
         staff_user_id=staff.id,
@@ -232,19 +230,25 @@ def happy_hour_open(db: Session, now: datetime | None = None) -> bool:
     product = db.scalar(select(TimeProduct).where(TimeProduct.code == "PC-1H", TimeProduct.is_active.is_(True)))
     if product is None:
         return False
-    return _in_happy_hour(product, moment)
+    return _in_happy_hour(product, moment, db)
 
 
-def _price_at(product: TimeProduct, moment: datetime) -> Decimal:
-    if _in_happy_hour(product, moment):
+def current_price(product: TimeProduct, now: datetime | None = None, db: Session | None = None) -> tuple[Decimal, bool]:
+    moment = _utc(now)
+    open_now = _in_happy_hour(product, moment, db)
+    return _price_at(product, moment, db), open_now
+
+
+def _price_at(product: TimeProduct, moment: datetime, db: Session | None = None) -> Decimal:
+    if _in_happy_hour(product, moment, db):
         return rupees(product.happy_hour_price_rupees)
     return rupees(product.price_rupees)
 
 
-def _in_happy_hour(product: TimeProduct, moment: datetime) -> bool:
+def _in_happy_hour(product: TimeProduct, moment: datetime, db: Session | None = None) -> bool:
     if product.happy_hour_price_rupees is None or not product.happy_hour_days:
         return False
-    local = moment.astimezone(KOLKATA)
+    local = moment.astimezone(cafe_zone(db))
     days = {int(part) for part in product.happy_hour_days.split(",") if part}
     if local.isoweekday() not in days:
         return False
@@ -254,10 +258,11 @@ def _in_happy_hour(product: TimeProduct, moment: datetime) -> bool:
     return start <= clock < end
 
 
-def _expires_at(product: TimeProduct, moment: datetime) -> datetime:
-    local = moment.astimezone(KOLKATA)
+def _expires_at(product: TimeProduct, moment: datetime, db: Session | None = None) -> datetime:
+    zone = cafe_zone(db)
+    local = moment.astimezone(zone)
     if product.validity == TimeValidity.SAME_DAY:
-        next_midnight = datetime.combine(local.date() + timedelta(days=1), time(0, 0), tzinfo=KOLKATA)
+        next_midnight = datetime.combine(local.date() + timedelta(days=1), time(0, 0), tzinfo=zone)
         return next_midnight.astimezone(timezone.utc)
     days = product.validity_days or 30
     return moment + timedelta(days=days)

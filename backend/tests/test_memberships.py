@@ -111,7 +111,7 @@ def test_a_member_ps5_and_sim_session_use_the_saved_member_rates(db) -> None:
     assert ps5.status_code == 201, ps5.text
     assert ps5.json()["hourly_rate_rupees"] == "200.00"
     assert ps5_end.json()["final_amount_rupees"] == "200.00"
-    assert sim.json()["hourly_rate_rupees"] == "800.00"
+    assert sim.json()["hourly_rate_rupees"] == "640.00"
     assert sim_end.json()["final_amount_rupees"] == "1000.00"
     assert guest_ps5.status_code == 422
 

@@ -1,4 +1,4 @@
-"""Takings and station use for one café day. The day is Asia/Kolkata, not UTC."""
+"""Takings and station use for one café day. The day follows the café timezone, not UTC."""
 
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
@@ -15,20 +15,23 @@ from app.models.enums import WalletEntryKind
 from app.models.play_session import Payment, PlaySession, SessionStay
 from app.models.station import Station
 from app.schemas.money import rupees, rupees_text
+from app.services.cafe_clock import cafe_zone, timezone_name
 
-KOLKATA = ZoneInfo("Asia/Kolkata")
 METHODS = (PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD, PaymentMethod.FREE)
 
 
-def kolkata_today(now: datetime | None = None) -> date:
-    moment = now or datetime.now(KOLKATA)
+def kolkata_today(now: datetime | None = None, db: Session | None = None) -> date:
+    zone = cafe_zone(db)
+    moment = now or datetime.now(zone)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=ZoneInfo("UTC"))
-    return moment.astimezone(KOLKATA).date()
+    return moment.astimezone(zone).date()
 
 
 def takings_for(db: Session, day: date) -> dict:
-    local_day = func.date(func.timezone("Asia/Kolkata", Payment.recorded_at))
+    zone_name = timezone_name(db)
+    zone = cafe_zone(db)
+    local_day = func.date(func.timezone(zone_name, Payment.recorded_at))
     rows = db.execute(
         select(Payment, Station.code)
         .join(PlaySession, PlaySession.id == Payment.session_id)
@@ -46,14 +49,14 @@ def takings_for(db: Session, day: date) -> dict:
             recorded = recorded.replace(tzinfo=ZoneInfo("UTC"))
         payments.append(
             {
-                "recorded_at_local": recorded.astimezone(KOLKATA).isoformat(),
+                "recorded_at_local": recorded.astimezone(zone).isoformat(),
                 "station_code": station_code,
                 "method": payment.method.value,
                 "amount_rupees": rupees_text(amount),
                 "session_id": str(payment.session_id),
             }
         )
-    sold_day = func.date(func.timezone("Asia/Kolkata", CustomerMembership.sold_at))
+    sold_day = func.date(func.timezone(zone_name, CustomerMembership.sold_at))
     memberships = list(db.scalars(select(CustomerMembership).where(sold_day == day).order_by(CustomerMembership.sold_at)))
     for sold in memberships:
         amount = rupees(sold.price_rupees)
@@ -63,14 +66,14 @@ def takings_for(db: Session, day: date) -> dict:
             recorded = recorded.replace(tzinfo=ZoneInfo("UTC"))
         payments.append(
             {
-                "recorded_at_local": recorded.astimezone(KOLKATA).isoformat(),
+                "recorded_at_local": recorded.astimezone(zone).isoformat(),
                 "station_code": "MEMBER",
                 "method": sold.payment_method.value,
                 "amount_rupees": rupees_text(amount),
                 "session_id": str(sold.id),
             }
         )
-    wallet_day = func.date(func.timezone("Asia/Kolkata", WalletEntry.recorded_at))
+    wallet_day = func.date(func.timezone(zone_name, WalletEntry.recorded_at))
     topups = list(
         db.scalars(
             select(WalletEntry).where(wallet_day == day, WalletEntry.kind == WalletEntryKind.TOPUP).order_by(WalletEntry.recorded_at)
@@ -84,14 +87,14 @@ def takings_for(db: Session, day: date) -> dict:
             recorded = recorded.replace(tzinfo=ZoneInfo("UTC"))
         payments.append(
             {
-                "recorded_at_local": recorded.astimezone(KOLKATA).isoformat(),
+                "recorded_at_local": recorded.astimezone(zone).isoformat(),
                 "station_code": "WALLET",
                 "method": topup.payment_method.value,
                 "amount_rupees": rupees_text(amount),
                 "session_id": str(topup.id),
             }
         )
-    time_day = func.date(func.timezone("Asia/Kolkata", AccountTimeLot.sold_at))
+    time_day = func.date(func.timezone(zone_name, AccountTimeLot.sold_at))
     lots = list(db.scalars(select(AccountTimeLot).where(time_day == day).order_by(AccountTimeLot.sold_at)))
     for lot in lots:
         amount = rupees(lot.amount_rupees)
@@ -101,7 +104,7 @@ def takings_for(db: Session, day: date) -> dict:
             recorded = recorded.replace(tzinfo=ZoneInfo("UTC"))
         payments.append(
             {
-                "recorded_at_local": recorded.astimezone(KOLKATA).isoformat(),
+                "recorded_at_local": recorded.astimezone(zone).isoformat(),
                 "station_code": "TIME",
                 "method": lot.payment_method.value,
                 "amount_rupees": rupees_text(amount),
@@ -112,7 +115,7 @@ def takings_for(db: Session, day: date) -> dict:
     total = rupees(sum(totals.values(), Decimal("0.00")))
     return {
         "date": day.isoformat(),
-        "timezone": "Asia/Kolkata",
+        "timezone": zone_name,
         "total_rupees": rupees_text(total),
         "by_method": [{"method": method.value, "amount_rupees": rupees_text(totals[method])} for method in METHODS],
         "payments": payments,
@@ -121,7 +124,8 @@ def takings_for(db: Session, day: date) -> dict:
 
 def utilisation_for(db: Session, day: date, now: datetime | None = None) -> dict:
     moment = _utc(now)
-    day_start = datetime.combine(day, time.min, tzinfo=KOLKATA)
+    zone = cafe_zone(db)
+    day_start = datetime.combine(day, time.min, tzinfo=zone)
     day_end = day_start + timedelta(days=1)
     stations = list(db.scalars(select(Station).where(Station.is_billable.is_(True)).order_by(Station.code)))
     station_ids = [station.id for station in stations]
@@ -157,7 +161,7 @@ def utilisation_for(db: Session, day: date, now: datetime | None = None) -> dict
     ]
     return {
         "date": day.isoformat(),
-        "timezone": "Asia/Kolkata",
+        "timezone": timezone_name(db),
         "occupied_seconds": sum(occupied.values()),
         "stations": rows,
     }

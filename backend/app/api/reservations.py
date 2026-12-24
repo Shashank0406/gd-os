@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -13,10 +12,10 @@ from app.models.enums import ReservationStatus
 from app.models.identity import User
 from app.models.reservation import Reservation
 from app.models.station import Station
+from app.services.cafe_clock import cafe_zone
 from app.services.reservations import ReservationError, book_reservation, cancel_reservation, upcoming
 
 router = APIRouter(prefix="/reservations", tags=["reservations"])
-KOLKATA = ZoneInfo("Asia/Kolkata")
 
 
 class BookIn(BaseModel):
@@ -39,7 +38,7 @@ class ReservationOut(BaseModel):
 
 
 def _local(moment: datetime) -> str:
-    return moment.astimezone(KOLKATA).isoformat()
+    return moment.astimezone(cafe_zone()).isoformat()
 
 
 def _out(db: Session, reservation: Reservation) -> ReservationOut:

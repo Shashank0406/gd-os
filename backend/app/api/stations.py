@@ -6,12 +6,12 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_permission
 from app.db.session import get_db
 from app.models.agent import StationAgent
-from app.models.enums import StationStatus
+from app.models.enums import DeviceType, StationStatus
 from app.models.identity import User
 from app.models.station import Station
 from app.schemas.catalog import StationOut
 from app.services.agent import AgentError, desired_for_stations, pair_station
-from app.services.stations import StationError, set_station_status
+from app.services.stations import StationError, create_station, set_station_status
 
 router = APIRouter(prefix="/stations", tags=["stations"])
 
@@ -24,6 +24,12 @@ class PairIn(BaseModel):
 class StatusIn(BaseModel):
     status: StationStatus
     reason: str | None = None
+
+
+class StationIn(BaseModel):
+    code: str
+    display_name: str
+    device_type: DeviceType
 
 
 def _call(action):
@@ -59,6 +65,24 @@ def _many(db: Session, stations: list[Station]) -> list[StationOut]:
             )
         )
     return out
+
+
+@router.post("", response_model=StationOut, status_code=201)
+def add_station(
+    body: StationIn,
+    db: Session = Depends(get_db),
+    staff: User = Depends(require_permission("stations.manage")),
+) -> StationOut:
+    station = _call(
+        lambda: create_station(
+            db,
+            code=body.code,
+            display_name=body.display_name,
+            device_type=body.device_type,
+            staff=staff,
+        )
+    )
+    return _one(db, station)
 
 
 @router.get("", response_model=list[StationOut])

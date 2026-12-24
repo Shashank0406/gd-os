@@ -19,8 +19,33 @@ public sealed class HttpHeartbeatClient : IHeartbeatClient
         CancellationToken cancellationToken,
         bool? gameRunning = null)
     {
+        try
+        {
+            return await SendOnce(macAddress, hardwareUuid, cancellationToken, gameRunning);
+        }
+        catch (HttpRequestException)
+        {
+            return await SendOnce(macAddress, hardwareUuid, cancellationToken, gameRunning);
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return await SendOnce(macAddress, hardwareUuid, cancellationToken, gameRunning);
+        }
+    }
+
+    private async Task<AgentTick> SendOnce(
+        string macAddress,
+        string hardwareUuid,
+        CancellationToken cancellationToken,
+        bool? gameRunning)
+    {
         var body = new HeartbeatRequest(macAddress, hardwareUuid, gameRunning);
-        using var response = await _http.PostAsJsonAsync($"{_baseUrl}/agent/heartbeat", body, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/agent/heartbeat")
+        {
+            Content = JsonContent.Create(body),
+        };
+        request.Headers.ConnectionClose = true;
+        using var response = await _http.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             var text = await response.Content.ReadAsStringAsync(cancellationToken);

@@ -51,12 +51,14 @@ def test_recharge_adds_pc_time_and_session_close_is_free(db) -> None:
         takings = client.get("/reports/takings")
     assert products.status_code == 200
     assert {item["code"] for item in products.json()} >= {"PC-1H", "PC-3H", "PC-25H"}
+    pc1h = next(item for item in products.json() if item["code"] == "PC-1H")
+    expected = pc1h["current_price_rupees"]
     assert sold.status_code == 201, sold.text
-    assert sold.json()["amount_rupees"] == "200.00"
+    assert sold.json()["amount_rupees"] == expected
     assert ended.status_code == 200, ended.text
     assert ended.json()["final_amount_rupees"] == "0.00"
     time_lines = [item for item in takings.json()["payments"] if item["station_code"] == "TIME"]
-    assert time_lines[0]["amount_rupees"] == "200.00"
+    assert time_lines[0]["amount_rupees"] == expected
     assert remaining_seconds(db, customer.id) < 3600
 
 

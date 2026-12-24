@@ -181,13 +181,29 @@ Requires `sessions.read`. Optional `date` is `YYYY-MM-DD` in Asia/Kolkata. Each 
 
 Requires `sessions.read`. Optional `date` is `YYYY-MM-DD`. When it is omitted, the date is today in Asia/Kolkata. The total is the sum of session payments, membership sales, and wallet top-ups recorded on that local day. A payment just before midnight stays on that day, and one at midnight belongs to the next day. Membership sales use station code `MEMBER`. Wallet top-ups use station code `WALLET`. Spending from a wallet is not counted again.
 
+## GET /venue
+
+Public on the café LAN so sign-in and the play client can show the café name. Returns `cafe_name`, `timezone`, `currency_code`, `currency_symbol`, and `payment_methods`.
+
+## PATCH /venue
+
+Requires `pricing.write`. Super admin can change café name, timezone, currency, symbol, and payment methods. A cashier or manager receives `403`. Unknown timezones are refused.
+
+## POST /stations
+
+Requires `stations.manage`. Body: `code`, `display_name`, and `device_type` (`PC`, `PS5`, `RACING_SIMULATOR`, or `ADMIN_WORKSTATION`). A duplicate code returns `409`. A new gaming station is billable. An admin workstation is not.
+
 ## GET /stations
 
-Requires a staff token with `stations.read`. Returns the 21 seeded stations. `CASHIER-01` has `is_billable: false` and `is_customer_station: false`.
+Requires a staff token with `stations.read`. Returns the café stations, including any added from Office. `CASHIER-01` has `is_billable: false` and `is_customer_station: false`.
+
+## GET /time-products
+
+Requires `pricing.read`. Each PC time pack includes `price_rupees`, `current_price_rupees`, and `happy_hour_open`. The floor Add time list uses the current price.
 
 ## GET /pricing
 
-Requires `pricing.read`. `hourly_rate_rupees` and `price_rupees` are rupee strings with two decimal places, such as `"150.00"`.
+Requires `pricing.read`. `hourly_rate_rupees` and `price_rupees` are rupee strings with two decimal places, such as `"150.00"`. `happy_hour_open` follows the café timezone.
 
 ## POST /pricing/plans/{id}/schedules
 
@@ -233,4 +249,4 @@ Requires `staff.write`. Turns the account back on. You cannot change your own ac
 
 ## GET /audit
 
-Requires `audit.read`. Super admins and managers can read it. Cashiers cannot. Times are UTC and Asia/Kolkata (`created_at_local`).
+Requires `audit.read`. Super admins and managers can read it. Cashiers cannot. Times are UTC and the café timezone (`created_at_local`).

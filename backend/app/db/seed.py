@@ -82,6 +82,9 @@ def seed(session: Session) -> SeedResult:
     memberships_inserted = _seed_memberships(session)
     time_products_inserted = _seed_time_products(session)
     play_apps_inserted = _seed_play_apps(session)
+    from app.services.venue_settings import ensure_venue
+
+    ensure_venue(session)
     ensure_access(session)
     session.commit()
     return SeedResult(

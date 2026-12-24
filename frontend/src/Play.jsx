@@ -45,9 +45,18 @@ function readPair() {
 
 export function Play() {
   const [pair, setPair] = useState(() => readPair())
+  const [cafeName, setCafeName] = useState("Gamers District")
 
   useEffect(() => {
-    document.title = "Gamers District"
+    api("/venue")
+      .then((venue) => {
+        const name = venue.cafe_name || "Gamers District"
+        setCafeName(name)
+        document.title = name
+      })
+      .catch(() => {
+        document.title = "Gamers District"
+      })
     document.documentElement.classList.add("play-kiosk")
     document.body.classList.add("play-kiosk")
     return () => {
@@ -56,18 +65,22 @@ export function Play() {
     }
   }, [])
 
+  useEffect(() => {
+    document.title = cafeName
+  }, [cafeName])
+
   function savePair(next) {
     localStorage.setItem(PAIR_KEY, JSON.stringify(next))
     setPair(next)
   }
 
   if (!pair) {
-    return <PairGate onPair={savePair} />
+    return <PairGate onPair={savePair} cafeName={cafeName} />
   }
-  return <StationPlay pair={pair} kiosk={Boolean(pair.kiosk)} />
+  return <StationPlay pair={pair} kiosk={Boolean(pair.kiosk)} cafeName={cafeName} />
 }
 
-function PairGate({ onPair }) {
+function PairGate({ onPair, cafeName }) {
   const [mac, setMac] = useState("")
   const [hardware, setHardware] = useState("")
   const [error, setError] = useState("")
@@ -90,7 +103,7 @@ function PairGate({ onPair }) {
   return (
     <main className="client-shell leap-shell logged-out">
       <LeapBackdrop />
-      <LoginStage station="">
+      <LoginStage station="" cafeName={cafeName}>
         <form className="leap-auth" onSubmit={submit}>
           <h1>This PC is not paired</h1>
           <p>Enter the MAC address and hardware id from Office.</p>
@@ -112,7 +125,7 @@ function PairGate({ onPair }) {
   )
 }
 
-function StationPlay({ pair, kiosk }) {
+function StationPlay({ pair, kiosk, cafeName }) {
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) || "")
   const [name, setName] = useState(() => sessionStorage.getItem(NAME_KEY) || "")
   const [view, setView] = useState(null)
@@ -258,7 +271,7 @@ function StationPlay({ pair, kiosk }) {
     return (
       <main className="client-shell leap-shell logged-out">
         <LeapBackdrop />
-        <LoginStage station={view?.station_code}>
+        <LoginStage station={view?.station_code} cafeName={cafeName}>
           <ClientLogin station={view?.station_code} onSuccess={onSignedIn} error={error} />
         </LoginStage>
       </main>
@@ -270,7 +283,7 @@ function StationPlay({ pair, kiosk }) {
       <LeapBackdrop />
       <div className="leap-app">
         <header className="leap-top">
-          <AuthBrand compact />
+          <AuthBrand compact cafeName={cafeName} />
           <nav className="leap-pills">
             {NAV.map((item) => (
               <button
@@ -388,7 +401,7 @@ const NAV = [
   { id: "apps", label: "Apps" },
 ]
 
-function LoginStage({ station, children }) {
+function LoginStage({ station, children, cafeName }) {
   const [clock, setClock] = useState(() => new Date())
   useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 1000)
@@ -397,7 +410,7 @@ function LoginStage({ station, children }) {
   return (
     <div className="leap-login-stage">
       <header className="leap-login-top">
-        <AuthBrand />
+        <AuthBrand cafeName={cafeName} />
       </header>
       {children}
       <footer className="leap-login-foot">
@@ -471,7 +484,7 @@ function HomeBoard({ station, name, remaining, view, games, apps, recent = [], o
       <aside className="leap-side">
         <div className="leap-welcome">
           <p>Welcome to</p>
-          <strong>Gamers District</strong>
+          <strong>{cafeName}</strong>
           <small>
             {name} · {station}
           </small>
@@ -865,11 +878,12 @@ function LauncherIcon({ id }) {
   )
 }
 
-function AuthBrand({ compact = false }) {
+function AuthBrand({ compact = false, cafeName = "Gamers District" }) {
+  const mark = (cafeName || "GD").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()
   return (
     <div className={compact ? "leap-brand compact" : "leap-brand"}>
-      <span>GD</span>
-      <strong>Gamers District</strong>
+      <span>{mark || "GD"}</span>
+      <strong>{cafeName || "GD OS"}</strong>
     </div>
   )
 }

@@ -45,6 +45,7 @@ public sealed class AgentLoop
     private int _launchSeq;
     private string? _processName;
     private string _lastDesired = "LOCK";
+    private int _missedHeartbeats;
 
     public AgentLoop(
         IHeartbeatClient client,
@@ -77,9 +78,10 @@ public sealed class AgentLoop
             }
             _lastDesired = desired;
             _processName = tick.ProcessName;
+            _missedHeartbeats = 0;
             OpenPlay(macAddress, hardwareUuid);
             // The play client is the lock screen (sign-in). Cover the desktop only when
-            // play is not open. A failed heartbeat still covers.
+            // play is not open. One missed heartbeat keeps play up; a second miss covers.
             _guard.Apply(desired == "UNLOCK" || _playOpened ? "UNLOCK" : "LOCK");
             if (desired == "UNLOCK")
             {
@@ -93,7 +95,11 @@ public sealed class AgentLoop
         }
         catch
         {
-            _guard.Apply("LOCK");
+            _missedHeartbeats++;
+            if (!_playOpened || _missedHeartbeats >= 2)
+            {
+                _guard.Apply("LOCK");
+            }
             throw;
         }
     }

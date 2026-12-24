@@ -6,7 +6,7 @@ var intervalSeconds = settings.IntervalSeconds;
 var baseUrl = settings.BaseUrl;
 var (mac, hardware) = MachineIdentity.Resolve(settings.MacAddress, settings.HardwareUuid);
 
-using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+using var http = CafeHttp.CreateClient();
 var loop = new AgentLoop(
     new HttpHeartbeatClient(http, baseUrl),
     Guard(),
@@ -25,7 +25,7 @@ if (once)
     }
     catch (Exception ex)
     {
-        Console.Error.WriteLine(ex.Message);
+        Console.Error.WriteLine(CafeHttp.Describe(ex));
         return 1;
     }
 }
@@ -49,7 +49,7 @@ while (!stopping.IsCancellationRequested)
     }
     catch (Exception ex)
     {
-        Console.Error.WriteLine(ex.Message);
+        Console.Error.WriteLine(CafeHttp.Describe(ex));
     }
     try
     {

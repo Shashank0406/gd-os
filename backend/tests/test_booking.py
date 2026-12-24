@@ -47,6 +47,27 @@ def test_booking_link_and_qr_stay_on_this_server(db) -> None:
     assert b"<svg" in qr.content
 
 
+def test_localhost_booking_qr_uses_the_saved_cafe_lan_address(db) -> None:
+    seed(db)
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+    try:
+        learned = client.get("/booking/link", headers={"Host": "192.168.1.249:8000"})
+        local = client.get("/booking/link", headers={"Host": "localhost:8000"})
+        qr = client.get("/booking/qr.svg", headers={"Host": "127.0.0.1:8000"})
+    finally:
+        app.dependency_overrides.clear()
+    assert learned.status_code == 200, learned.text
+    assert learned.json()["url"] == "http://192.168.1.249:8000/book"
+    assert local.json()["url"] == "http://192.168.1.249:8000/book"
+    assert qr.status_code == 200
+    assert b"<svg" in qr.content
+
+
 def test_customer_can_book_own_account_and_the_desk_sees_the_hold(db) -> None:
     seed(db)
     player = make_player(db, username="book.me", display_name="Book Me")

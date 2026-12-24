@@ -16,6 +16,7 @@ class VenueOut(BaseModel):
     currency_code: str
     currency_symbol: str
     payment_methods: list[str]
+    lan_host: str = ""
 
 
 class VenueIn(BaseModel):
@@ -24,6 +25,7 @@ class VenueIn(BaseModel):
     currency_code: str | None = None
     currency_symbol: str | None = None
     payment_methods: list[str] | None = None
+    lan_host: str | None = None
 
 
 @router.get("/venue", response_model=VenueOut)
@@ -46,6 +48,7 @@ def save_venue(
             currency_code=body.currency_code,
             currency_symbol=body.currency_symbol,
             payment_methods=body.payment_methods,
+            lan_host=body.lan_host,
             fields=set(body.model_fields_set),
         )
     except VenueError as exc:

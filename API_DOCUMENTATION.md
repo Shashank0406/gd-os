@@ -163,7 +163,7 @@ No staff token. The active Home / Games / Apps tiles for the PC client.
 
 ## GET /booking/link
 
-No token. Returns the café name and the LAN `/book` URL for this server.
+No token. Returns the café name and the LAN `/book` URL for this server. If the request host is localhost, the URL uses the saved café LAN address.
 
 ## GET /booking/qr.svg
 

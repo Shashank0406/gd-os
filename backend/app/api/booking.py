@@ -18,6 +18,8 @@ from app.services.reservations import (
     cancel_reservation,
     upcoming_for_customer,
 )
+from app.core.config import get_settings
+from app.services.lan import book_url, hostname_of, is_lan_ipv4
 from app.services.venue_settings import ensure_venue, venue_out
 
 router = APIRouter(prefix="/booking", tags=["booking"])
@@ -48,27 +50,52 @@ def _call(action):
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
-def _book_url(request: Request) -> str:
+def _request_host(request: Request) -> tuple[str, str]:
     forwarded = request.headers.get("x-forwarded-host")
     if forwarded:
         proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-        return f"{proto}://{forwarded.split(',')[0].strip()}/book"
-    return str(request.base_url).rstrip("/") + "/book"
+        return proto, forwarded.split(",")[0].strip()
+    host = request.headers.get("host") or request.url.netloc
+    return request.url.scheme, host
+
+
+def _saved_lan_host(db: Session) -> str:
+    venue = ensure_venue(db)
+    if venue.lan_host:
+        return venue.lan_host
+    return get_settings().cafe_lan_host.strip()
+
+
+def _remember_lan_host(db: Session, request_host: str) -> None:
+    host = hostname_of(request_host)
+    if not is_lan_ipv4(host):
+        return
+    venue = ensure_venue(db)
+    if venue.lan_host:
+        return
+    venue.lan_host = host
+    db.commit()
+
+
+def _book_url(request: Request, db: Session) -> str:
+    scheme, host = _request_host(request)
+    _remember_lan_host(db, host)
+    return book_url(scheme=scheme, request_host=host, lan_host=_saved_lan_host(db))
 
 
 @router.get("/link", response_model=BookingLinkOut)
 def booking_link(request: Request, db: Session = Depends(get_db)) -> BookingLinkOut:
     venue = venue_out(ensure_venue(db))
-    return BookingLinkOut(cafe_name=venue["cafe_name"], url=_book_url(request))
+    return BookingLinkOut(cafe_name=venue["cafe_name"], url=_book_url(request, db))
 
 
 @router.get("/qr.svg")
-def booking_qr(request: Request) -> Response:
+def booking_qr(request: Request, db: Session = Depends(get_db)) -> Response:
     from io import BytesIO
 
     import segno
 
-    qr = segno.make(_book_url(request), error="m")
+    qr = segno.make(_book_url(request, db), error="m")
     buffer = BytesIO()
     qr.save(buffer, kind="svg", scale=6, border=2, xmldecl=False, dark="#8ad4ee", light="#05070b")
     return Response(buffer.getvalue(), media_type="image/svg+xml")

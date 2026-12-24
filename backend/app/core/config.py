@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     venue_secret_key: str = Field(default="", validation_alias="VENUE_SECRET_KEY")
     save_root: str = Field(default="", validation_alias="GD_OS_SAVE_ROOT")
     checkout_timeout_seconds: int = 900
+    cafe_lan_host: str = Field(default="", validation_alias="CAFE_LAN_HOST")
 
 
 def get_settings() -> Settings:

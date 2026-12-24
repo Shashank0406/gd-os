@@ -36,6 +36,7 @@ def ensure_venue(db: Session) -> VenueSettings:
         currency_code="INR",
         currency_symbol="₹",
         payment_methods="CASH,UPI,CARD",
+        lan_host="",
     )
     db.add(venue)
     db.commit()
@@ -52,6 +53,7 @@ def venue_out(venue: VenueSettings) -> dict:
         "currency_code": venue.currency_code,
         "currency_symbol": venue.currency_symbol,
         "payment_methods": methods,
+        "lan_host": venue.lan_host or "",
     }
 
 
@@ -64,6 +66,7 @@ def update_venue(
     currency_code: str | None = None,
     currency_symbol: str | None = None,
     payment_methods: list[str] | None = None,
+    lan_host: str | None = None,
     fields: set[str] | None = None,
 ) -> VenueSettings:
     venue = ensure_venue(db)
@@ -108,6 +111,15 @@ def update_venue(
             raise VenueError(422, "Choose at least one payment method")
         venue.payment_methods = ",".join(methods)
         notes.append("payments " + venue.payment_methods)
+    if "lan_host" in changed:
+        from app.services.lan import normalize_lan_host
+
+        try:
+            host = normalize_lan_host(lan_host or "")
+        except ValueError as exc:
+            raise VenueError(422, str(exc)) from exc
+        venue.lan_host = host
+        notes.append(f"lan {host or 'cleared'}")
     if notes:
         record_audit(
             db,

@@ -1217,6 +1217,7 @@ function VenueCard({ token, venue, canWrite, onReload, onUnauthorized, onNotice,
   const [currency, setCurrency] = useState(venue?.currency_code || "INR")
   const [symbol, setSymbol] = useState(venue?.currency_symbol || "₹")
   const [methods, setMethods] = useState(venue?.payment_methods || ["CASH"])
+  const [lanHost, setLanHost] = useState(venue?.lan_host || "")
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -1225,6 +1226,7 @@ function VenueCard({ token, venue, canWrite, onReload, onUnauthorized, onNotice,
     setCurrency(venue?.currency_code || "INR")
     setSymbol(venue?.currency_symbol || "₹")
     setMethods(venue?.payment_methods || ["CASH"])
+    setLanHost(venue?.lan_host || "")
   }, [venue])
 
   async function save(event) {
@@ -1240,6 +1242,7 @@ function VenueCard({ token, venue, canWrite, onReload, onUnauthorized, onNotice,
           currency_code: currency,
           currency_symbol: symbol,
           payment_methods: methods,
+          lan_host: lanHost,
         },
       })
       onNotice("Venue settings saved.")
@@ -1282,6 +1285,16 @@ function VenueCard({ token, venue, canWrite, onReload, onUnauthorized, onNotice,
           <input value={symbol} onChange={(event) => setSymbol(event.target.value)} disabled={!canWrite} />
         </label>
       </div>
+      <label>
+        Café LAN address
+        <input
+          value={lanHost}
+          onChange={(event) => setLanHost(event.target.value)}
+          disabled={!canWrite}
+          placeholder="192.168.1.249"
+        />
+      </label>
+      <p className="hint">Phones on café Wi-Fi use this address. localhost only works on the server itself.</p>
       <div className="method-row">
         {["CASH", "UPI", "CARD"].map((method) => (
           <label key={method} className="check">

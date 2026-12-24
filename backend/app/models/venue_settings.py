@@ -16,3 +16,4 @@ class VenueSettings(Base):
     currency_code: Mapped[str] = mapped_column(String(8), nullable=False)
     currency_symbol: Mapped[str] = mapped_column(String(8), nullable=False)
     payment_methods: Mapped[str] = mapped_column(String(64), nullable=False)
+    lan_host: Mapped[str] = mapped_column(String(80), nullable=False, default="")

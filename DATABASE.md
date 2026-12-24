@@ -27,6 +27,7 @@ Migrations:
 - `0020_venue_settings` stores one café row: name, timezone, currency, symbol, and payment methods. Seed is Gamers District, Asia/Kolkata, INR, ₹, and cash, UPI, and card.
 - `0021_pos` stores snack and drink items and sales. A sale can attach to a session. Seed is water ₹20, cola ₹40, tea ₹25, and chips ₹30.
 - `0022_customer_booking` lets a GD account hold a station without a staff actor. `reservations.staff_user_id` can be empty on that self-booked hold.
+- `0023_venue_lan_host` stores the café LAN address used when a booking QR would otherwise say localhost.
 
 Tables in this migration:
 

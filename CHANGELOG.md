@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.82.1 — Booking QR uses the café LAN address
+
+- A phone scan of the Office QR opens the café LAN `/book` page. localhost is rewritten to the saved LAN address.
+- Office can save that LAN address. Opening Office once as the LAN IP also remembers it.
+
 ## 0.82.0 — LAN booking and QR
 
 - A player on café Wi-Fi can open `/book`, sign in with a GD account, and hold a station. The floor lists that hold.

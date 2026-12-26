@@ -35,15 +35,55 @@ Staff username and password. Returns a bearer token. The password is checked wit
 
 ## POST /customers/register
 
-Public on the café LAN. Body: `username`, `password`, `display_name`, `mobile`. The password is hashed with Argon2id. The response includes a customer token. There is no OTP route. The play client on a paired PC uses this route to create a GD account, then signs that account in.
+Public on the café LAN. Body: `username`, `password`, `display_name`, `mobile`, and optional `email`. The password is hashed with Argon2id. When SMTP is configured and an email is stored, the response is `needs_verification` and no token is issued until `POST /customers/verify-email`. Otherwise the response includes a customer token.
 
 ## POST /customers/login
 
-Username and password for a GD account. Play needs that account. An account with no username or password cannot sign in. Unknown users and wrong passwords return the same `401`. If the player has no account, they create one with `POST /customers/register`.
+Username or email, plus password, for a GD account. Play needs that account. An account with no username or password cannot sign in. Unknown users and wrong passwords return the same `401`. An unverified email returns `403` when SMTP is configured.
+
+## GET /customers/auth-options
+
+Public. Tells the play and booking screens whether Google sign-in and email verification are configured.
+
+## POST /customers/google
+
+Body: Google `id_token`, and `mobile` when this Google account is new. Returns a customer token. A new Google account without a mobile returns `needs_mobile`.
+
+## POST /customers/verify-email
+
+Body: `token` from the email link. Marks the email verified and returns a customer token.
+
+## POST /customers/verify-email/resend
+
+Body: `email`. Sends another verification link when that account still needs one.
 
 ## GET /customers/me
 
-Requires a customer token. A staff token is rejected.
+Requires a customer token. A staff token is rejected. The row includes username, name, mobile, email, wallet, remaining PC time, and member-since time.
+
+## PATCH /customers/me
+
+Requires a customer token. Body may include `display_name`, `mobile`, and `email`. A mobile or email already on another account is refused. Changing email clears verification until the new address is confirmed.
+
+## POST /customers/me/password
+
+Requires a customer token. Body: `new_password` and, when the account already has a password, `current_password`. A Google-only account can set a password while signed in.
+
+## GET /customers/me/time
+
+Requires a customer token. Returns remaining PC time plus active and past time packs.
+
+## GET /customers/me/orders
+
+Requires a customer token. Lists that account's time purchases, wallet top-ups and spends, and snack or drink sales.
+
+## POST /customers/me/google
+
+Requires a customer token. Body: Google `id_token`. Links that Google account when the Google email matches this GD account, or when this account has no email yet.
+
+## POST /customers/me/verify-email/resend
+
+Requires a customer token. Sends another verification link when this account still needs one.
 
 ## POST /customers
 
@@ -143,15 +183,23 @@ No staff token. The body is the PC's MAC address and hardware id. The response i
 
 ## POST /agent/play
 
-No staff token. Same body as the heartbeat. Returns `LOCK` with no session, or `UNLOCK` with the holder name and remaining PC time for the session on that paired PC. An open session includes the saved increment and start time so `/play` can step the clock. A mismatched MAC and hardware id is rejected. The PC cannot choose the amount.
+No staff token. Same body as the heartbeat. Returns `LOCK` with no session, or `UNLOCK` with the holder name, holder username, and remaining PC time for the session on that paired PC. An open session includes the saved increment and start time so `/play` can step the clock. A mismatched MAC and hardware id is rejected. The PC cannot choose the amount.
 
 ## POST /agent/play/login
 
 Customer token. Body is the paired MAC and hardware id. If that PC has no open session, this starts one for the signed-in GD account. The countdown starts when the account has PC time. An account already on another PC is refused.
 
+## POST /agent/play/lock
+
+Customer token. Body is the paired MAC and hardware id. Locks that PC for the signed-in account. The session stays open, time keeps running, and the agent covers play until unlock.
+
+## POST /agent/play/unlock
+
+Customer token. Body is the paired MAC and hardware id. Clears a player lock when the token belongs to the account on that PC. Another account is refused.
+
 ## POST /agent/play/logout
 
-Customer token. Body is the paired MAC and hardware id. Ends the open session on that PC when it belongs to the signed-in account. The station returns to available. Signing out with no open session is accepted. Another account's session is refused.
+Customer token. Body is the paired MAC and hardware id. Ends the open session on that PC when it belongs to the signed-in account. The station returns to available. Signing out with no open session is accepted. Another account's session is refused. A player-locked PC refuses sign-out until it is unlocked.
 
 ## POST /agent/play/launch
 

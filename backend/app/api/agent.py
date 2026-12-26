@@ -9,7 +9,14 @@ from app.api.deps import get_current_customer
 from app.db.session import get_db
 from app.models.customer import Customer
 from app.services.agent import AgentError, heartbeat, identify_station, list_play_apps, play_view
-from app.services.sessions import SessionError, launch_app, player_login, player_logout
+from app.services.sessions import (
+    SessionError,
+    launch_app,
+    player_lock_session,
+    player_login,
+    player_logout,
+    player_unlock_session,
+)
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -35,6 +42,7 @@ class PlayViewOut(BaseModel):
     station_code: str
     desired: str
     holder_name: str | None
+    holder_username: str | None = None
     billing_mode: str | None
     hourly_rate_rupees: str | None
     billing_increment_seconds: int | None
@@ -45,6 +53,7 @@ class PlayViewOut(BaseModel):
     remaining_seconds: int | None
     paused: bool
     screen_locked: bool
+    player_locked: bool = False
     pause_seconds: int | None
     paused_at_utc: str | None
     started_at_utc: str | None
@@ -156,6 +165,38 @@ def play_login(
     try:
         station = identify_station(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
         player_login(db, customer=customer, station=station)
+    except AgentError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except SessionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return PlayViewOut.model_validate(play_view(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid))
+
+
+@router.post("/play/lock", response_model=PlayViewOut)
+def play_lock(
+    body: HeartbeatIn,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+) -> PlayViewOut:
+    try:
+        station = identify_station(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
+        player_lock_session(db, customer=customer, station=station)
+    except AgentError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except SessionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return PlayViewOut.model_validate(play_view(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid))
+
+
+@router.post("/play/unlock", response_model=PlayViewOut)
+def play_unlock(
+    body: HeartbeatIn,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+) -> PlayViewOut:
+    try:
+        station = identify_station(db, mac_address=body.mac_address, hardware_uuid=body.hardware_uuid)
+        player_unlock_session(db, customer=customer, station=station)
     except AgentError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     except SessionError as exc:

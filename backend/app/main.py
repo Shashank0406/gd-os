@@ -31,7 +31,7 @@ settings = get_settings()
 app = FastAPI(
     title="GD OS",
     summary="Gamers District Operating System",
-    version="0.82.2",
+    version="0.83.0",
 )
 app.include_router(auth_router)
 app.include_router(customers_router)
@@ -85,6 +85,15 @@ if _cashier_static is not None:
     _covers = _cashier_static / "covers"
     if _covers.is_dir():
         app.mount("/covers", StaticFiles(directory=_covers), name="play-covers")
+    _videos = _cashier_static / "videos"
+    if _videos.is_dir():
+        app.mount("/videos", StaticFiles(directory=_videos), name="play-videos")
+    _login_bg = _cashier_static / "login-bg.mp4"
+    if _login_bg.is_file():
+
+        @app.get("/login-bg.mp4", include_in_schema=False)
+        def login_background() -> FileResponse:
+            return FileResponse(_login_bg, media_type="video/mp4")
 
     @app.get("/", include_in_schema=False)
     def cashier_app() -> FileResponse:
@@ -96,4 +105,12 @@ if _cashier_static is not None:
 
     @app.get("/book", include_in_schema=False)
     def book_app() -> FileResponse:
+        return FileResponse(_cashier_static / "index.html")
+
+    @app.get("/verify-email", include_in_schema=False)
+    def verify_email_app() -> FileResponse:
+        return FileResponse(_cashier_static / "index.html")
+
+    @app.get("/account", include_in_schema=False)
+    def account_app() -> FileResponse:
         return FileResponse(_cashier_static / "index.html")

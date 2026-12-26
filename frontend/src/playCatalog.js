@@ -61,6 +61,9 @@ export function hudLines(view) {
   if (view.screen_locked) {
     lines.push("Floor lock")
   }
+  if (view.player_locked) {
+    lines.push("PC locked")
+  }
   if (view.player_message) {
     lines.push(view.player_message)
   }
@@ -195,11 +198,19 @@ function coverUrl(value) {
   return ""
 }
 
+export const TEMP_TILE_VIDEO = "/videos/temp.mp4"
+
+export function tileVideo(item) {
+  const id = String(item?.id || "").trim()
+  return id ? `/videos/${id}.mp4` : TEMP_TILE_VIDEO
+}
+
 export function coverArt(item) {
   const known = COVER_ART[item?.id]
   const custom = coverUrl(item?.cover)
+  const video = tileVideo(item)
   if (known) {
-    return custom ? { ...known, image: custom, hero: custom } : known
+    return custom ? { ...known, image: custom, hero: custom, video } : { ...known, video }
   }
   if (typeof item?.cover === "string" && /^#[0-9a-fA-F]{6}$/.test(item.cover)) {
     return { from: item.cover, to: "#10131a", ink: "#fff", mark: (item.name || "GD").slice(0, 3).toUpperCase() }
@@ -214,6 +225,7 @@ export function coverArt(item) {
     mark: (item?.name || "GD").slice(0, 3).toUpperCase(),
     image: custom || undefined,
     hero: custom || undefined,
+    video,
   }
 }
 

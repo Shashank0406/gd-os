@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { api } from "./api.js"
+import { finishGoogle, GoogleSignIn, useAuthOptions } from "./customerAuth.jsx"
 
 const TOKEN_KEY = "gd-os-book-token"
 const NAME_KEY = "gd-os-book-name"
@@ -58,28 +59,38 @@ export function Book() {
 }
 
 function BookLogin({ cafeName, onSuccess }) {
+  const options = useAuthOptions()
   const [mode, setMode] = useState("signin")
   const [displayName, setDisplayName] = useState("")
   const [mobile, setMobile] = useState("")
+  const [email, setEmail] = useState("")
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [notice, setNotice] = useState("")
+  const [googleToken, setGoogleToken] = useState("")
   const registering = mode === "register"
   const ready = registering
-    ? Boolean(displayName.trim() && mobile.trim() && username.trim() && password)
+    ? Boolean(displayName.trim() && mobile.trim() && email.trim() && username.trim() && password)
     : Boolean(username.trim() && password)
 
   async function submit(event) {
     event.preventDefault()
     setBusy(true)
     setError("")
+    setNotice("")
     try {
       const path = registering ? "/customers/register" : "/customers/login"
       const payload = registering
-        ? { username, password, display_name: displayName, mobile }
+        ? { username, password, display_name: displayName, mobile, email }
         : { username, password }
       const body = await api(path, { method: "POST", body: payload })
+      if (body.needs_verification) {
+        setNotice(`Check ${body.email} for a verification link, then sign in.`)
+        setMode("signin")
+        return
+      }
       onSuccess(body.access_token, body.customer.display_name)
     } catch (err) {
       setError(err.message)
@@ -88,15 +99,59 @@ function BookLogin({ cafeName, onSuccess }) {
     }
   }
 
+  async function onGoogle(idToken, nextMobile) {
+    setBusy(true)
+    setError("")
+    try {
+      const body = await finishGoogle(idToken, nextMobile)
+      if (body.needs_mobile) {
+        setGoogleToken(idToken)
+        setMode("google-mobile")
+        return
+      }
+      onSuccess(body.access_token, body.customer.display_name)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (mode === "google-mobile") {
+    return (
+      <form
+        className="book-card"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onGoogle(googleToken, mobile)
+        }}
+      >
+        <h2>Finish Google sign-in</h2>
+        <label>
+          Mobile
+          <input value={mobile} onChange={(event) => setMobile(event.target.value)} inputMode="numeric" autoComplete="tel" />
+        </label>
+        {error ? <p className="error">{error}</p> : null}
+        <button type="submit" disabled={busy || !mobile.trim()}>
+          Continue
+        </button>
+      </form>
+    )
+  }
+
   return (
     <form className="book-card" onSubmit={submit}>
       <h2>{registering ? "Create account" : "Log in"}</h2>
-      <p className="takings">{registering ? `Create a GD account for ${cafeName}.` : "Use your GD account to book."}</p>
+      <p className="takings">{registering ? `Create a GD account for ${cafeName}.` : "Use your username or email to book."}</p>
       {registering ? (
         <>
           <label>
             Name
             <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" />
+          </label>
+          <label>
+            Email
+            <input value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />
           </label>
           <label>
             Mobile
@@ -105,7 +160,7 @@ function BookLogin({ cafeName, onSuccess }) {
         </>
       ) : null}
       <label>
-        Username
+        Username or email
         <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
       </label>
       <label>
@@ -113,9 +168,11 @@ function BookLogin({ cafeName, onSuccess }) {
         <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={registering ? "new-password" : "current-password"} />
       </label>
       {error ? <p className="error">{error}</p> : null}
+      {notice ? <p className="takings">{notice}</p> : null}
       <button type="submit" disabled={busy || !ready}>
         {registering ? "Create account" : "Log in"}
       </button>
+      {!registering ? <GoogleSignIn clientId={options.google_client_id} onCredential={onGoogle} onError={setError} /> : null}
       <button type="button" className="secondary" onClick={() => setMode(registering ? "signin" : "register")}>
         {registering ? "I already have an account" : "Create a GD account"}
       </button>

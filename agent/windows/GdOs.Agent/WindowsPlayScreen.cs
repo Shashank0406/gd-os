@@ -50,6 +50,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
     {
         private const int IdSignIn = 101;
         private const int IdSignOut = 102;
+        private const int IdLock = 106;
         private const int IdCreateAccount = 103;
         private const int IdRegister = 104;
         private const int IdBackToSignIn = 105;
@@ -66,6 +67,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private readonly HttpClient _http = CafeHttp.CreateClient();
         private IntPtr _hwnd;
         private IntPtr _displayName;
+        private IntPtr _email;
         private IntPtr _mobile;
         private IntPtr _user;
         private IntPtr _pass;
@@ -74,6 +76,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
         private IntPtr _register;
         private IntPtr _backToSignIn;
         private IntPtr _signOut;
+        private IntPtr _lock;
         private IntPtr _home;
         private IntPtr _games;
         private IntPtr _apps;
@@ -146,7 +149,8 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             var cx = Math.Max(320, width / 4);
             var left = (width - cx) / 2;
             var top = height / 2 - 120;
-            _displayName = Edit(instance, left, top - 96, cx, 36);
+            _displayName = Edit(instance, left, top - 144, cx, 36);
+            _email = Edit(instance, left, top - 96, cx, 36);
             _mobile = Edit(instance, left, top - 48, cx, 36);
             _user = Edit(instance, left, top, cx, 36);
             _pass = Edit(instance, left, top + 48, cx, 36, password: true);
@@ -155,6 +159,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             _register = Button(instance, IdRegister, "Create account", left, top + 100, cx, 40);
             _backToSignIn = Button(instance, IdBackToSignIn, "I already have an account", left, top + 148, cx, 36);
             _signOut = Button(instance, IdSignOut, "Sign out", width - 140, 24, 116, 36);
+            _lock = Button(instance, IdLock, "Lock PC", width - 268, 24, 116, 36);
             _home = Button(instance, IdHome, "Home", 24, 120, 140, 36);
             _games = Button(instance, IdGames, "Games", 24, 164, 140, 36);
             _apps = Button(instance, IdApps, "Apps", 24, 208, 140, 36);
@@ -241,13 +246,15 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             var state = Current();
             var width = Native.GetSystemMetrics(0);
             var height = Native.GetSystemMetrics(1);
-            var brandY = state.Screen == "login" && _registering ? height / 2 - 300 : height / 2 - 200;
+            var brandY = state.Screen == "login" && _registering ? height / 2 - 340 : height / 2 - 200;
             Native.TextOut(dc, width / 2 - 16, brandY, "GD", 2);
             Native.TextOut(dc, width / 2 - 70, brandY + 32, "Gamers District", 15);
             if (state.Screen == "login")
             {
-                var heading = _registering ? "Create your GD account" : "Sign in with your GD account";
-                var headingY = _registering ? height / 2 - 240 : height / 2 - 140;
+                var heading = _view?.PlayerLocked == true
+                    ? (_view.HolderUsername ?? "PC locked")
+                    : _registering ? "Create your GD account" : "Sign in with your GD account";
+                var headingY = _registering ? height / 2 - 280 : height / 2 - 140;
                 Native.TextOut(dc, width / 2 - heading.Length * 3, headingY, heading, heading.Length);
             }
             else if (state.Screen == "recharge")
@@ -311,6 +318,11 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 SignOut();
                 return;
             }
+            if (id == IdLock)
+            {
+                LockPc();
+                return;
+            }
             if (id == IdSignIn)
             {
                 SignIn();
@@ -346,6 +358,35 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                     Launch(tiles[index].Id);
                 }
             }
+        }
+
+        private void LockPc()
+        {
+            if (_busy || string.IsNullOrWhiteSpace(_token))
+            {
+                return;
+            }
+            var token = _token;
+            _busy = true;
+            Task.Run(async () =>
+            {
+                try
+                {
+                    _view = await _api.LockAsync(token, CancellationToken.None);
+                    _token = "";
+                    _error = null;
+                    _registering = false;
+                }
+                catch (Exception ex)
+                {
+                    _error = ex.Message;
+                }
+                finally
+                {
+                    _busy = false;
+                    Native.PostMessage(_hwnd, WmAppRefresh, IntPtr.Zero, IntPtr.Zero);
+                }
+            });
         }
 
         private void SignOut()
@@ -387,7 +428,9 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             {
                 return;
             }
-            var username = TextOf(_user);
+            var username = _view?.PlayerLocked == true
+                ? (_view.HolderUsername ?? "")
+                : TextOf(_user);
             var password = TextOf(_pass);
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
@@ -399,7 +442,9 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 try
                 {
                     var (token, name) = await _api.LoginAsync(username, password, CancellationToken.None);
-                    var view = await _api.ClaimAsync(token, CancellationToken.None);
+                    var view = _view?.PlayerLocked == true
+                        ? await _api.UnlockAsync(token, CancellationToken.None)
+                        : await _api.ClaimAsync(token, CancellationToken.None);
                     _token = token;
                     _name = name;
                     _view = view;
@@ -425,10 +470,11 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                 return;
             }
             var displayName = TextOf(_displayName);
+            var email = TextOf(_email);
             var mobile = TextOf(_mobile);
             var username = TextOf(_user);
             var password = TextOf(_pass);
-            if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(mobile) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(mobile) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
                 return;
             }
@@ -437,7 +483,7 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             {
                 try
                 {
-                    var (token, name) = await _api.RegisterAsync(username, password, displayName, mobile, CancellationToken.None);
+                    var (token, name) = await _api.RegisterAsync(username, password, displayName, mobile, email, CancellationToken.None);
                     var view = await _api.ClaimAsync(token, CancellationToken.None);
                     _token = token;
                     _name = name;
@@ -496,6 +542,11 @@ internal sealed class WindowsPlayScreen : IPlayScreen
                         _name = "";
                         _registering = false;
                     }
+                    if (_view?.PlayerLocked == true)
+                    {
+                        _token = "";
+                        _registering = false;
+                    }
                     if (_error == "The café server is unreachable.")
                     {
                         _error = null;
@@ -528,14 +579,17 @@ internal sealed class WindowsPlayScreen : IPlayScreen
             var login = state.Screen == "login";
             var home = state.Screen == "home";
             Show(_displayName, login && _registering);
+            Show(_email, login && _registering);
             Show(_mobile, login && _registering);
-            Show(_user, login);
+            Show(_user, login && _view?.PlayerLocked != true);
             Show(_pass, login);
             Show(_signIn, login && !_registering);
-            Show(_createAccount, login && !_registering);
-            Show(_register, login && _registering);
-            Show(_backToSignIn, login && _registering);
+            var locked = _view?.PlayerLocked == true;
+            Show(_createAccount, login && !_registering && !locked);
+            Show(_register, login && _registering && !locked);
+            Show(_backToSignIn, login && _registering && !locked);
             Show(_signOut, !login);
+            Show(_lock, home);
             Show(_home, home);
             Show(_games, home);
             Show(_apps, home);

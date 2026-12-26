@@ -28,6 +28,8 @@ Migrations:
 - `0021_pos` stores snack and drink items and sales. A sale can attach to a session. Seed is water ₹20, cola ₹40, tea ₹25, and chips ₹30.
 - `0022_customer_booking` lets a GD account hold a station without a staff actor. `reservations.staff_user_id` can be empty on that self-booked hold.
 - `0023_venue_lan_host` stores the café LAN address used when a booking QR would otherwise say localhost.
+- `0024_customer_email_google` stores customer email, verification time, Google subject, and email verification tokens.
+- `0025_session_player_lock` stores `player_locked` on a session. The player stays signed in, time keeps running, and the password unlocks the PC.
 
 Tables in this migration:
 

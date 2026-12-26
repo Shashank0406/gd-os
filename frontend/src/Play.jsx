@@ -15,16 +15,21 @@ import {
   recentTiles,
   remainingNow,
   savePath,
+  TEMP_TILE_VIDEO,
   tileNote,
   tilesFor,
   WARNINGS,
 } from "./playCatalog.js"
 import { pairFromLocation } from "./playState.js"
+import { finishGoogle, GoogleSignIn, useAuthOptions } from "./customerAuth.jsx"
+import { AccountBoard } from "./Account.jsx"
 import "./play.css"
 
 const TOKEN_KEY = "gd-os-play-token"
 const NAME_KEY = "gd-os-play-name"
 const PAIR_KEY = "gd-os-play-pair"
+const WELCOME_KEY = "gd-os-play-welcome"
+const CLIENT_VERSION = "0.83.0"
 
 function readPair() {
   const fromUrl = pairFromLocation(window.location.search)
@@ -102,9 +107,10 @@ function PairGate({ onPair, cafeName }) {
 
   return (
     <main className="client-shell leap-shell logged-out">
-      <LeapBackdrop />
+      <LoginBackdrop />
       <LoginStage station="" cafeName={cafeName}>
         <form className="leap-auth" onSubmit={submit}>
+          <AuthBrand cafeName={cafeName} />
           <h1>This PC is not paired</h1>
           <p>Enter the MAC address and hardware id from Office.</p>
           <label>
@@ -134,6 +140,9 @@ function StationPlay({ pair, kiosk, cafeName }) {
   const [nav, setNav] = useState("home")
   const [query, setQuery] = useState("")
   const [menu, setMenu] = useState(false)
+  const [panel, setPanel] = useState("")
+  const [welcome, setWelcome] = useState(() => sessionStorage.getItem(WELCOME_KEY) === "1")
+  const [muted, setMuted] = useState(true)
   const [warning, setWarning] = useState("")
   const [seen, setSeen] = useState(() => new Set())
   const [error, setError] = useState("")
@@ -210,28 +219,61 @@ function StationPlay({ pair, kiosk, cafeName }) {
     }
     sessionStorage.removeItem(TOKEN_KEY)
     sessionStorage.removeItem(NAME_KEY)
+    sessionStorage.removeItem(WELCOME_KEY)
     setToken("")
     setName("")
     setNav("home")
     setQuery("")
     setMenu(false)
+    setPanel("")
+    setWelcome(false)
     setError("")
   }
 
   async function onSignedIn(nextToken, displayName) {
+    const unlocking = Boolean(view?.player_locked)
     sessionStorage.setItem(TOKEN_KEY, nextToken)
     sessionStorage.setItem(NAME_KEY, displayName)
+    if (!unlocking) {
+      sessionStorage.setItem(WELCOME_KEY, "1")
+    }
     setToken(nextToken)
     setName(displayName)
     setNav("home")
+    setWelcome(!unlocking)
+    setPanel("")
     try {
-      const next = await api("/agent/play/login", {
+      const next = await api(unlocking ? "/agent/play/unlock" : "/agent/play/login", {
         method: "POST",
         token: nextToken,
         body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid },
       })
       setView(next)
       setReceivedAt(Date.now())
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function lockPc() {
+    if (!token) {
+      return
+    }
+    try {
+      const next = await api("/agent/play/lock", {
+        method: "POST",
+        token,
+        body: { mac_address: pair.mac_address, hardware_uuid: pair.hardware_uuid },
+      })
+      sessionStorage.removeItem(TOKEN_KEY)
+      sessionStorage.removeItem(WELCOME_KEY)
+      setToken("")
+      setView(next)
+      setReceivedAt(Date.now())
+      setMenu(false)
+      setPanel("")
+      setWelcome(false)
+      setError("")
     } catch (err) {
       setError(err.message)
     }
@@ -259,30 +301,68 @@ function StationPlay({ pair, kiosk, cafeName }) {
     }
   }
 
-  const loggedIn = Boolean(token) && Boolean(view?.player_logged_in)
+  const playerLocked = Boolean(view?.player_locked)
+  const loggedIn = Boolean(token) && Boolean(view?.player_logged_in) && !playerLocked
   const needsRecharge = loggedIn && remaining <= 0
   const canPlay = loggedIn && remaining > 0
   const games = tilesFor("games", catalog)
   const apps = tilesFor("apps", catalog)
   const recent = recentTiles(catalog, view?.recent_codes)
   const station = view?.station_code || "PC"
+  const wallet = view?.wallet_balance_rupees
+  const alerts = [
+    warning,
+    view?.paused ? "Paused. The desk stopped this session clock." : "",
+    view?.screen_locked ? "Floor lock. Ask the desk to unlock this PC." : "",
+    view?.player_message || "",
+    view?.just_play_message || "",
+  ].filter(Boolean)
+
+  function closeChrome() {
+    setMenu(false)
+    setPanel("")
+  }
+
+  function dismissWelcome() {
+    sessionStorage.removeItem(WELCOME_KEY)
+    setWelcome(false)
+  }
+
+  if (playerLocked) {
+    return (
+      <main className="client-shell leap-shell logged-out">
+        <LoginBackdrop />
+        <LoginStage station={view?.station_code} cafeName={cafeName}>
+          <ClientLogin
+            cafeName={cafeName}
+            onSuccess={onSignedIn}
+            error={error}
+            locked
+            holderName={view?.holder_name || name}
+            holderUsername={view?.holder_username || ""}
+            remaining={remaining}
+          />
+        </LoginStage>
+      </main>
+    )
+  }
 
   if (!loggedIn) {
     return (
       <main className="client-shell leap-shell logged-out">
-        <LeapBackdrop />
+        <LoginBackdrop />
         <LoginStage station={view?.station_code} cafeName={cafeName}>
-          <ClientLogin station={view?.station_code} onSuccess={onSignedIn} error={error} />
+          <ClientLogin cafeName={cafeName} onSuccess={onSignedIn} error={error} />
         </LoginStage>
       </main>
     )
   }
 
   return (
-    <main className="client-shell leap-shell logged-in" onClick={() => setMenu(false)}>
+    <main className="client-shell leap-shell logged-in" onClick={closeChrome}>
       <LeapBackdrop />
       <div className="leap-app">
-        <header className="leap-top">
+        <header className="leap-top circuit-top">
           <AuthBrand compact cafeName={cafeName} />
           <nav className="leap-pills">
             {NAV.map((item) => (
@@ -294,37 +374,112 @@ function StationPlay({ pair, kiosk, cafeName }) {
                   event.stopPropagation()
                   setNav(item.id)
                   setQuery("")
-                  setMenu(false)
+                  closeChrome()
                 }}
               >
                 {item.label}
               </button>
             ))}
           </nav>
-          <div className="leap-user">
-            <div>
-              <strong>{name}</strong>
-              <small>{formatClock(remaining)}</small>
-            </div>
+          <div className="circuit-tools">
             <button
-              className="leap-avatar"
+              className="circuit-icon"
               type="button"
-              aria-label="Account"
+              aria-label="Help"
               onClick={(event) => {
                 event.stopPropagation()
-                setMenu((open) => !open)
+                setMenu(false)
+                setPanel((open) => (open === "help" ? "" : "help"))
               }}
             >
-              {(name || "P").slice(0, 1).toUpperCase()}
+              ?
             </button>
-            {menu ? (
-              <div className="leap-menu" onClick={(event) => event.stopPropagation()}>
-                <p>{station}</p>
-                <button type="button" onClick={signOut}>
-                  Sign out
-                </button>
-              </div>
-            ) : null}
+            <button
+              className="circuit-icon"
+              type="button"
+              aria-label={muted ? "Unmute" : "Mute"}
+              onClick={(event) => {
+                event.stopPropagation()
+                setMuted((quiet) => !quiet)
+              }}
+            >
+              <VolumeIcon muted={muted} />
+            </button>
+            <button
+              className={`circuit-icon${alerts.length ? " alert" : ""}`}
+              type="button"
+              aria-label="Alerts"
+              onClick={(event) => {
+                event.stopPropagation()
+                setMenu(false)
+                setPanel((open) => (open === "alerts" ? "" : "alerts"))
+              }}
+            >
+              <BellIcon />
+              {alerts.length ? <i /> : null}
+            </button>
+            <button
+              className="circuit-icon"
+              type="button"
+              aria-label="Lock PC"
+              onClick={(event) => {
+                event.stopPropagation()
+                setMenu(false)
+                lockPc()
+              }}
+            >
+              <LockIcon />
+            </button>
+            <div className="circuit-account">
+              <button
+                className="circuit-chip"
+                type="button"
+                aria-label="Account"
+                aria-expanded={menu}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setPanel("")
+                  setMenu((open) => !open)
+                }}
+              >
+                <span className="leap-avatar">{(name || "P").slice(0, 1).toUpperCase()}</span>
+                <span>
+                  <strong>{name}</strong>
+                  <small>{formatRemain(remaining)}</small>
+                </span>
+                <b aria-hidden="true">▾</b>
+              </button>
+              {menu ? (
+                <AccountMenu
+                  name={name}
+                  station={station}
+                  remaining={remaining}
+                  wallet={wallet}
+                  onAccount={() => {
+                    setMenu(false)
+                    setPanel("account")
+                  }}
+                  onSettings={() => {
+                    setMenu(false)
+                    setPanel("settings")
+                  }}
+                  onLock={lockPc}
+                  onSignOut={signOut}
+                />
+              ) : null}
+            </div>
+            <button
+              className={`circuit-pause${view?.paused ? " paused" : ""}`}
+              type="button"
+              aria-label={view?.paused ? "Paused" : "Pause"}
+              onClick={(event) => {
+                event.stopPropagation()
+                setMenu(false)
+                setPanel("alerts")
+              }}
+            >
+              <PauseIcon paused={Boolean(view?.paused)} />
+            </button>
           </div>
         </header>
         {warning ? <p className="leap-warn">{warning}</p> : null}
@@ -337,6 +492,9 @@ function StationPlay({ pair, kiosk, cafeName }) {
             <h1>Recharge</h1>
             <p>{name}, this GD account has no PC time.</p>
             <p>Pay at the desk. This screen unlocks when time is added.</p>
+            <button className="leap-choice" type="button" onClick={() => setPanel("account")}>
+              Open Account
+            </button>
             {hudLines(view).map((line) => (
               <p key={line}>{line}</p>
             ))}
@@ -353,6 +511,7 @@ function StationPlay({ pair, kiosk, cafeName }) {
             apps={apps}
             recent={recent}
             onLaunch={launch}
+            muted={muted}
             onAllGames={() => {
               setNav("games")
               setQuery("")
@@ -390,6 +549,41 @@ function StationPlay({ pair, kiosk, cafeName }) {
         ) : null}
         {view?.launched_app ? <p className="leap-starting">Starting {view.launched_app}</p> : null}
         {error ? <p className="error leap-error">{error}</p> : null}
+        {canPlay && welcome ? (
+          <WelcomeCard cafeName={cafeName} station={station} name={name} onEnter={dismissWelcome} />
+        ) : null}
+        {panel === "account" ? (
+          <div className="gd-account-overlay" onClick={(event) => event.stopPropagation()}>
+            <AccountBoard
+              token={token}
+              cafeName={cafeName}
+              remaining={remaining}
+              onClose={closeChrome}
+              onProfile={(profile) => {
+                if (profile.display_name) {
+                  sessionStorage.setItem(NAME_KEY, profile.display_name)
+                  setName(profile.display_name)
+                }
+              }}
+            />
+          </div>
+        ) : null}
+        {panel && panel !== "account" ? (
+          <ChromePanel
+            panel={panel}
+            cafeName={cafeName}
+            name={name}
+            station={station}
+            remaining={remaining}
+            wallet={wallet}
+            muted={muted}
+            alerts={alerts}
+            membership={view?.membership_name}
+            onMute={() => setMuted((quiet) => !quiet)}
+            onLock={lockPc}
+            onClose={closeChrome}
+          />
+        ) : null}
         <div className="leap-edge" />
       </div>
     </main>
@@ -424,7 +618,7 @@ function LoginStage({ station, children, cafeName }) {
   )
 }
 
-function HomeBoard({ cafeName, station, name, remaining, view, games, apps, recent = [], onLaunch, onAllGames, save = null }) {
+function HomeBoard({ cafeName, station, name, remaining, view, games, apps, recent = [], onLaunch, onAllGames, save = null, muted = true }) {
   const featured = continueTile(games, recent)
   const titles = games.filter(isTitle)
   const recents = recent.filter(isTitle)
@@ -443,6 +637,7 @@ function HomeBoard({ cafeName, station, name, remaining, view, games, apps, rece
       }}
     >
       <div className="leap-home-main">
+        <FeatureVideo item={showcase} poster={art.hero || art.image} muted={muted} />
         <div className="leap-coverstrip">
           {strip.map((item) => (
             <Poster
@@ -769,6 +964,62 @@ function posterCaption(item) {
   return caption
 }
 
+function useGameVideo(id) {
+  const [src, setSrc] = useState("")
+
+  useEffect(() => {
+    const videoId = String(id || "").trim()
+    if (!videoId) {
+      setSrc("")
+      return undefined
+    }
+    let cancelled = false
+    const path = `/videos/${videoId}.mp4`
+    fetch(path, { method: "HEAD" })
+      .then((response) => {
+        const type = response.headers.get("content-type") || ""
+        if (!cancelled) {
+          setSrc(response.ok && type.includes("video") ? path : "")
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSrc("")
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  return src
+}
+
+function TileVideo({ src, className = "", poster = "", muted = true }) {
+  if (!src) {
+    return null
+  }
+  return (
+    <video
+      className={className}
+      src={src}
+      poster={poster || undefined}
+      muted={muted}
+      loop
+      autoPlay
+      playsInline
+      preload="metadata"
+      aria-hidden="true"
+    />
+  )
+}
+
+function FeatureVideo({ item, poster = "", muted = true }) {
+  const gameSrc = useGameVideo(item?.id)
+  const src = gameSrc || (item?.id ? TEMP_TILE_VIDEO : "")
+  return <TileVideo key={src + (item?.id || "")} className="leap-feature-video" src={src} poster={poster} muted={muted} />
+}
+
 function Poster({ item, onLaunch, compact = false, selected = false }) {
   const art = coverArt(item)
   const caption = posterCaption(item)
@@ -803,6 +1054,42 @@ function AppTile({ item, onLaunch, compact = false }) {
       <strong>{item.name}</strong>
       {compact ? null : <small>{item.blurb || tileNote(item)}</small>}
     </button>
+  )
+}
+
+function LoginBackdrop() {
+  const videoRef = useRef(null)
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) {
+      return undefined
+    }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (reduce) {
+      video.pause()
+      return undefined
+    }
+    const play = () => {
+      video.play().catch(() => {})
+    }
+    play()
+    video.addEventListener("canplay", play)
+    return () => video.removeEventListener("canplay", play)
+  }, [])
+
+  return (
+    <video
+      className="leap-backdrop leap-login-video"
+      ref={videoRef}
+      src="/login-bg.mp4"
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="auto"
+      aria-hidden="true"
+    />
   )
 }
 
@@ -879,6 +1166,149 @@ function LauncherIcon({ id }) {
   )
 }
 
+function AccountMenu({ name, station, remaining, wallet, onAccount, onSettings, onLock, onSignOut }) {
+  return (
+    <div className="circuit-menu" onClick={(event) => event.stopPropagation()}>
+      <p className="circuit-menu-kicker">Account balance</p>
+      <div className="circuit-menu-balance">
+        <span>₹{wallet || "0.00"}</span>
+        <span>{formatRemain(remaining)}</span>
+      </div>
+      <p className="circuit-menu-name">{name}</p>
+      <button type="button" onClick={onAccount}>
+        Account
+      </button>
+      <button type="button" onClick={onSettings}>
+        PC Settings
+      </button>
+      <button type="button" className="circuit-lock" onClick={onLock}>
+        Lock PC
+      </button>
+      <button type="button" className="circuit-logout" onClick={onSignOut}>
+        Log out
+      </button>
+      <footer>
+        <strong>{station}</strong>
+        <small>{CLIENT_VERSION}</small>
+      </footer>
+    </div>
+  )
+}
+
+function WelcomeCard({ cafeName, station, name, onEnter }) {
+  return (
+    <div className="circuit-welcome" onClick={onEnter}>
+      <section className="circuit-welcome-card" onClick={(event) => event.stopPropagation()}>
+        <p>Welcome to</p>
+        <AuthBrand cafeName={cafeName} />
+        <small>
+          {name} · {station}
+        </small>
+        <button className="leap-go" type="button" onClick={onEnter}>
+          Continue
+        </button>
+      </section>
+    </div>
+  )
+}
+
+function ChromePanel({ panel, cafeName, name, station, remaining, wallet, muted, alerts, membership, onMute, onLock, onClose }) {
+  const title = panel === "help" ? "Help" : panel === "alerts" ? "Alerts" : panel === "settings" ? "PC Settings" : "Account"
+  return (
+    <div className="circuit-panel-wrap" onClick={onClose}>
+      <section className="circuit-panel" onClick={(event) => event.stopPropagation()}>
+        <header>
+          <h2>{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </header>
+        {panel === "help" ? (
+          <>
+            <p>Ask the desk to recharge this GD account. Home unlocks when PC time is added.</p>
+            <p>Use Home, Games, and Apps to launch Steam, Discord, Riot, Epic, and the games on this PC.</p>
+            <p>Lock PC from the lock icon, the account menu, or PC Settings when you step away. Enter your password to play again. Time keeps running.</p>
+            <p>Log out from the account menu when you finish. Unused time stays on the account.</p>
+          </>
+        ) : null}
+        {panel === "alerts" ? (
+          alerts.length ? (
+            alerts.map((line) => <p key={line}>{line}</p>)
+          ) : (
+            <p>No new alerts. Pause and floor lock stay with the desk.</p>
+          )
+        ) : null}
+        {panel === "account" ? (
+          <>
+            <p>
+              <strong>{name}</strong>
+            </p>
+            <p>{station}</p>
+            <p>Wallet ₹{wallet || "0.00"}</p>
+            <p>Time left {formatRemain(remaining)}</p>
+            {membership ? <p>Membership {membership}</p> : null}
+            <p>{cafeName}</p>
+          </>
+        ) : null}
+        {panel === "settings" ? (
+          <>
+            <p>This PC is {station}.</p>
+            <button className="leap-go" type="button" onClick={onMute}>
+              {muted ? "Unmute Home video" : "Mute Home video"}
+            </button>
+            <button className="leap-choice circuit-lock" type="button" onClick={onLock}>
+              Lock PC
+            </button>
+            <p>Lock keeps you signed in. Enter your password to play again. Time keeps running.</p>
+          </>
+        ) : null}
+      </section>
+    </div>
+  )
+}
+
+function VolumeIcon({ muted }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
+      {muted ? <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="1.8" fill="none" /> : <path d="M16 8.5c1.4 1 1.4 6 0 7" stroke="currentColor" strokeWidth="1.8" fill="none" />}
+    </svg>
+  )
+}
+
+function BellIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 4a5 5 0 0 1 5 5v3.2l1.4 2.3H5.6L7 12.2V9a5 5 0 0 1 5-5z" fill="currentColor" />
+      <path d="M10 18a2 2 0 0 0 4 0" stroke="currentColor" strokeWidth="1.6" fill="none" />
+    </svg>
+  )
+}
+
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <rect x="6" y="11" width="12" height="9" rx="2" fill="currentColor" />
+    </svg>
+  )
+}
+
+function PauseIcon({ paused }) {
+  if (paused) {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8 6l10 6-10 6V6z" fill="currentColor" />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M8 6h3v12H8zm5 0h3v12h-3z" fill="currentColor" />
+    </svg>
+  )
+}
+
 function AuthBrand({ compact = false, cafeName = "Gamers District" }) {
   const mark = (cafeName || "GD").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()
   return (
@@ -889,31 +1319,62 @@ function AuthBrand({ compact = false, cafeName = "Gamers District" }) {
   )
 }
 
-function ClientLogin({ onSuccess, error }) {
+function ClientLogin({ cafeName, onSuccess, error, locked = false, holderName = "", holderUsername = "", remaining = 0 }) {
+  const options = useAuthOptions()
   const [mode, setMode] = useState("signin")
   const [displayName, setDisplayName] = useState("")
   const [mobile, setMobile] = useState("")
+  const [email, setEmail] = useState("")
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [localError, setLocalError] = useState("")
+  const [notice, setNotice] = useState("")
+  const [googleToken, setGoogleToken] = useState("")
   const creating = mode === "create"
   const registering = mode === "register"
+  const lockUser = holderUsername || holderName
   const ready = registering
-    ? Boolean(displayName.trim() && mobile.trim() && username.trim() && password)
-    : Boolean(username.trim() && password)
+    ? Boolean(displayName.trim() && mobile.trim() && email.trim() && username.trim() && password)
+    : locked
+      ? Boolean(lockUser && password)
+      : Boolean(username.trim() && password)
 
   async function submit(event) {
     event.preventDefault()
     setBusy(true)
     setLocalError("")
+    setNotice("")
     try {
       const path = registering ? "/customers/register" : "/customers/login"
       const payload = registering
-        ? { username, password, display_name: displayName, mobile }
-        : { username, password }
+        ? { username, password, display_name: displayName, mobile, email }
+        : { username: locked ? lockUser : username, password }
       const body = await api(path, { method: "POST", body: payload })
+      if (body.needs_verification) {
+        setNotice(`Check ${body.email} for a verification link, then sign in.`)
+        setMode("signin")
+        return
+      }
+      onSuccess(body.access_token, body.customer.display_name)
+    } catch (err) {
+      setLocalError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function onGoogle(idToken, nextMobile) {
+    setBusy(true)
+    setLocalError("")
+    try {
+      const body = await finishGoogle(idToken, nextMobile)
+      if (body.needs_mobile) {
+        setGoogleToken(idToken)
+        setMode("google-mobile")
+        return
+      }
       onSuccess(body.access_token, body.customer.display_name)
     } catch (err) {
       setLocalError(err.message)
@@ -927,14 +1388,17 @@ function ClientLogin({ onSuccess, error }) {
     setLocalError("")
   }
 
-  if (creating) {
+  if (creating && !locked) {
     return (
       <section className="leap-auth">
+        <AuthBrand cafeName={cafeName} />
         <h1>Create account</h1>
         <p>Create a GD account on this PC.</p>
         <button className="leap-choice" type="button" onClick={() => switchMode("register")}>
-          Register manually
+          Register with email
         </button>
+        <GoogleSignIn clientId={options.google_client_id} onCredential={onGoogle} onError={setLocalError} caption="Continue with" />
+        {localError ? <p className="error">{localError}</p> : null}
         <p className="leap-switch">
           Already have an account?{" "}
           <button type="button" onClick={() => switchMode("signin")}>
@@ -945,10 +1409,42 @@ function ClientLogin({ onSuccess, error }) {
     )
   }
 
+  if (mode === "google-mobile") {
+    return (
+      <form
+        className="leap-auth"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onGoogle(googleToken, mobile)
+        }}
+      >
+        <AuthBrand cafeName={cafeName} />
+        <h1>Finish Google sign-in</h1>
+        <p>Enter the mobile number for this GD account.</p>
+        <label>
+          Mobile
+          <input value={mobile} onChange={(event) => setMobile(event.target.value)} inputMode="numeric" autoComplete="tel" placeholder="Mobile" />
+        </label>
+        {localError ? <p className="error">{localError}</p> : null}
+        <button className="leap-go" type="submit" disabled={busy || !mobile.trim()}>
+          Continue
+        </button>
+      </form>
+    )
+  }
+
   return (
     <form className="leap-auth" onSubmit={submit}>
-      <h1>{registering ? "Register manually" : "Log in"}</h1>
-      <p>{registering ? "Enter your details to create this GD account." : "Use your GD account to start this PC."}</p>
+      <AuthBrand cafeName={cafeName} />
+      <h1>{locked ? "PC locked" : registering ? "Register with email" : "Log in"}</h1>
+      {locked ? <p className="leap-lock-user">{lockUser || "This account"}</p> : null}
+      <p>
+        {locked
+          ? `Enter the password to continue. ${formatRemain(remaining)} left.`
+          : registering
+            ? "Enter your details to create this GD account."
+            : "Log in with your GD account"}
+      </p>
       {registering ? (
         <>
           <label>
@@ -956,15 +1452,21 @@ function ClientLogin({ onSuccess, error }) {
             <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" placeholder="Name" />
           </label>
           <label>
+            Email
+            <input value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="Email" />
+          </label>
+          <label>
             Mobile
             <input value={mobile} onChange={(event) => setMobile(event.target.value)} inputMode="numeric" autoComplete="tel" placeholder="Mobile" />
           </label>
         </>
       ) : null}
-      <label>
-        Username
-        <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" placeholder="Username" />
-      </label>
+      {locked ? null : (
+        <label>
+          Email or Username
+          <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" placeholder="Email or Username" />
+        </label>
+      )}
       <label className="leap-password">
         Password
         <input
@@ -979,10 +1481,12 @@ function ClientLogin({ onSuccess, error }) {
         </button>
       </label>
       {localError || error ? <p className="error">{localError || error}</p> : null}
+      {notice ? <p className="takings">{notice}</p> : null}
       <button className="leap-go" type="submit" disabled={busy || !ready}>
-        {registering ? "Create account" : "Log in"}
+        {locked ? "Unlock" : registering ? "Create account" : "Log in"}
       </button>
-      {registering ? (
+      {!registering ? <GoogleSignIn clientId={options.google_client_id} onCredential={onGoogle} onError={setLocalError} caption="Continue with" /> : null}
+      {locked ? null : registering ? (
         <p className="leap-switch">
           Already have an account?{" "}
           <button type="button" onClick={() => switchMode("signin")}>

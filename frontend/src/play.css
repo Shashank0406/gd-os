@@ -21,6 +21,11 @@
   pointer-events: none;
 }
 
+.leap-login-video {
+  object-fit: cover;
+  background: #0b0d12;
+}
+
 .leap-shell::before {
   content: "";
   position: absolute;
@@ -28,6 +33,21 @@
   z-index: 0;
   background: linear-gradient(180deg, rgba(20, 20, 22, 0.28), rgba(20, 20, 22, 0.72));
   pointer-events: none;
+}
+
+.leap-shell.logged-out::before {
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(8, 10, 14, 0.28), rgba(8, 10, 14, 0.58)),
+    radial-gradient(circle at center, rgba(8, 10, 14, 0.12), rgba(8, 10, 14, 0.55));
+}
+
+.leap-shell.logged-out .leap-login-stage {
+  z-index: 2;
+}
+
+.logged-out .leap-login-top {
+  display: none;
 }
 
 .leap-login-stage,
@@ -64,16 +84,36 @@
 }
 
 .leap-auth {
-  width: min(24rem, 100%);
-  padding: 1.6rem 1.4rem 1.4rem;
+  width: min(24.5rem, 100%);
+  padding: 1.7rem 1.45rem 1.45rem;
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
-  background: rgba(28, 28, 32, 0.88);
-  border: 1px solid var(--leap-line);
-  border-radius: 16px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+  background: rgba(24, 24, 28, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(18px);
+}
+
+.leap-auth .leap-brand {
+  justify-content: center;
+  margin-bottom: 0.2rem;
+}
+
+.leap-auth h1,
+.leap-auth > p {
+  text-align: center;
+}
+
+.google-continue {
+  margin: 0.15rem 0 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
 }
 
 .leap-brand {
@@ -122,6 +162,14 @@
 
 .leap-auth h1 {
   font-size: 1.45rem;
+}
+
+.leap-auth .leap-lock-user {
+  margin: 0;
+  text-align: center;
+  color: #f4f7fb;
+  font-size: 1.05rem;
+  font-weight: 750;
 }
 
 .leap-auth > p,
@@ -192,6 +240,22 @@
   opacity: 0.45;
 }
 
+.leap-auth .google-signin-btn,
+.leap-auth .google-gd {
+  min-height: 3rem;
+}
+
+.leap-auth .google-gd {
+  background: var(--leap-accent);
+  color: var(--leap-accent-ink);
+  font-weight: 800;
+  padding: 0.85rem 1.2rem;
+}
+
+.leap-auth .google-signin-btn:hover .google-gd {
+  filter: brightness(1.06);
+}
+
 .leap-choice,
 .leap-all,
 .leap-menu button {
@@ -215,12 +279,18 @@
 
 .leap-top {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) auto minmax(12rem, 1fr);
+  grid-template-columns: minmax(12rem, 1fr) auto minmax(18rem, 1fr);
   align-items: center;
   gap: 1rem;
   min-height: 4.4rem;
   padding: 0.55rem 1.2rem;
   background: rgba(18, 18, 20, 0.92);
+}
+
+.circuit-top {
+  position: relative;
+  z-index: 6;
+  background: linear-gradient(180deg, rgba(10, 12, 16, 0.72), rgba(10, 12, 16, 0.18));
 }
 
 .leap-pills {
@@ -269,10 +339,238 @@
   width: 2.3rem;
   height: 2.3rem;
   border-radius: 50%;
-  background: #3d6d8c;
+  display: grid;
+  place-items: center;
+  background: #6d4dff;
   color: #fff;
   font-weight: 800;
   padding: 0;
+  flex: 0 0 auto;
+}
+
+.circuit-tools {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.circuit-icon,
+.circuit-pause {
+  width: 2.35rem;
+  height: 2.35rem;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f4f7fb;
+  font-weight: 800;
+  padding: 0;
+  position: relative;
+}
+
+.circuit-icon svg,
+.circuit-pause svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.circuit-icon.alert i {
+  position: absolute;
+  top: 0.38rem;
+  right: 0.4rem;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: #ff8a4c;
+}
+
+.circuit-pause {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.circuit-pause.paused {
+  background: rgba(240, 195, 106, 0.22);
+  color: #f0c36a;
+}
+
+.circuit-account {
+  position: relative;
+}
+
+.circuit-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.7rem;
+  padding: 0.22rem 0.7rem 0.22rem 0.28rem;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(28, 30, 36, 0.88);
+  color: #f4f7fb;
+  text-align: left;
+}
+
+.circuit-chip strong,
+.circuit-chip small {
+  display: block;
+}
+
+.circuit-chip small {
+  color: rgba(255, 255, 255, 0.68);
+  font-variant-numeric: tabular-nums;
+}
+
+.circuit-chip b {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.72rem;
+}
+
+.circuit-menu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: 16.4rem;
+  padding: 0.85rem 0.7rem 0.65rem;
+  border-radius: 16px;
+  background: rgba(36, 38, 44, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  z-index: 8;
+  text-align: left;
+}
+
+.circuit-menu-kicker {
+  margin: 0 0.45rem 0.45rem;
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.circuit-menu-balance {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0 0.2rem 0.35rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  font-weight: 750;
+}
+
+.circuit-menu-name {
+  margin: 0 0.55rem 0.45rem;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.8rem;
+}
+
+.circuit-menu button {
+  width: 100%;
+  display: block;
+  text-align: left;
+  background: transparent;
+  color: #f4f7fb;
+  border-radius: 10px;
+  padding: 0.62rem 0.7rem;
+  font-weight: 650;
+}
+
+.circuit-menu button:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.circuit-menu .circuit-lock {
+  color: #9fd4ff;
+}
+
+.circuit-menu .circuit-logout {
+  color: #ff8a4c;
+}
+
+.circuit-menu footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.45rem;
+  padding: 0.55rem 0.7rem 0.15rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.75rem;
+}
+
+.circuit-welcome,
+.circuit-panel-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 10, 14, 0.42);
+  backdrop-filter: blur(10px);
+}
+
+.circuit-welcome-card,
+.circuit-panel {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 1.6rem 1.5rem 1.4rem;
+  border-radius: 22px;
+  background: rgba(42, 36, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(18px);
+  text-align: center;
+}
+
+.circuit-welcome-card p {
+  margin: 0 0 0.8rem;
+  font-size: 1.35rem;
+  font-weight: 750;
+}
+
+.circuit-welcome-card .leap-brand {
+  justify-content: center;
+  margin-bottom: 0.7rem;
+}
+
+.circuit-welcome-card small {
+  display: block;
+  margin-bottom: 1.1rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.circuit-panel {
+  text-align: left;
+  background: rgba(28, 30, 36, 0.94);
+}
+
+.circuit-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+}
+
+.circuit-panel h2,
+.circuit-panel p {
+  margin: 0 0 0.65rem;
+}
+
+.circuit-panel header button {
+  background: transparent;
+  color: #fff;
+  font-size: 1.4rem;
+  padding: 0 0.3rem;
+}
+
+.circuit-panel .circuit-lock {
+  width: 100%;
+  margin-top: 0.7rem;
+  padding: 0.75rem 0.9rem;
+  font-weight: 750;
 }
 
 .leap-menu {
@@ -324,14 +622,26 @@
 }
 
 .leap-home-main {
+  position: relative;
   min-width: 0;
   min-height: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  overflow: auto;
+  overflow: hidden;
+}
+
+.leap-feature-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
 }
 
 .leap-coverstrip {
+  position: relative;
+  z-index: 1;
   display: flex;
   gap: 0.75rem;
   padding: 1rem 1.2rem 0.4rem;
@@ -339,6 +649,8 @@
 }
 
 .leap-feature {
+  position: relative;
+  z-index: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(10rem, 0.85fr);
@@ -352,6 +664,10 @@
     linear-gradient(90deg, rgba(12, 12, 14, 0.82), rgba(12, 12, 14, 0.28) 58%, rgba(12, 12, 14, 0.18)),
     var(--hero-image, none) center / cover no-repeat,
     radial-gradient(circle at 78% 42%, color-mix(in srgb, var(--hero) 78%, white), var(--hero) 40%, var(--hero-to, #10131a));
+}
+
+.leap-home-main:has(.leap-feature-video) .leap-feature {
+  background: linear-gradient(90deg, rgba(12, 12, 14, 0.78), rgba(12, 12, 14, 0.22) 58%, rgba(12, 12, 14, 0.12));
 }
 
 .leap-feature-copy p,
@@ -624,7 +940,8 @@
   box-shadow: inset 0 0 0 2px #6cb6e8, 0 0 0 2px #6cb6e8;
 }
 
-.leap-poster span img {
+.leap-poster span img,
+.leap-poster span video {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -704,6 +1021,120 @@
   color: #ffb4a8;
 }
 
+.gd-account-overlay,
+.gd-account-page {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  overflow: auto;
+  padding: 1.4rem 1.6rem 2rem;
+  background: rgba(10, 12, 16, 0.92);
+}
+
+.gd-account-page {
+  position: relative;
+  min-height: 100vh;
+  background: #101318;
+  color: #f4f7fb;
+}
+
+.gd-account {
+  max-width: 58rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+}
+
+.gd-account-top,
+.gd-account-summary,
+.gd-account-tabs {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gd-account-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 1rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.gd-account-summary small,
+.gd-account-card p,
+.gd-account-list span {
+  color: rgba(255, 255, 255, 0.64);
+}
+
+.gd-account-summary strong,
+.gd-account-summary small {
+  display: block;
+}
+
+.gd-account-tabs {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.gd-account-tabs button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f7fb;
+}
+
+.gd-account-tabs button.on {
+  background: #6cb6e8;
+  color: #102033;
+}
+
+.gd-account-card {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1.1rem 1.15rem 1.2rem;
+  border-radius: 16px;
+  background: rgba(28, 30, 36, 0.94);
+}
+
+.gd-account-card label {
+  display: grid;
+  gap: 0.28rem;
+}
+
+.gd-account-card input {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f7fb;
+}
+
+.gd-account-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.gd-account-list li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+@media (max-width: 980px) {
+  .gd-account-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 @media (max-width: 980px) {
   .leap-top,
   .leap-home,
@@ -713,7 +1144,8 @@
   }
 
   .leap-pills,
-  .leap-user {
+  .leap-user,
+  .circuit-tools {
     justify-self: start;
   }
 

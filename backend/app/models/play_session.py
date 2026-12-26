@@ -54,6 +54,7 @@ class PlaySession(Base):
     pause_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     screen_locked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    player_locked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     player_message: Mapped[str | None] = mapped_column(String(200))
     player_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     package_code: Mapped[str | None] = mapped_column(String(32))

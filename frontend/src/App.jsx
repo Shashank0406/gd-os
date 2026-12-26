@@ -1083,7 +1083,7 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], v
         <h2>{session.holder_name || session.billing_mode.replaceAll("_", " ")}</h2>
         {session.holder_name ? <p>{session.billing_mode.replaceAll("_", " ")}</p> : null}
         {session.paused ? <p>Paused. Time is not billed.</p> : null}
-        {session.screen_locked ? <p>This PC is locked. Time is still billed.</p> : null}
+        {session.screen_locked || session.player_locked ? <p>This PC is locked. Time is still billed.</p> : null}
         {isOvertime(session, nowMs) ? <p>Overtime</p> : null}
         {session.player_message ? <p>{session.player_message}</p> : null}
         {accountTime ? (
@@ -1193,7 +1193,7 @@ function SessionPanel({ token, session, stations, sessions, timeProducts = [], v
         </button>
       )}
       {current?.device_type === "PC" ? (
-        session.screen_locked ? (
+        session.screen_locked || session.player_locked ? (
           <button className="secondary" type="button" onClick={unlockPc} disabled={busy}>
             Unlock PC
           </button>

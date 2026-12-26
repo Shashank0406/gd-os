@@ -14,7 +14,7 @@ export function stationScreen({ view, unreachable }) {
   if (view.paused) {
     return { station, waiting: false, paused: true, locked: false, session: view, notice: null }
   }
-  if (view.screen_locked) {
+  if (view.screen_locked || view.player_locked) {
     return { station, waiting: false, paused: false, locked: true, session: view, notice: null }
   }
   if (view.desired === "LOCK") {

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.83.0 — Email and Google sign-in
+
+- A GD account can store an email. New play and booking sign-up asks for that email.
+- When SMTP is set, a new email account must open the verification link before sign-in.
+- `/play` and `/book` can sign in with Google when `GOOGLE_CLIENT_ID` is set. A new Google account still needs a mobile number.
+- Username and password still work if the café internet is down.
+- After sign-in, `/play` shows a welcome card, a Circuit-style top bar, and an account menu with wallet, time, station, and log out. Home tiles stay as covers, and the selected tile still plays the temp clip behind them.
+- PC Settings can lock the PC for a break. The account stays signed in, the clock keeps running, and the same password unlocks play again.
+- The lock screen shows the signed-in username and asks only for the password or Google sign-in.
+- Account on `/play` and `/account` shows personal details, cash balance, time wallet, orders, password change, and Google linking. Membership stays later.
+
 ## 0.82.2 — Play home after login
 
 - After a GD account with PC time signs in, Home opens. The café name is passed into that screen, so the client does not go blank.

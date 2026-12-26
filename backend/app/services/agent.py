@@ -169,6 +169,7 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
             "station_code": station.code,
             "desired": "LOCK",
             "holder_name": None,
+            "holder_username": None,
             "billing_mode": None,
             "hourly_rate_rupees": None,
             "billing_increment_seconds": None,
@@ -179,6 +180,7 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
             "remaining_seconds": None,
             "paused": False,
             "screen_locked": False,
+            "player_locked": False,
             "pause_seconds": None,
             "paused_at_utc": None,
             "started_at_utc": None,
@@ -207,12 +209,15 @@ def play_view(db: Session, *, mac_address: str, hardware_uuid: str, now: datetim
         balance = rupees(0)
     customer = db.get(Customer, play.customer_id) if play.customer_id else None
     holder = play.guest_label or (None if customer is None else customer.display_name)
+    holder_username = None if customer is None else (customer.username or customer.email)
     return {
         "station_code": station.code,
         "desired": "UNLOCK" if _unlocks_pc(play) else "LOCK",
         "holder_name": holder,
+        "holder_username": holder_username,
         "paused": paused,
         "screen_locked": locked,
+        "player_locked": bool(play.player_locked),
         "player_message": play.player_message,
         "billing_mode": play.billing_mode.value,
         "hourly_rate_rupees": rupees_text(play.hourly_rate_rupees),
@@ -284,6 +289,7 @@ def _unlocks_pc(play: PlaySession | None) -> bool:
         play is not None
         and play.paused_at is None
         and not play.screen_locked
+        and not play.player_locked
         and play.clock_started_at is not None
     )
 

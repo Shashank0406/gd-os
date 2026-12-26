@@ -39,7 +39,7 @@ export function tileLabel(station, sessions, nowMs = Date.now()) {
   if (play.paused) {
     parts.push("Paused")
   }
-  if (play.screen_locked) {
+  if (play.screen_locked || play.player_locked) {
     parts.push("Locked")
   }
   if (!play.player_logged_in && play.billing_mode === "ACCOUNT_TIME") {
@@ -119,7 +119,7 @@ export function tileShown(station, sessions, filter, nowMs = Date.now()) {
   }
   if (filter === "attention") {
     const play = sessions.find((item) => item.station_code === station.code)
-    return Boolean(play && (play.paused || play.screen_locked || isOvertime(play, nowMs)))
+    return Boolean(play && (play.paused || play.screen_locked || play.player_locked || isOvertime(play, nowMs)))
   }
   return true
 }

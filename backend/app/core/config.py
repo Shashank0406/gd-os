@@ -22,6 +22,14 @@ class Settings(BaseSettings):
     save_root: str = Field(default="", validation_alias="GD_OS_SAVE_ROOT")
     checkout_timeout_seconds: int = 900
     cafe_lan_host: str = Field(default="", validation_alias="CAFE_LAN_HOST")
+    google_client_id: str = Field(default="", validation_alias="GOOGLE_CLIENT_ID")
+    smtp_host: str = Field(default="", validation_alias="SMTP_HOST")
+    smtp_port: int = Field(default=587, validation_alias="SMTP_PORT")
+    smtp_user: str = Field(default="", validation_alias="SMTP_USER")
+    smtp_password: str = Field(default="", validation_alias="SMTP_PASSWORD")
+    smtp_from: str = Field(default="", validation_alias="SMTP_FROM")
+    smtp_tls: bool = Field(default=True, validation_alias="SMTP_TLS")
+    public_base_url: str = Field(default="", validation_alias="PUBLIC_BASE_URL")
 
 
 def get_settings() -> Settings:

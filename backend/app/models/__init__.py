@@ -6,6 +6,7 @@ from app.models.play_recent import PlayRecent
 from app.models.venue import VenueAccount, VenueCheckout
 from app.models.venue_settings import VenueSettings
 from app.models.customer import Customer
+from app.models.customer_email_token import CustomerEmailToken
 from app.models.membership import CustomerMembership, MembershipPlan
 from app.models.identity import AuditLog, Permission, Role, RolePermission, User
 from app.models.pricing import Package, PriceChangeLog, PricingPlan, PricingSchedule
@@ -22,6 +23,7 @@ __all__ = [
     "CleanupRule",
     "CloudSave",
     "Customer",
+    "CustomerEmailToken",
     "CustomerMembership",
     "MembershipPlan",
     "Package",

@@ -30,9 +30,10 @@ public sealed class PlayClientApi
         string password,
         string displayName,
         string mobile,
+        string email,
         CancellationToken cancellationToken)
     {
-        return AuthenticateAsync("register", new RegisterRequest(username, password, displayName, mobile), cancellationToken);
+        return AuthenticateAsync("register", new RegisterRequest(username, password, displayName, mobile, email), cancellationToken);
     }
 
     private async Task<(string Token, string DisplayName)> AuthenticateAsync(string path, object body, CancellationToken cancellationToken)
@@ -40,6 +41,10 @@ public sealed class PlayClientApi
         using var response = await _http.PostAsJsonAsync($"{_pc.BaseUrl}/customers/{path}", body, cancellationToken);
         await EnsureOk(response, cancellationToken);
         var parsed = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken);
+        if (parsed?.needs_verification == true)
+        {
+            throw new InvalidOperationException("Check your email for a verification link, then sign in.");
+        }
         if (parsed is null || string.IsNullOrWhiteSpace(parsed.access_token) || parsed.customer is null)
         {
             throw new InvalidOperationException("The server returned an empty login.");
@@ -50,6 +55,16 @@ public sealed class PlayClientApi
     public Task<PlayViewSnapshot> ClaimAsync(string token, CancellationToken cancellationToken)
     {
         return SendPlayAsync("play/login", token, cancellationToken);
+    }
+
+    public Task<PlayViewSnapshot> LockAsync(string token, CancellationToken cancellationToken)
+    {
+        return SendPlayAsync("play/lock", token, cancellationToken);
+    }
+
+    public Task<PlayViewSnapshot> UnlockAsync(string token, CancellationToken cancellationToken)
+    {
+        return SendPlayAsync("play/unlock", token, cancellationToken);
     }
 
     public Task<PlayViewSnapshot> LogoutAsync(string token, CancellationToken cancellationToken)
@@ -118,6 +133,7 @@ public sealed class PlayClientApi
             parsed.launched_app,
             parsed.paused,
             parsed.screen_locked,
+            parsed.player_locked,
             parsed.player_message,
             parsed.clock_started,
             string.IsNullOrWhiteSpace(parsed.desired) ? "LOCK" : parsed.desired,
@@ -125,7 +141,8 @@ public sealed class PlayClientApi
             parsed.membership_name,
             parsed.membership_ends_at_utc,
             parsed.just_play_message,
-            parsed.save_status);
+            parsed.save_status,
+            HolderUsername: parsed.holder_username);
     }
 
     private static async Task EnsureOk(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -140,11 +157,12 @@ public sealed class PlayClientApi
 
     private sealed record LoginRequest(string username, string password);
 
-    private sealed record RegisterRequest(string username, string password, string display_name, string mobile);
+    private sealed record RegisterRequest(string username, string password, string display_name, string mobile, string email);
 
     private sealed class LoginResponse
     {
         public string access_token { get; set; } = "";
+        public bool needs_verification { get; set; }
         public CustomerResponse? customer { get; set; }
     }
 
@@ -183,6 +201,7 @@ public sealed class PlayClientApi
         public string? launched_app { get; set; }
         public bool paused { get; set; }
         public bool screen_locked { get; set; }
+        public bool player_locked { get; set; }
         public string? player_message { get; set; }
         public bool clock_started { get; set; }
         public string? desired { get; set; }
@@ -191,5 +210,6 @@ public sealed class PlayClientApi
         public string? membership_ends_at_utc { get; set; }
         public string? just_play_message { get; set; }
         public string? save_status { get; set; }
+        public string? holder_username { get; set; }
     }
 }

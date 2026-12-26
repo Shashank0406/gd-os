@@ -30,6 +30,15 @@ public sealed class PlayClientTests
 
         var home = PlayClientState.Build(new PlayViewSnapshot("PC-01", 3600, true, "steam"), true, "Asha", "home", null);
         Assert.Equal("home", home.Screen);
+
+        var locked = PlayClientState.Build(
+            new PlayViewSnapshot("PC-01", 3600, true, "steam", PlayerLocked: true),
+            true,
+            "Asha",
+            "home",
+            null);
+        Assert.Equal("login", locked.Screen);
+        Assert.Empty(locked.Tiles);
         Assert.NotEmpty(home.Tiles);
         Assert.Equal("1h 00m", PlayCatalog.FormatRemain(home.RemainingSeconds));
 
@@ -152,11 +161,12 @@ public sealed class PlayClientTests
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
             var api = new PlayClientApi(http, new PlayIdentity($"http://127.0.0.1:{port}", "aa", "bb"));
-            var (token, name) = await api.RegisterAsync("neha.play", "secret12", "Neha", "9876500099", CancellationToken.None);
+            var (token, name) = await api.RegisterAsync("neha.play", "secret12", "Neha", "9876500099", "neha@example.test", CancellationToken.None);
             await serve;
             Assert.Equal("/customers/register", path);
             Assert.Contains("\"display_name\":\"Neha\"", body);
             Assert.Contains("\"mobile\":\"9876500099\"", body);
+            Assert.Contains("\"email\":\"neha@example.test\"", body);
             Assert.Equal("new-tok", token);
             Assert.Equal("Neha", name);
         }

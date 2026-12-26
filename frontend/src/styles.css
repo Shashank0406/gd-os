@@ -1003,3 +1003,58 @@ p {
 .booking-qr a {
   color: var(--accent);
 }
+
+.google-signin {
+  display: grid;
+  gap: 0.55rem;
+  width: 100%;
+}
+
+.google-signin-btn {
+  position: relative;
+  width: 100%;
+  min-height: 2.85rem;
+}
+
+.google-gd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 2.85rem;
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.google-gd-mark {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: 0 0 auto;
+  background: #fff;
+  border-radius: 50%;
+  padding: 0.12rem;
+}
+
+.google-gis-hit {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.01;
+  cursor: pointer;
+}
+
+.google-gis-hit > div,
+.google-gis-hit iframe {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.google-gis-hit iframe {
+  position: absolute !important;
+  inset: 0 !important;
+}

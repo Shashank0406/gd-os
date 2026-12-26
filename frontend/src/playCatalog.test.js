@@ -140,6 +140,8 @@ test("game covers and launcher filters follow the café catalog", () => {
   assert.equal(coverArt(catalog[4]).image, "/covers/riot.jpg")
   assert.equal(coverArt(catalog[5]).image, "/covers/epic.jpg")
   assert.equal(coverArt({ id: "games", name: "All games" }).image, "/covers/games.jpg")
+  assert.equal(coverArt(catalog[0]).video, "/videos/valorant.mp4")
+  assert.equal(coverArt(catalog[1]).video, "/videos/cs2.mp4")
   assert.equal(launcherKey(catalog[1]), "Steam")
   assert.deepEqual(filterKeys(catalog), ["Riot", "Steam", "Discord", "Epic"])
   assert.equal(remainingNow({ remaining_seconds: 120, clock_started: true, paused: false }, 1000, 4000), 117)

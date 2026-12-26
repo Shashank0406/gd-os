@@ -7,6 +7,7 @@ public sealed record PlayViewSnapshot(
     string? LaunchedApp,
     bool Paused = false,
     bool ScreenLocked = false,
+    bool PlayerLocked = false,
     string? PlayerMessage = null,
     bool ClockStarted = false,
     string Desired = "LOCK",
@@ -15,7 +16,8 @@ public sealed record PlayViewSnapshot(
     string? MembershipEndsAt = null,
     string? JustPlayMessage = null,
     string? SaveStatus = null,
-    bool Unreachable = false);
+    bool Unreachable = false,
+    string? HolderUsername = null);
 
 public sealed record PlayClientState(
     string Screen,
@@ -46,9 +48,9 @@ public sealed record PlayClientState(
     {
         var station = string.IsNullOrWhiteSpace(view?.StationCode) ? "PC" : view!.StationCode;
         var remaining = view?.RemainingSeconds ?? 0;
-        var loggedIn = signedIn && (view?.PlayerLoggedIn ?? false);
+        var loggedIn = signedIn && (view?.PlayerLoggedIn ?? false) && !(view?.PlayerLocked ?? false);
         var tiles = loggedIn && remaining > 0 ? PlayCatalog.TilesFor(nav, catalog, query) : Array.Empty<PlayTile>();
-        var screen = !loggedIn ? "login" : remaining <= 0 ? "recharge" : "home";
+        var screen = (view?.PlayerLocked ?? false) || !loggedIn ? "login" : remaining <= 0 ? "recharge" : "home";
         return new(
             screen,
             nav,

@@ -206,6 +206,8 @@ def player_login(
         )
     if play.customer_id != customer.id:
         raise SessionError(409, "This PC is held for another account")
+    if play.player_locked:
+        raise SessionError(409, "This PC is locked. Enter the password to continue")
     play.player_logged_in_at = play.player_logged_in_at or moment
     from app.services.time_ledger import remaining_seconds
 
@@ -233,6 +235,8 @@ def player_logout(
         return None
     if play.customer_id != customer.id:
         raise SessionError(409, "This PC is held for another account")
+    if play.player_locked:
+        raise SessionError(409, "This PC is locked. Enter the password to continue")
     return end_session(db, session_id=str(play.id), staff=None, now=now)
 
 
@@ -243,6 +247,8 @@ def launch_app(db: Session, play: PlaySession, app_code: str) -> PlaySession:
     app = db.scalar(select(PlayApp).where(PlayApp.code == code, PlayApp.is_active.is_(True)))
     if app is None:
         raise SessionError(422, "Unknown app")
+    if play.player_locked:
+        raise SessionError(409, "This PC is locked. Enter the password to continue")
     if play.clock_started_at is None:
         raise SessionError(409, "Recharge the GD account to play")
     from app.services.launch_targets import LaunchTargetError, validate_launch
@@ -498,11 +504,68 @@ def lock_session_screen(db: Session, *, session_id: str, staff: User) -> PlaySes
     return play
 
 
+def player_lock_session(
+    db: Session,
+    *,
+    customer: Customer,
+    station: Station,
+) -> PlaySession:
+    play = db.scalar(
+        select(PlaySession).where(PlaySession.station_id == station.id, PlaySession.status == SessionStatus.ACTIVE)
+    )
+    if play is None or play.player_logged_in_at is None:
+        raise SessionError(409, "Sign in before locking this PC")
+    if play.customer_id != customer.id:
+        raise SessionError(409, "This PC is held for another account")
+    if play.player_locked:
+        raise SessionError(409, "This PC is already locked")
+    play.player_locked = True
+    record_audit(
+        db,
+        actor=None,
+        action="session.player_locked",
+        entity_type="session",
+        entity_id=str(play.id),
+        detail=station.code,
+    )
+    db.commit()
+    db.refresh(play)
+    return play
+
+
+def player_unlock_session(
+    db: Session,
+    *,
+    customer: Customer,
+    station: Station,
+) -> PlaySession:
+    play = db.scalar(
+        select(PlaySession).where(PlaySession.station_id == station.id, PlaySession.status == SessionStatus.ACTIVE)
+    )
+    if play is None or not play.player_locked:
+        raise SessionError(409, "This PC is not locked")
+    if play.customer_id != customer.id:
+        raise SessionError(409, "This PC is held for another account")
+    play.player_locked = False
+    record_audit(
+        db,
+        actor=None,
+        action="session.player_unlocked",
+        entity_type="session",
+        entity_id=str(play.id),
+        detail=station.code,
+    )
+    db.commit()
+    db.refresh(play)
+    return play
+
+
 def unlock_session_screen(db: Session, *, session_id: str, staff: User) -> PlaySession:
     play = _active(db, session_id)
-    if not play.screen_locked:
-        raise SessionError(409, "The PC is not locked from the floor")
+    if not play.screen_locked and not play.player_locked:
+        raise SessionError(409, "The PC is not locked")
     play.screen_locked = False
+    play.player_locked = False
     station = db.get(Station, play.station_id)
     record_audit(
         db,

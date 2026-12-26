@@ -132,6 +132,7 @@ class SessionOut(BaseModel):
     pause_seconds: int
     paused_at_utc: str | None
     screen_locked: bool
+    player_locked: bool = False
     player_logged_in: bool = False
     clock_started: bool = False
     launched_app: str | None = None
@@ -196,6 +197,7 @@ def _out(db: Session, play: PlaySession) -> SessionOut:
         pause_seconds=play.pause_seconds or 0,
         paused_at_utc=None if play.paused_at is None else play.paused_at.isoformat(),
         screen_locked=bool(play.screen_locked),
+        player_locked=bool(play.player_locked),
         player_logged_in=play.player_logged_in_at is not None,
         clock_started=play.clock_started_at is not None,
         launched_app=play.launched_app,

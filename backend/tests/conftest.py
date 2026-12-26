@@ -35,7 +35,7 @@ def _test_database_url() -> str:
     )
     url = make_url(configured)
     if url.host in {None, "postgres", "localhost", "127.0.0.1"}:
-        url = url.set(host=_lan_host())
+        url = url.set(host="127.0.0.1")
     return url.set(database="gdos_test").render_as_string(hide_password=False)
 
 

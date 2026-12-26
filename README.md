@@ -70,7 +70,7 @@ Working now:
 - PC play uses prepaid GD account time. Cashier recharge or walk-up login. Countdown starts after sign-in when time remains. Play is a GD client home; heartbeat UNLOCK only while the clock is running
 - A play-home pick is sent on the next heartbeat so the Windows agent can start Steam, Discord, Riot, or a game
 - Signing in on a paired PC starts that station's session. Signing out ends it
-- A player can create a GD account from the play client on that PC. Sign-in needs that account. New accounts can use email, and Google sign-in is available on `/play` and `/book` when it is configured
+- A player can create a GD account from the play client on that PC. Sign-in needs that account. New accounts can use email, and Google sign-in is available on `/play` and `/book` when it is configured. Café PCs need an HTTPS play host such as `https://play.thegamersdistrict.com` for Google
 - After sign-in, Account shows personal details, cash balance, time wallet, orders, password change, and Google linking. Membership is not on that page yet
 - The café PC client is a fullscreen kiosk: log in or create a GD account, then a top bar for Home / Games / Apps, time to logout, a featured game, CS2 and the other game covers, Steam, All games, Discord, Riot, and Epic on the same cover tiles
 - The open PC panel recharges that account. It does not extend the session as a paid hour

@@ -68,12 +68,18 @@ internal static class PlayHost
             core.Settings.IsZoomControlEnabled = false;
             core.NavigationStarting += (_, args) =>
             {
-                if (!Allowed(args.Uri))
+                if (!PlayAllow.Allows(_url, args.Uri))
                 {
                     args.Cancel = true;
                 }
             };
-            core.NewWindowRequested += (_, args) => args.Handled = true;
+            core.NewWindowRequested += (_, args) =>
+            {
+                if (!PlayAllow.IsGoogle(args.Uri))
+                {
+                    args.Handled = true;
+                }
+            };
             core.NavigationCompleted += (_, args) =>
             {
                 if (!args.IsSuccess)
@@ -87,20 +93,6 @@ internal static class PlayHost
             _view.Source = new Uri(_url);
             Activate();
             _view.Focus();
-        }
-
-        private bool Allowed(string target)
-        {
-            if (!Uri.TryCreate(target, UriKind.Absolute, out var uri))
-            {
-                return false;
-            }
-            if (uri.Scheme == "about" || uri.Scheme == "data")
-            {
-                return true;
-            }
-            var home = new Uri(_url);
-            return uri.Scheme == home.Scheme && uri.Host == home.Host && uri.Port == home.Port;
         }
     }
 }

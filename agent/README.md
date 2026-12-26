@@ -26,10 +26,10 @@ Publish a 64-bit Windows program from the Mac:
 dotnet publish GdOs.Agent/GdOs.Agent.csproj -c Release -r win-x64 --self-contained -o /tmp/gdos-agent-win
 ```
 
-On Windows, put `gdos-agent.json` next to the exe with the café server URL:
+On Windows, put `gdos-agent.json` next to the exe with the café play URL. Use the HTTPS play host when Google sign-in is on:
 
 ```json
-{ "base_url": "http://192.168.1.10:8000", "interval_seconds": 5 }
+{ "base_url": "https://play.thegamersdistrict.com", "interval_seconds": 5 }
 ```
 
 `GD_OS_AGENT_BASE` still overrides that file. Run `install-startup.ps1` once in the player account so the client starts at sign-in. Do not run it as a Windows service. A service in session 0 cannot cover the player desktop. Copying it into a CCBoot image, and checking the cover on one physical PC, is still to do.

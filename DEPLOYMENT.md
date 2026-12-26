@@ -33,6 +33,35 @@ curl http://localhost:8000/health
 5. Allow inbound TCP 8000 from the café LAN only. Keep PostgreSQL port 5432 off the public firewall. Other café PCs should reach the database only if an admin tool needs it; the API container already can.
 6. Confirm a reboot brings the containers back (`restart: unless-stopped` plus Docker starting with Windows). This reboot test has not been done yet.
 
+## HTTPS play host for Google sign-in
+
+Google sign-in on a café PC needs an HTTPS hostname. Keep `www.thegamersdistrict.com` on the public website. Use a separate name such as `play.thegamersdistrict.com` for GD OS play.
+
+1. In GoDaddy DNS, add an `A` record: host `play`, value the café public IP.
+2. On the café router, forward TCP 80 and 443 to the café server.
+3. In the server `.env`:
+
+```
+CAFE_PLAY_HOST=play.thegamersdistrict.com
+PUBLIC_BASE_URL=https://play.thegamersdistrict.com
+CAFE_LAN_HOST=192.168.88.10
+```
+
+4. Start HTTPS with the rest of the stack:
+
+```powershell
+docker compose --profile https up -d --build
+```
+
+5. In Google Cloud, add Authorized JavaScript origin `https://play.thegamersdistrict.com`.
+6. On each gaming PC, set `gdos-agent.json` to `"base_url": "https://play.thegamersdistrict.com"`. If the café router cannot reach its own public IP from inside the LAN, add this line to `C:\Windows\System32\drivers\etc\hosts` on that PC:
+
+```
+192.168.88.10 play.thegamersdistrict.com
+```
+
+Caddy serves play, booking, account, and the APIs those pages need. The cashier floor stays on `http://192.168.88.10:8000`.
+
 Relative compose paths are valid on both operating systems. Do not introduce `/Users/...` paths into Compose, scripts, or settings.
 
 ## Data

@@ -1,0 +1,12 @@
+{$CAFE_PLAY_HOST} {
+	encode gzip
+	@gd {
+		path /play /play/* /book /book/* /account /account/* /verify-email /verify-email/* /assets/* /covers/* /videos/* /login-bg.mp4 /health /ready /venue /customers /customers/* /agent /agent/* /booking /booking/*
+	}
+	handle @gd {
+		reverse_proxy api:8000
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

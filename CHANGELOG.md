@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.84.0 — HTTPS play host for Google sign-in
+
+- Café PCs can open play on an HTTPS hostname such as `https://play.thegamersdistrict.com`. Google sign-in needs that kind of origin.
+- Optional Caddy serves that hostname and keeps the cashier floor on LAN port 8000.
+- The Windows client allows Google sign-in pages and popups.
+
 ## 0.83.0 — Email and Google sign-in
 
 - A GD account can store an email. New play and booking sign-up asks for that email.
